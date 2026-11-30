@@ -1,0 +1,92 @@
+import {
+  Activity,
+  Box,
+  Camera,
+  Cpu,
+  Globe,
+  HardDrive,
+  Home,
+  Play,
+  Server,
+  Shield,
+} from 'lucide-react';
+
+const ICON_MAP = {
+  home: { Icon: Home, grad: 'from-sky-400 to-blue-600', color: '#38bdf8' },
+  shield: { Icon: Shield, grad: 'from-emerald-400 to-teal-600', color: '#10b981' },
+  camera: { Icon: Camera, grad: 'from-indigo-400 to-purple-600', color: '#818cf8' },
+  'hard-drive': { Icon: HardDrive, grad: 'from-amber-400 to-orange-600', color: '#f59e0b' },
+  globe: { Icon: Globe, grad: 'from-cyan-400 to-blue-600', color: '#06b6d4' },
+  play: { Icon: Play, grad: 'from-rose-400 to-pink-600', color: '#f43f5e' },
+  activity: { Icon: Activity, grad: 'from-violet-400 to-fuchsia-600', color: '#a855f7' },
+  cpu: { Icon: Cpu, grad: 'from-orange-400 to-red-600', color: '#fb923c' },
+  server: { Icon: Server, grad: 'from-slate-400 to-slate-700', color: '#94a3b8' },
+  box: { Icon: Box, grad: 'from-pink-400 to-rose-600', color: '#ec4899' },
+};
+
+export default function AppIcon({
+  name = 'box',
+  style = 'ios',
+  accent = '#ec4899',
+  size = 'md',
+  isLight = false,
+}) {
+  const entry = ICON_MAP[name] || ICON_MAP.box;
+  const Icon = entry.Icon;
+
+  const boxSize =
+    size === 'sm' ? 'w-10 h-10' : size === 'lg' ? 'w-14 h-14' : 'w-12 h-12';
+  const glyphSize = size === 'sm' ? 18 : size === 'lg' ? 26 : 22;
+
+  // 1. iOS Native Squircle (Gradient chiều sâu + viền sáng chuẩn Apple)
+  if (style === 'ios') {
+    return (
+      <div
+        className={`${boxSize} ios-squircle bg-gradient-to-br ${entry.grad} flex items-center justify-center text-white shrink-0`}
+      >
+        <Icon size={glyphSize} strokeWidth={2.1} />
+      </div>
+    );
+  }
+
+  // 2. Tinted (Kính tối viền màu sắc nét)
+  if (style === 'tinted') {
+    return (
+      <div
+        className={`${boxSize} rounded-2xl flex items-center justify-center shrink-0 border`}
+        style={{
+          backgroundColor: `${entry.color}20`,
+          borderColor: `${entry.color}55`,
+          color: entry.color,
+        }}
+      >
+        <Icon size={glyphSize} strokeWidth={2} />
+      </div>
+    );
+  }
+
+  // 3. Solid (Đồng bộ màu nhấn Accent)
+  if (style === 'solid') {
+    return (
+      <div
+        className={`${boxSize} rounded-2xl flex items-center justify-center text-white shrink-0 shadow-md`}
+        style={{ backgroundColor: accent }}
+      >
+        <Icon size={glyphSize} strokeWidth={2} />
+      </div>
+    );
+  }
+
+  // 4. Mono (Đơn sắc tối giản)
+  return (
+    <div
+      className={`${boxSize} rounded-2xl flex items-center justify-center shrink-0 border ${
+        isLight
+          ? 'bg-slate-900/5 border-slate-900/15 text-slate-800'
+          : 'bg-white/8 border-white/15 text-slate-200'
+      }`}
+    >
+      <Icon size={glyphSize} strokeWidth={1.9} />
+    </div>
+  );
+}
