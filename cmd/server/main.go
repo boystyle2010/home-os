@@ -140,6 +140,49 @@ func main() {
 		w.WriteHeader(http.StatusNoContent)
 	})
 
+		// 4b. Reorder Apps (Edit Mode)
+	mux.HandleFunc("PUT /api/apps/reorder", func(w http.ResponseWriter, r *http.Request) {
+		var payload struct {
+			IDs []string `json:"ids"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid json payload")
+			return
+		}
+		if err := db.ReorderApps(database, payload.IDs); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+
+	    // 4c. UI Settings (GET / PUT)
+	mux.HandleFunc("GET /api/settings", func(w http.ResponseWriter, r *http.Request) {
+		raw, err := db.GetSettingsJSON(database)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(raw))
+	})
+
+	mux.HandleFunc("PUT /api/settings", func(w http.ResponseWriter, r *http.Request) {
+		var raw json.RawMessage
+		if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid settings json")
+			return
+		}
+		if err := db.SaveSettingsJSON(database, string(raw)); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(raw)
+	})
+
 	// 5. Docker Auto-Discovery (các container có mở cổng chưa ghim lên Dashboard)
 	mux.HandleFunc("GET /api/docker/discovered", func(w http.ResponseWriter, r *http.Request) {
 		containers, err := dockerClient.ListContainers(r.Context())
