@@ -5,6 +5,15 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-11-30
+
+### Added
+- **Zero-Dependency Docker Engine Client:** Implemented a native Unix socket client (`/var/run/docker.sock`) using Go's standard library for container auto-discovery, live status tracking, smart icon/group guessing, and automatic `homeos.*` Docker label parsing.
+- **Smart Network Routing Engine (`/api/network`):** Added automatic LAN vs. Cloudflare Tunnel detection by comparing `CF-Connecting-IP` against a cached server public WAN IP alongside private IP / `.local` hostname checks.
+- **In-App Ingress Reverse Proxy (`/proxy/{id}/`):** Built a WebSocket-capable reverse proxy that strips `X-Frame-Options` and `CSP frame-ancestors` headers to embed container UIs seamlessly inside Home OS without mixed-content or framing errors.
+- **App Management REST API:** Added SQLite-backed CRUD endpoints (`GET/POST /api/apps`, `PUT/DELETE /api/apps/{id}`) and `/api/docker/discovered` for pinning and organizing discovered containers.
+- **Configuration Updates:** Added `HOMEOS_DOCKER_SOCKET` and `HOMEOS_LAN_IP` environment variables for automatic local URL generation.
+
 ## [0.1.0] - 2026-11-30
 
 ### Added
