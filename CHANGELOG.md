@@ -5,6 +5,20 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-11-30
+
+### Added
+- **Liquid Glass UI & Customization Engine:** Built the complete responsive Mobile PWA and Desktop dashboard powered by live CSS variables, supporting Dark, Light, and AMOLED themes, customizable accent colors (presets + hex picker), adjustable blur/opacity sliders, 4 wallpapers, and 3 UI corner styles (`Rounded`, `Soft`, `Crisp`).
+- **4 Icon Styles Including Native iOS:** Added `iOS Native` (Apple-style squircle with gradient depth and specular highlight), `Tinted`, `Solid`, and `Mono` icon styles, plus 4 independent Home OS app icon variants (`Aurora`, `Obsidian`, `Sunset`, `Frost`).
+- **Clock & Date Engine:** Implemented 5 switchable clock widgets (`Minimal iOS`, `Bold Glass`, `Analog Glass`, `Flip Clock`, `Compact Header`) with `12h/24h` toggle, seconds display, and customizable date formats.
+- **Layout & Edit Mode:** Added interactive layout editing to reorder apps, switch tile sizes (`1x1` / `2x1`), remove apps, and independently configure Mobile and Desktop grid columns, persisted via `PUT /api/apps/reorder`.
+- **iOS-Style Grouped Settings & Live Preview:** Created a multi-page Settings interface featuring live preview cards for Appearance and Clock customization, synced directly to SQLite via `GET/PUT /api/settings`.
+- **In-App Proxy Multitasking:** Enabled opening containerized web apps inside Home OS with background state preservation, a running apps switcher, quick reload, and smart LAN/Cloudflare external pop-out.
+- **Bilingual Support:** Added full real-time English and Vietnamese (`EN` / `VI`) localization across the dashboard, settings, and discovery workflows.
+
+### Changed
+- Updated default service port from `8088` to `8085` across Go config, Vite dev proxy, Dockerfile healthcheck, and `docker-compose.yml`.
+
 ## [0.2.0] - 2026-11-30
 
 ### Added
