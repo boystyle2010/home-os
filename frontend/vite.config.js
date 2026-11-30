@@ -35,7 +35,8 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/api': 'http://localhost:8088',
+      '/api': 'http://localhost:8085',
+      '/proxy': 'http://localhost:8085',
     },
   },
 });
