@@ -30,7 +30,7 @@ RUN apk add --no-cache ca-certificates tzdata
 WORKDIR /app
 COPY --from=go-builder /home-os /usr/local/bin/home-os
 VOLUME ["/data"]
-EXPOSE 8088
+EXPOSE 8085
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:8088/api/health || exit 1
+  CMD wget -qO- http://127.0.0.1:8085/api/health || exit 1
 ENTRYPOINT ["/usr/local/bin/home-os"]
