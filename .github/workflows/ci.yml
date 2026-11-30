@@ -10,10 +10,10 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Setup Node (latest)
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: current
 
@@ -24,9 +24,10 @@ jobs:
           npm run build
 
       - name: Setup Go (latest)
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
           go-version: stable
+          cache: false
 
       - name: Test Go Backend
         run: |
@@ -34,10 +35,10 @@ jobs:
           go test ./...
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Verify Docker Build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: false
