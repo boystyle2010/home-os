@@ -1,0 +1,51 @@
+package db
+
+import (
+	"database/sql"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	_ "modernc.org/sqlite"
+)
+
+func Init(dataDir string) (*sql.DB, error) {
+	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+		return nil, fmt.Errorf("create data dir: %w", err)
+	}
+
+	dbPath := filepath.Join(dataDir, "homeos.db")
+	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)", dbPath)
+
+	conn, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("open sqlite: %w", err)
+	}
+
+	schema := `
+	CREATE TABLE IF NOT EXISTS settings (
+		key TEXT PRIMARY KEY,
+		value TEXT NOT NULL,
+		updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE TABLE IF NOT EXISTS apps (
+		id TEXT PRIMARY KEY,
+		name TEXT NOT NULL,
+		container_id TEXT,
+		group_name TEXT DEFAULT 'General',
+		icon TEXT DEFAULT 'box',
+		local_url TEXT,
+		tunnel_url TEXT,
+		open_mode TEXT DEFAULT 'proxy',
+		tile_size TEXT DEFAULT '1x1',
+		sort_order INTEGER DEFAULT 0,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
+	`
+	if _, err := conn.Exec(schema); err != nil {
+		return nil, fmt.Errorf("migrate schema: %w", err)
+	}
+
+	return conn, nil
+}
