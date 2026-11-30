@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node (latest)
+        uses: actions/setup-node@v4
+        with:
+          node-version: current
+
+      - name: Build Frontend
+        working-directory: frontend
+        run: |
+          npm install
+          npm run build
+
+      - name: Setup Go (latest)
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      - name: Test Go Backend
+        run: |
+          go mod tidy
+          go test ./...
+
+      - name: Verify Docker Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
