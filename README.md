@@ -176,7 +176,7 @@ Add labels to your other containers to control how they appear in Home OS:
 | `homeos.enable` | `"true"` | Show the container on the home screen automatically (no pinning needed). |
 | `homeos.name` | `"Home Assistant"` | Display name (default: prettified container name). |
 | `homeos.group` | `"Smart Home"` | Group shown under the name and used by search. |
-| `homeos.icon` | `"home"` | Icon: `home`, `shield`, `camera`, `hard-drive`, `globe`, `play`, `activity`, `cpu`, `server`, `box`. |
+| `homeos.icon` | `"home"` | Icon: a glyph (`home`, `shield`, `camera`, `hard-drive`, `globe`, `play`, `activity`, `cpu`, `server`, `box`), a [dashboard-icons](https://github.com/homarr-labs/dashboard-icons) logo (`di:jellyfin`), or a Home OS icon (`hos:omnidrive`, `hos:appmanager`, `hos:backup-manager`, `hos:home-assistant`, `hos:zwave-js-ui`). Without the label, OmniDrive Pro, AppManager Pro, CasaOS Backup Manager, Home Assistant and Z-Wave JS UI get their Home OS icon automatically. |
 | `homeos.url.local` | `"http://192.168.68.101:8123"` | LAN URL (default: `HOMEOS_LAN_IP` + first published TCP port). |
 | `homeos.url.tunnel` | `"https://ha.example.com"` | Public URL used when you are away (Cloudflare Tunnel). |
 | `homeos.open_mode` | `"direct"` | `proxy` (default) opens inside Home OS; `direct` opens a new browser tab. |

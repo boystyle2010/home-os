@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Globe2, Loader2, Search, Upload } from 'lucide-react';
-import AppIcon, { GLYPHS } from './AppIcon';
+import AppIcon, { GLYPHS, HOS_ICONS } from './AppIcon';
 
 // Icon chooser: dashboard-icons library search, the app's own favicon, an
 // uploaded image, or one of the built-in glyphs.
@@ -100,6 +100,16 @@ export default function IconPicker({ value, onChange, appName, appUrl, settings,
   return (
     <div className="space-y-2.5">
       <span className={`block text-[13px] ${muted}`}>{t.icon}</span>
+
+      {/* Home OS's own icons */}
+      <div>
+        <span className={`block text-[12px] font-semibold uppercase tracking-wide mb-1 ${muted}`}>Home OS</span>
+        <div className="grid grid-cols-5 gap-2">
+          {HOS_ICONS.map((h) => (
+            <Option key={h.id} icon={h.id} label={h.label} />
+          ))}
+        </div>
+      </div>
 
       <label className={`h-11 px-3.5 r-control border flex items-center gap-2 focus-within:ring-2 ${field}`}
         style={{ '--tw-ring-color': settings.accent }}>

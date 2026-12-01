@@ -13,6 +13,8 @@ Ideas agreed for upcoming Home OS releases. Items move to `CHANGELOG.md` when th
 Both apps already run next to Home OS on the same server. Nothing below is
 decided yet — these are starting points for a later release.
 
+> Icons are ready: Home OS ships its own icons for OmniDrive Pro, AppManager Pro and CasaOS Backup Manager (`hos:omnidrive`, `hos:appmanager`, `hos:backup-manager`), so the two core apps can appear as built-in Home OS apps.
+
 ### OmniDrive Pro (file manager)
 
 What it offers today: web file manager on port 8090, WebDAV / SMB / SFTP / FTP,

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Weather shows where it is:** the city name (picked city, GPS city or the time-zone city) sits next to the date, and a details line adds high/low, feels-like and humidity.
+- **Home OS app icons** designed for OmniDrive Pro, AppManager Pro, CasaOS Backup Manager, Home Assistant and Z-Wave JS UI. Containers with those names or images get them automatically (an auto-picked library logo is upgraded too); they're also in a new *Home OS* row at the top of the icon picker and usable as `homeos.icon: hos:<name>`.
 - **PRO pill** next to the Home OS name in the header and on the About page — a glass pill with the letters optically centred.
 
 ### Changed

@@ -25,10 +25,21 @@ const ICON_MAP = {
   box: { Icon: Box, grad: 'from-pink-400 to-rose-600', color: '#ec4899' },
 };
 
+// Home OS's own full-bleed icons ("hos:<id>", public/icons/apps): the Home OS
+// family apps and a few common smart-home apps.
+export const HOS_ICONS = [
+  { id: 'hos:omnidrive', label: 'OmniDrive Pro' },
+  { id: 'hos:appmanager', label: 'AppManager Pro' },
+  { id: 'hos:backup-manager', label: 'CasaOS Backup Manager' },
+  { id: 'hos:home-assistant', label: 'Home Assistant' },
+  { id: 'hos:zwave-js-ui', label: 'Z-Wave JS UI' },
+];
+
 // Real logos: "di:<slug>" (dashboard-icons, cached by Home OS) or "img:<file>"
 // (favicon / upload). Everything else is a built-in glyph name.
 export function iconSrc(name) {
   if (typeof name !== 'string') return null;
+  if (name.startsWith('hos:')) return `/icons/apps/${encodeURIComponent(name.slice(4))}.svg`;
   if (name.startsWith('di:')) return `/api/icons/di/${encodeURIComponent(name.slice(3))}.png`;
   if (name.startsWith('img:')) return `/api/icons/file/${encodeURIComponent(name.slice(4))}`;
   return null;
@@ -60,7 +71,23 @@ export default function AppIcon({
   }[size] || 'w-12 h-12';
   const glyphSize = { xs: 15, sm: 18, md: 22, lg: 26, xl: 27, 'home-s': 23, 'home-l': 31, fill: 9 }[size] || 22;
 
-  // 0. Real logo on a neutral tile (falls back to the glyph if it can't load)
+  // 0a. Home OS's own icons fill the whole squircle (they bring their own background).
+  if (src && name.startsWith('hos:') && broken !== src) {
+    return (
+      <div className={`${boxSize} ios-squircle flex shrink-0 overflow-hidden`}>
+        <img
+          src={src}
+          alt=""
+          draggable={false}
+          onError={() => setBroken(src)}
+          className="w-full h-full"
+          style={style === 'mono' ? { filter: 'grayscale(1) contrast(1.1)' } : undefined}
+        />
+      </div>
+    );
+  }
+
+  // 0b. Real logo on a neutral tile (falls back to the glyph if it can't load)
   if (src && broken !== src) {
     const tile =
       style === 'tinted'

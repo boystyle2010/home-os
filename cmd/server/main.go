@@ -79,6 +79,10 @@ func main() {
 		if c.Labels["homeos.icon"] != "" {
 			return
 		}
+		if b := icons.Builtin(c.RawName, c.Image, c.Name); b != "" {
+			c.Icon = b // Home OS's own icon for its family / common smart-home apps
+			return
+		}
 		if slug := iconStore.Guess(c.RawName, c.Image, c.Name); slug != "" {
 			c.Icon = "di:" + slug
 		}
@@ -239,8 +243,11 @@ func main() {
 				app.ContainerID = c.ID // container was recreated (e.g. updated)
 				changed = true
 			}
-			// Upgrade a still-default glyph to the app's real logo.
-			if strings.HasPrefix(c.Icon, "di:") && app.Icon == guessedGlyph[c.ID] {
+			// Upgrade a still-default glyph to the app's real logo, and an
+			// auto-picked library logo to Home OS's own icon for that app.
+			autoDI := strings.HasPrefix(app.Icon, "di:") && app.Icon == "di:"+iconStore.Guess(c.RawName, c.Image, c.Name)
+			if (strings.HasPrefix(c.Icon, "di:") || strings.HasPrefix(c.Icon, "hos:")) && app.Icon != c.Icon &&
+				(app.Icon == guessedGlyph[c.ID] || (strings.HasPrefix(c.Icon, "hos:") && autoDI)) {
 				app.Icon = c.Icon
 				changed = true
 			}
