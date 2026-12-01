@@ -30,6 +30,7 @@ import AppIcon from './AppIcon';
 import { NavPreview } from './QuickNav';
 import { AppManagerCard, LanIpCard, NotificationsPage, WakeOnLanPage, useServerConfig } from './ServerSettings';
 import ClockWidget from './ClockWidget';
+import ProBadge from './ProBadge';
 import WeatherSettings from './WeatherSettings';
 
 const CLOCK_STYLES = [
@@ -146,6 +147,9 @@ export default function SettingsView({
   authStatus,
   onLock,
   onRefreshAll,
+  closeSignal = 0,
+  onCancelClose,
+  docked = false,
 }) {
   const [draft, setDraft] = useState(settings);
   const server = useServerConfig();
@@ -210,6 +214,13 @@ export default function SettingsView({
     if (dirty) setConfirmClose(true);
     else onClose();
   };
+
+  // The dock asked to leave Settings (another tab was tapped).
+  // Only signals sent after Settings opened count (the counter outlives it).
+  const openedSignal = useRef(closeSignal);
+  useEffect(() => {
+    if (closeSignal !== openedSignal.current) requestClose();
+  }, [closeSignal]);
 
   const cardBg = isLight
     ? 'bg-white border-slate-900/8 text-slate-900'
@@ -278,7 +289,7 @@ export default function SettingsView({
 
       {/* Content */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto">
-        <div className="px-4 py-5 max-w-xl w-full mx-auto space-y-6 pb-40">
+        <div className={`px-4 py-5 max-w-xl w-full mx-auto space-y-6 ${docked ? 'pb-60' : 'pb-40'}`}>
           {page === 'root' && (
             <>
               <Section title={t.themeLabel} changed={isChanged('themeMode')} t={t} accent={accent}>
@@ -984,7 +995,7 @@ export default function SettingsView({
       {(dirty || saveState === 'saved' || saveState === 'error') && (
         <div
           className="absolute inset-x-0 bottom-0 px-3 pointer-events-none"
-          style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}
+          style={{ paddingBottom: docked ? 'var(--dock-space)' : 'calc(var(--safe-bottom) + 12px)' }}
         >
           <div
             className={`pointer-events-auto animate-sheet max-w-xl mx-auto r-sheet border shadow-2xl ${
@@ -1075,7 +1086,7 @@ export default function SettingsView({
             className={`animate-sheet w-full max-w-sm r-sheet border p-5 shadow-2xl ${
               isLight ? 'bg-white border-slate-900/10' : 'bg-[#1a1f31] border-white/10'
             }`}
-            style={{ marginBottom: 'calc(var(--safe-bottom) + 8px)' }}
+            style={{ marginBottom: docked ? 'var(--dock-space)' : 'calc(var(--safe-bottom) + 8px)' }}
           >
             <div className="text-[17px] font-semibold">{t.unsavedTitle}</div>
             <p className={`mt-1 text-[14px] ${muted}`}>
@@ -1104,7 +1115,10 @@ export default function SettingsView({
                 {t.discardAndClose}
               </button>
               <button
-                onClick={() => setConfirmClose(false)}
+                onClick={() => {
+                  setConfirmClose(false);
+                  onCancelClose?.();
+                }}
                 className={`h-11 rounded-full text-[15px] font-medium ${isLight ? 'bg-slate-900/5' : 'bg-white/10'}`}
               >
                 {t.keepEditing}
@@ -1200,7 +1214,10 @@ function AboutPage({ t, health, isLight, accent, iconSrc, network, cardBg, rowDi
     <>
       <div className={`liquid-glass border px-5 py-7 text-center ${cardBg}`}>
         <img src={iconSrc} alt="" className="w-[88px] h-[88px] mx-auto rounded-[22.5%] shadow-xl" />
-        <h3 className="mt-4 text-[26px] font-bold tracking-tight">Home OS</h3>
+        <h3 className="mt-4 text-[26px] font-bold tracking-tight inline-flex items-center gap-2">
+          Home OS
+          <ProBadge accent={accent} size="lg" />
+        </h3>
         <p className={`mt-1.5 text-[15px] leading-relaxed max-w-sm mx-auto ${muted}`}>{t.aboutDesc}</p>
 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
@@ -1344,10 +1361,10 @@ function Segmented({ value, onChange, options, accent, isLight }) {
             role="radio"
             aria-checked={active}
             onClick={() => onChange(o.id)}
-            className={`h-10 r-inner text-[14px] font-medium transition ${
-              active ? 'text-white shadow-sm' : 'opacity-70 hover:opacity-100'
+            className={`h-10 r-inner text-[14px] transition ${
+              active ? `font-semibold ${isLight ? 'glass-pill-light' : 'glass-pill'}` : 'font-medium opacity-70 hover:opacity-100'
             }`}
-            style={active ? { backgroundColor: accent } : undefined}
+            style={active ? { color: accent } : undefined}
           >
             {o.label}
           </button>

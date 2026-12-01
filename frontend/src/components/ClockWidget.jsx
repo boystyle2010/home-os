@@ -76,7 +76,12 @@ async function placeName(lat, lon, lang) {
 }
 
 // "Hà Nội, Hanoi, Vietnam" (a city picked in Settings) → "Hà Nội".
-const shortPlace = (name) => (name || '').split(',')[0].trim();
+// Administrative prefixes ("Thành phố Hồ Chí Minh", "City of London") are dropped.
+const shortPlace = (name) =>
+  (name || '')
+    .split(',')[0]
+    .trim()
+    .replace(/^(Thành phố|Thị xã|Tỉnh|Quận|Huyện|City of)\s+/i, '');
 
 // Weather from Open-Meteo (no key). Location: the city chosen in Settings,
 // else the device location, else the device's time zone.

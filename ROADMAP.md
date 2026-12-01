@@ -6,6 +6,7 @@ Ideas agreed for upcoming Home OS releases. Items move to `CHANGELOG.md` when th
 
 - **Widget editing** — rearrange, resize and remove the home-screen widgets (clock & weather, server health, search) directly on the home screen, the same way apps are edited.
 - **More widgets** — add new widgets from a widget gallery (ideas: per-container CPU/RAM, network throughput, uptime, calendar, notes, bookmarks, Wake-on-LAN shortcuts).
+- **Running → Recent** — turn the Running tab into "Recent": apps running in the background on top, then recently opened apps (kept across reloads and iOS closing the PWA), so the tab is never empty.
 
 ## To discuss: integration with OmniDrive Pro and AppManager Pro
 

@@ -18,6 +18,7 @@ import { DEFAULT_SETTINGS, LAYOUT_VERSION, UI_STYLES, WALLPAPERS, appIconUrl, ba
 import { translations } from './i18n';
 import AppIcon from './components/AppIcon';
 import ClockWidget from './components/ClockWidget';
+import ProBadge from './components/ProBadge';
 import DiscoveryModal from './components/DiscoveryModal';
 import EditAppSheet from './components/EditAppSheet';
 import { FolderSheet, FolderTile } from './components/Folder';
@@ -76,6 +77,10 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showDiscovery, setShowDiscovery] = useState(false);
   const [showSwitcher, setShowSwitcher] = useState(false);
+  // Leaving Settings from the dock goes through Settings' own close (it asks
+  // about unsaved changes); the destination runs once Settings has closed.
+  const [settingsCloseSignal, setSettingsCloseSignal] = useState(0);
+  const pendingNav = useRef(null);
   const [editingApp, setEditingApp] = useState(null);
   const [openFolder, setOpenFolder] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -119,6 +124,7 @@ export default function App() {
     root.lang = settings.lang === 'en' ? 'en' : 'vi';
     root.style.colorScheme = isLight ? 'light' : 'dark';
     root.classList.toggle('no-motion', settings.motionEnabled === false);
+    root.classList.toggle('dock-on', settings.navStyle !== 'collapsed');
 
     const bg = baseColor(settings);
     root.style.setProperty('--base', bg);
@@ -289,6 +295,25 @@ export default function App() {
     } catch {
       return false;
     }
+  };
+
+  // Dock destinations are exclusive: opening one closes the others, and the dock
+  // stays on top of the sheet it opened with that tab highlighted.
+  const dockTab = showSettings ? 'settings' : showDiscovery ? 'discover' : showSwitcher ? 'running' : 'home';
+  const dockRaised = settings.navStyle !== 'collapsed' && dockTab !== 'home';
+  const navTo = (key) => {
+    const apply = () => {
+      setShowSwitcher(key === 'running');
+      setShowDiscovery(key === 'discover');
+      if (key === 'settings') setShowSettings(true);
+      if (key === 'home') setActiveAppId(null);
+    };
+    if (showSettings && key !== 'settings') {
+      pendingNav.current = apply;
+      setSettingsCloseSignal((n) => n + 1);
+      return;
+    }
+    apply();
   };
 
   const launchApp = (app) => {
@@ -483,6 +508,7 @@ export default function App() {
           <div className="flex items-center gap-2.5 min-w-0">
             <img src={appIconUrl(settings)} alt="" className="w-8 h-8 rounded-[9px] shadow-md" />
             <span className="font-semibold text-[17px] tracking-tight truncate">Home OS</span>
+            <ProBadge accent={settings.accent} />
           </div>
 
           <div className="flex items-center gap-2">
@@ -792,27 +818,12 @@ export default function App() {
         surfaceStyle={surfaceStyle}
         accent={settings.accent}
         isLight={isLight}
+        raised={dockRaised}
         items={[
-          {
-            key: 'home',
-            icon: <Home size={19} />,
-            label: t.home,
-            active: !activeAppId && !showSwitcher,
-            onClick: () => {
-              setActiveAppId(null);
-              setShowSwitcher(false);
-            },
-          },
-          {
-            key: 'running',
-            icon: <Layers size={19} />,
-            label: t.running,
-            badge: openApps.length || null,
-            active: showSwitcher,
-            onClick: () => setShowSwitcher(true),
-          },
-          { key: 'discover', icon: <Plus size={20} />, label: t.discover, badge: discovered.length || null, onClick: () => setShowDiscovery(true) },
-          { key: 'settings', icon: <Settings size={19} />, label: t.settings, onClick: () => setShowSettings(true) },
+          { key: 'home', icon: <Home size={19} />, label: t.home, active: dockTab === 'home', onClick: () => navTo('home') },
+          { key: 'running', icon: <Layers size={19} />, label: t.running, badge: openApps.length || null, active: dockTab === 'running', onClick: () => navTo('running') },
+          { key: 'discover', icon: <Plus size={20} />, label: t.discover, badge: discovered.length || null, active: dockTab === 'discover', onClick: () => navTo('discover') },
+          { key: 'settings', icon: <Settings size={19} />, label: t.settings, active: dockTab === 'settings', onClick: () => navTo('settings') },
         ]}
       />
 
@@ -829,7 +840,7 @@ export default function App() {
             className={`animate-sheet w-full max-w-md r-sheet border p-2 shadow-2xl ${
               isLight ? 'bg-white/95 border-slate-900/10' : 'bg-[#151a2a]/95 border-white/10'
             }`}
-            style={{ marginBottom: 'calc(var(--safe-bottom) + 84px)' }}
+            style={{ marginBottom: 'var(--dock-space)' }}
           >
             <div className="flex items-center justify-between px-3 pt-2 pb-1">
               <span className="font-semibold text-[16px]">{t.running}</span>
@@ -959,7 +970,15 @@ export default function App() {
           onClose={() => {
             setDraftSettings(null);
             setShowSettings(false);
+            const go = pendingNav.current;
+            pendingNav.current = null;
+            go?.();
           }}
+          closeSignal={settingsCloseSignal}
+          onCancelClose={() => {
+            pendingNav.current = null;
+          }}
+          docked={dockRaised}
           health={health}
           network={network}
           authStatus={authStatus}
@@ -1016,6 +1035,7 @@ export default function App() {
           onPin={pinApp}
           onRefresh={loadAll}
           onClose={() => setShowDiscovery(false)}
+          docked={dockRaised}
           settings={settings}
           t={t}
           isLight={isLight}

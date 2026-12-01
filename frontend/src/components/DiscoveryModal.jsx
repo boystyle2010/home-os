@@ -10,6 +10,7 @@ export default function DiscoveryModal({
   settings,
   t,
   isLight,
+  docked = false,
 }) {
   const [tab, setTab] = useState('docker');
   const [form, setForm] = useState({
@@ -36,46 +37,72 @@ export default function DiscoveryModal({
     onClose();
   };
 
+  const round = `w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${isLight ? 'bg-slate-900/5' : 'bg-white/10'}`;
+  const tabs = [
+    ['docker', t.tabContainers, discovered.length],
+    ['custom', t.tabManual, null],
+  ];
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }} onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-3"
+      style={{ paddingBottom: docked ? 'var(--dock-space)' : 'calc(var(--safe-bottom) + 12px)' }}
+      onClick={onClose}
+    >
       <div className="contents" onClick={(e) => e.stopPropagation()}>
-      <div className={`animate-sheet border r-sheet shadow-2xl w-full max-w-lg max-h-[85dvh] flex flex-col ${panelBg}`}>
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
-          <div className="flex gap-2">
+      <div
+        role="dialog"
+        aria-label={t.discoverTitle}
+        className={`animate-sheet border r-sheet shadow-2xl w-full max-w-lg flex flex-col ${panelBg}`}
+        // Fixed height: switching tabs never resizes the sheet, so nothing jumps.
+        style={{ height: docked ? 'min(640px, 85dvh, calc(100dvh - var(--dock-space) - 24px))' : 'min(640px, 85dvh)' }}
+      >
+        {/* Title row with fixed-size buttons, then a segmented control whose labels
+            never wrap — switching tabs doesn't move anything. */}
+        <div className={`px-4 pt-4 pb-3 border-b ${isLight ? 'border-slate-900/8' : 'border-white/10'}`}>
+          <div className="flex items-center gap-2">
+            <h2 className="flex-1 min-w-0 pl-1 text-[19px] font-semibold tracking-tight truncate">{t.discoverTitle}</h2>
             <button
-              onClick={() => setTab('docker')}
-              className={`px-3.5 py-2 rounded-full text-[13px] font-semibold ${
-                tab === 'docker' ? 'text-white' : 'opacity-60'
-              }`}
-              style={tab === 'docker' ? { backgroundColor: settings.accent } : undefined}
+              onClick={onRefresh}
+              aria-label={t.refresh}
+              title={t.refresh}
+              className={`${round} ${tab === 'docker' ? '' : 'invisible'}`}
+              tabIndex={tab === 'docker' ? 0 : -1}
             >
-              {t.discoveredTitle} ({discovered.length})
+              <RefreshCw size={15} />
             </button>
-            <button
-              onClick={() => setTab('custom')}
-              className={`px-3.5 py-2 rounded-full text-[13px] font-semibold ${
-                tab === 'custom' ? 'text-white' : 'opacity-60'
-              }`}
-              style={tab === 'custom' ? { backgroundColor: settings.accent } : undefined}
-            >
-              {t.addCustomApp}
-            </button>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {tab === 'docker' && (
-              <button
-                onClick={onRefresh}
-                className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"
-              >
-                <RefreshCw size={15} />
-              </button>
-            )}
-            <button
-              onClick={onClose}
-              className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"
-            >
+            <button onClick={onClose} aria-label={t.closeApp} className={round}>
               <X size={16} />
             </button>
+          </div>
+          <div
+            role="tablist"
+            className={`mt-3 grid grid-cols-2 gap-1 p-1 r-control ${isLight ? 'bg-slate-900/[0.06]' : 'bg-white/[0.06]'}`}
+          >
+            {tabs.map(([key, label, count]) => {
+              const on = tab === key;
+              return (
+                <button
+                  key={key}
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => setTab(key)}
+                  className={`h-9 r-inner text-[13.5px] font-semibold whitespace-nowrap flex items-center justify-center gap-1.5 transition-colors ${
+                    on ? (isLight ? 'glass-pill-light' : 'glass-pill') : 'opacity-60'
+                  }`}
+                >
+                  {label}
+                  {count != null && (
+                    <span
+                      className="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold tabular-nums flex items-center justify-center"
+                      style={on ? { backgroundColor: settings.accent, color: '#fff' } : { backgroundColor: isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.1)' }}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
 

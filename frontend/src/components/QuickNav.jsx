@@ -49,7 +49,7 @@ export default function QuickNav({ items, accent, isLight, label, mode = 'expand
           className={`pointer-events-auto ${glassClass} w-full max-w-sm p-1.5 grid grid-cols-4 gap-1`}
           style={{
             ...surfaceStyle,
-            background: isLight ? 'rgba(255,255,255,0.82)' : 'rgba(22,26,40,0.72)',
+            background: isLight ? 'rgba(255,255,255,0.72)' : 'rgba(22,26,40,0.6)',
             borderRadius: 'var(--radius-nav)',
           }}
         >

@@ -218,8 +218,10 @@ function Choice({ label, value, options, onChange, accent, isLight, muted }) {
             role="radio"
             aria-checked={value === o.id}
             onClick={() => onChange(o.id)}
-            className={`h-10 r-inner text-[14px] font-medium truncate px-2 ${value === o.id ? 'text-white' : 'opacity-70'}`}
-            style={value === o.id ? { backgroundColor: accent } : undefined}
+            className={`h-10 r-inner text-[14px] truncate px-2 transition ${
+              value === o.id ? `font-semibold ${isLight ? 'glass-pill-light' : 'glass-pill'}` : 'font-medium opacity-70'
+            }`}
+            style={value === o.id ? { color: accent } : undefined}
           >
             {o.label}
           </button>

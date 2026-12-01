@@ -5,6 +5,17 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Weather shows where it is:** the city name (picked city, GPS city or the time-zone city) sits next to the date, and a details line adds high/low, feels-like and humidity.
+- **PRO pill** next to the Home OS name in the header and on the About page.
+
+### Changed
+- **The dock stays on top of Running, Discover and Settings,** with the open tab lit as glass. Tapping another tab switches straight to it; leaving Settings with unsaved changes still asks first.
+- **Glass selection everywhere:** the selected option of segmented controls (theme, open mode, history range, Discover tabs) is a lit glass pill instead of a solid colour fill; glass surfaces and the dock are a little clearer and brighter.
+- **Discover sheet:** a title row plus a compact *Containers / Manual* switch with a count badge. Labels no longer wrap, and the sheet keeps the same height so nothing jumps when switching tabs.
+
 ## [0.6.1] - 2026-12-01
 
 ### Changed

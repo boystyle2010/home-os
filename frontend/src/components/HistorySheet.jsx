@@ -74,8 +74,10 @@ export default function HistorySheet({ onClose, accent, isLight, t, lang }) {
               role="radio"
               aria-checked={hours === h}
               onClick={() => setHours(h)}
-              className={`h-8 px-4 r-inner text-[13px] font-medium ${hours === h ? 'text-white' : 'opacity-70'}`}
-              style={hours === h ? { backgroundColor: accent } : undefined}
+              className={`h-8 px-4 r-inner text-[13px] transition ${
+                hours === h ? `font-semibold ${isLight ? 'glass-pill-light' : 'glass-pill'}` : 'font-medium opacity-70'
+              }`}
+              style={hours === h ? { color: accent } : undefined}
             >
               {h}h
             </button>
