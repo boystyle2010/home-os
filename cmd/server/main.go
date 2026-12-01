@@ -15,6 +15,7 @@ import (
 	"github.com/boystyle2010/home-os/internal/network"
 	"github.com/boystyle2010/home-os/internal/proxy"
 	"github.com/boystyle2010/home-os/web"
+	"github.com/boystyle2010/home-os/internal/system"
 )
 
 func main() {
