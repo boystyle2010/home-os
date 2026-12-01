@@ -54,7 +54,7 @@ const LANGUAGES = [
 const PAGE_KEYS = {
   appearance: ['accent', 'fontScale', 'uiStyle', 'iconStyle', 'glassBlur', 'glassOpacity', 'wallpaper', 'appIcon', 'customWallpaper', 'wallpaperDim'],
   clock: ['clockStyle', 'use24h', 'showSeconds', 'dateFormat', 'weatherEnabled', 'weatherUnit', 'weatherCity'],
-  layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode'],
+  layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode'],
   language: ['lang'],
   network: ['routeOverride'],
 };
@@ -106,6 +106,8 @@ function describe(key, value, t) {
       return [t.showHealthLabel, onOff(value !== false)];
     case 'showSearch':
       return [t.showSearchLabel, onOff(value !== false)];
+    case 'groupFolders':
+      return [t.groupFoldersLabel, onOff(value === true)];
     case 'motionEnabled':
       return [t.motionLabel, onOff(value !== false)];
     case 'defaultOpenMode':
@@ -712,6 +714,14 @@ export default function SettingsView({
                       onToggle={() => update({ [k]: draft[k] === false })} />
                   ))}
                 </div>
+              </Section>
+
+              <Section title={t.folders} t={t} accent={accent} changed={isChanged('groupFolders')}>
+                <div className={`liquid-glass border overflow-hidden ${cardBg}`}>
+                  <ToggleRow label={t.groupFoldersLabel} checked={draft.groupFolders === true} changed={isChanged('groupFolders')} accent={accent}
+                    onToggle={() => update({ groupFolders: draft.groupFolders !== true })} />
+                </div>
+                <p className={`text-[13px] px-1 ${muted}`}>{t.groupFoldersHelp}</p>
               </Section>
 
               <Section title={t.behaviour} t={t} accent={accent} changed={isChanged('motionEnabled') || isChanged('defaultOpenMode')}>

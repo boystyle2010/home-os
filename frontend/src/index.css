@@ -104,6 +104,23 @@ body {
   padding-right: calc(var(--safe-right) + var(--gutter, 20px));
 }
 
+/* Floating navigation: bottom-right, clear of the home indicator and the
+   Dynamic Island; on wide screens it moves into the gutter right of the
+   content column (max-w-5xl = 64rem) instead of covering app icons. */
+.quicknav-pos {
+  right: max(calc(var(--safe-right) + 16px), calc((100vw - 64rem) / 2 - 80px));
+  bottom: calc(var(--safe-bottom) + 18px);
+}
+@keyframes quicknav-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+.quicknav-item { animation: quicknav-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* Landscape screens without a wide enough gutter: keep a lane free for the button. */
+@media (orientation: landscape) and (max-width: 1127px) {
+  .nav-lane { padding-right: calc(var(--safe-right) + 88px); }
+}
+
 @layer base {
   :where(button, a, input, select, textarea, [role="button"]):focus-visible {
     outline: 2px solid var(--accent);
@@ -166,12 +183,12 @@ body {
 }
 
 /* Settings → Home screen → Motion off */
-.no-motion .wx-anim, .no-motion .animate-jiggle { animation: none !important; }
+.no-motion .wx-anim, .no-motion .animate-jiggle, .no-motion .quicknav-item { animation: none !important; }
 .no-motion .clock-colon[data-off="true"] { opacity: revert-layer; }
 
 @media (prefers-reduced-motion: reduce) {
   .clock-colon[data-off="true"] { opacity: revert-layer; }
-  .wx-anim { animation: none !important; }
+  .wx-anim, .quicknav-item { animation: none !important; }
   .animate-jiggle, .animate-sheet, .animate-app-open, .animate-soft-pulse { animation: none; }
   * { transition-duration: 0.01ms !important; }
 }

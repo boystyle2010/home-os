@@ -24,6 +24,7 @@ export const DEFAULT_SETTINGS = {
   weatherCity: null, // { name, lat, lon } — null = device location
   iconSize: 'm', // 's' | 'm' | 'l'
   showLabels: true,
+  groupFolders: false, // collapse apps of the same group into folders
   showClock: true,
   showHealth: true,
   showSearch: true,

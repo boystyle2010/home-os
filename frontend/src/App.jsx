@@ -20,9 +20,11 @@ import AppIcon from './components/AppIcon';
 import ClockWidget from './components/ClockWidget';
 import DiscoveryModal from './components/DiscoveryModal';
 import EditAppSheet from './components/EditAppSheet';
+import { FolderSheet, FolderTile } from './components/Folder';
 import LockScreen from './components/LockScreen';
 import SettingsView from './components/SettingsView';
 import SystemBento from './components/SystemBento';
+import QuickNav from './components/QuickNav';
 
 function useMediaQuery(query) {
   const get = () => typeof window !== 'undefined' && window.matchMedia(query).matches;
@@ -74,6 +76,7 @@ export default function App() {
   const [showDiscovery, setShowDiscovery] = useState(false);
   const [showSwitcher, setShowSwitcher] = useState(false);
   const [editingApp, setEditingApp] = useState(null);
+  const [openFolder, setOpenFolder] = useState(null);
 
   const [openApps, setOpenApps] = useState([]);
   const [activeAppId, setActiveAppId] = useState(null);
@@ -415,6 +418,25 @@ export default function App() {
   }, [settings.wallpaper, settings.themeMode, settings.customWallpaper, settings.wallpaperDim, isLight]);
 
   const homeIconSize = settings.iconSize === 's' ? 'home-s' : settings.iconSize === 'l' ? 'home-l' : 'xl';
+
+  // Folders: apps sharing a group (2+) collapse into one folder tile. Off while
+  // searching or editing so every icon stays reachable and draggable.
+  const foldersActive = settings.groupFolders === true && !editMode && !search.trim();
+  const folders = useMemo(() => {
+    const byGroup = new Map();
+    for (const a of apps) {
+      const g = (a.groupName || '').trim();
+      if (!g) continue;
+      if (!byGroup.has(g)) byGroup.set(g, []);
+      byGroup.get(g).push(a);
+    }
+    return new Map([...byGroup].filter(([, list]) => list.length > 1));
+  }, [apps]);
+  const problemOf = (a) => {
+    if (a.state === 'exited' || a.state === 'dead') return { text: t.stopped, warn: false };
+    if (appHealthMap[a.id]?.status === 'down') return { text: t.notResponding, warn: true };
+    return null;
+  };
   const showLabels = settings.showLabels !== false;
 
   const surfaceStyle = {
@@ -502,7 +524,7 @@ export default function App() {
       </header>
 
       {/* HOME SCREEN */}
-      <main className="relative z-10 flex-1 max-w-5xl w-full mx-auto px-safe pt-3 pb-36 [@media(max-height:500px)]:pb-28">
+      <main className="relative z-10 flex-1 max-w-5xl w-full mx-auto px-safe nav-lane pt-3 pb-28">
         {(settings.showClock !== false || settings.showHealth !== false) && (
           <div
             className={`md:gap-8 md:items-end space-y-5 md:space-y-0 ${
@@ -571,7 +593,26 @@ export default function App() {
             className="mt-6 grid gap-x-3 gap-y-6"
             style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
           >
-            {filteredApps.map((app) => {
+            {filteredApps.map((app, index) => {
+              if (foldersActive && folders.has((app.groupName || '').trim())) {
+                const g = app.groupName.trim();
+                const list = folders.get(g);
+                if (list[0].id !== app.id) return null;
+                return (
+                  <FolderTile
+                    key={`folder-${g}`}
+                    name={g}
+                    apps={list}
+                    settings={settings}
+                    isLight={isLight}
+                    size={homeIconSize}
+                    showLabel={showLabels}
+                    alert={list.some((a) => problemOf(a))}
+                    onOpen={() => setOpenFolder(g)}
+                    t={t}
+                  />
+                );
+              }
               const stopped = app.state === 'exited' || app.state === 'dead';
               const appHealth = appHealthMap[app.id];
               const down = !stopped && appHealth?.status === 'down';
@@ -734,57 +775,34 @@ export default function App() {
           );
         })()}
 
-      {/* DOCK */}
-      <nav
-        className="fixed bottom-0 inset-x-0 z-30 flex justify-center px-safe pointer-events-none"
-        style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}
-        aria-label="Home OS"
-      >
-        <div
-          className={`pointer-events-auto ${glassClass} w-full max-w-sm p-1.5 grid grid-cols-4 gap-1`}
-          style={{
-            ...surfaceStyle,
-            background: isLight ? 'rgba(255,255,255,0.82)' : 'rgba(22,26,40,0.72)',
-            borderRadius: 'var(--radius-nav)',
-          }}
-        >
-          <DockBtn
-            icon={<Home size={21} />}
-            label={t.home}
-            active={!activeAppId && !showSwitcher}
-            accent={settings.accent}
-            isLight={isLight}
-            onClick={() => {
+      {/* NAVIGATION — collapsed button in the bottom-right corner */}
+      <QuickNav
+        label={t.navigation}
+        accent={settings.accent}
+        isLight={isLight}
+        items={[
+          {
+            key: 'home',
+            icon: <Home size={19} />,
+            label: t.home,
+            active: !activeAppId && !showSwitcher,
+            onClick: () => {
               setActiveAppId(null);
               setShowSwitcher(false);
-            }}
-          />
-          <DockBtn
-            icon={<Layers size={21} />}
-            label={t.running}
-            badge={openApps.length || null}
-            active={showSwitcher}
-            accent={settings.accent}
-            isLight={isLight}
-            onClick={() => setShowSwitcher((v) => !v)}
-          />
-          <DockBtn
-            icon={<Plus size={22} />}
-            label={t.discover}
-            badge={discovered.length || null}
-            accent={settings.accent}
-            isLight={isLight}
-            onClick={() => setShowDiscovery(true)}
-          />
-          <DockBtn
-            icon={<Settings size={21} />}
-            label={t.settings}
-            accent={settings.accent}
-            isLight={isLight}
-            onClick={() => setShowSettings(true)}
-          />
-        </div>
-      </nav>
+            },
+          },
+          {
+            key: 'running',
+            icon: <Layers size={19} />,
+            label: t.running,
+            badge: openApps.length || null,
+            active: showSwitcher,
+            onClick: () => setShowSwitcher(true),
+          },
+          { key: 'discover', icon: <Plus size={20} />, label: t.discover, badge: discovered.length || null, onClick: () => setShowDiscovery(true) },
+          { key: 'settings', icon: <Settings size={19} />, label: t.settings, onClick: () => setShowSettings(true) },
+        ]}
+      />
 
       {/* RUNNING APPS SHEET */}
       {showSwitcher && (
@@ -799,7 +817,7 @@ export default function App() {
             className={`animate-sheet w-full max-w-md rounded-[28px] border p-2 shadow-2xl ${
               isLight ? 'bg-white/95 border-slate-900/10' : 'bg-[#151a2a]/95 border-white/10'
             }`}
-            style={{ marginBottom: 'calc(var(--safe-bottom) + 76px)' }}
+            style={{ marginBottom: 'calc(var(--safe-bottom) + 84px)' }}
           >
             <div className="flex items-center justify-between px-3 pt-2 pb-1">
               <span className="font-semibold text-[16px]">{t.running}</span>
@@ -943,6 +961,25 @@ export default function App() {
         />
       )}
 
+      {openFolder && folders.get(openFolder) && (
+        <FolderSheet
+          name={openFolder}
+          apps={folders.get(openFolder)}
+          settings={settings}
+          isLight={isLight}
+          t={t}
+          onClose={() => setOpenFolder(null)}
+          onLaunch={(a) => {
+            setOpenFolder(null);
+            launchApp(a);
+          }}
+          renderBadge={(a) => {
+            const pr = problemOf(a);
+            return pr ? <StoppedDot isLight={isLight} title={pr.text} warn={pr.warn} /> : null;
+          }}
+        />
+      )}
+
       {editingApp && (
         <EditAppSheet
           app={editingApp}
@@ -1000,33 +1037,3 @@ function ViewerBtn({ onClick, href, label, children }) {
   );
 }
 
-function DockBtn({ icon, label, active, accent, onClick, badge, isLight }) {
-  return (
-    <button
-      onClick={onClick}
-      aria-current={active ? 'page' : undefined}
-      className={`relative h-[54px] [@media(max-height:500px)]:h-11 flex flex-col items-center justify-center gap-1 transition-colors ${
-        active ? '' : isLight ? 'text-slate-500 hover:text-slate-800' : 'text-slate-400 hover:text-slate-100'
-      }`}
-      style={{
-        borderRadius: 'var(--radius-pill)',
-        ...(active
-          ? { color: accent, backgroundColor: isLight ? 'rgba(15,23,42,0.05)' : 'rgba(255,255,255,0.08)' }
-          : {}),
-      }}
-    >
-      <span className="relative">
-        {icon}
-        {badge ? (
-          <span
-            className="absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10.5px] font-bold text-white flex items-center justify-center"
-            style={{ backgroundColor: accent }}
-          >
-            {badge}
-          </span>
-        ) : null}
-      </span>
-      <span className="text-[11px] font-medium leading-none truncate max-w-full px-1 [@media(max-height:500px)]:hidden">{label}</span>
-    </button>
-  );
-}

@@ -1,6 +1,11 @@
 export const translations = {
   vi: {
     savedShort: 'Đã lưu',
+    navigation: 'Điều hướng',
+    folder: 'Thư mục',
+    folders: 'Thư mục',
+    groupFoldersLabel: 'Gom app cùng nhóm vào thư mục',
+    groupFoldersHelp: 'Các app có cùng "Nhóm" (từ 2 app trở lên) được gom vào một thư mục. Đổi nhóm của app trong bảng Sửa app.',
     iconSizeLabel: 'Cỡ icon',
     sizeS: 'Nhỏ',
     sizeM: 'Vừa',
@@ -231,6 +236,11 @@ export const translations = {
   },
   en: {
     savedShort: 'Saved',
+    navigation: 'Navigation',
+    folder: 'Folder',
+    folders: 'Folders',
+    groupFoldersLabel: 'Group apps into folders',
+    groupFoldersHelp: 'Apps with the same "Group" (2 or more) are collected in one folder. Change an app\'s group in the Edit app sheet.',
     iconSizeLabel: 'Icon size',
     sizeS: 'Small',
     sizeM: 'Medium',
