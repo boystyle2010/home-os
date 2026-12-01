@@ -5,6 +5,17 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **New app icon:** a roof over four app tiles — "the home screen for your home" — in four variants (Aurora, Obsidian, Sunset, Frost), with full-bleed iOS home-screen icons for every variant.
+- **Rounded really is round:** segmented controls, inputs, chips, buttons, sheets and tiles follow the corner style through new radius tokens; in *Rounded* controls are pill-shaped like the search field and dock, cards use 32 px.
+- **Clock block on phones:** date ↔ high/low on the first row and time ↔ temperature on the second, aligned for every date format; seconds and AM/PM stacked next to the minutes; Analog shows date and weather on separate lines; Compact is one centred row on wide screens.
+
+### Fixed
+- Settings sub-pages (e.g. *About*) opened scrolled to the bottom.
+- No weather on the home-screen app opened over plain HTTP: browsers only allow GPS over HTTPS, so Home OS now falls back to the city of the device's time zone (then cached). A city chosen in Settings still wins.
+
 ## [0.6.0] - 2026-12-01
 
 ### Security

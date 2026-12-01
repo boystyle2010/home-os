@@ -138,7 +138,7 @@ export default function App() {
       touch.setAttribute(
         'href',
         settings.appIcon && settings.appIcon !== 'aurora'
-          ? `/icons/homeos-${settings.appIcon}-512.png`
+          ? `/icons/apple-touch-icon-${settings.appIcon}.png`
           : '/icons/apple-touch-icon.png'
       );
     }
