@@ -5,7 +5,7 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.1] - 2026-12-01
 
 ### Changed
 - **New app icons — 3 styles × 4 colours:** *Grid* (a roof over four app tiles), *Glow* (a glowing house) and *Server* (a roof over server racks), each in Aurora, Obsidian, Sunset and Frost. Settings → Appearance shows one compact picker (preview, colour swatches, style switch) instead of a grid of tiles; the iPhone home-screen icon follows the choice.
@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Settings sub-pages (e.g. *About*) opened scrolled to the bottom.
+- The big clock digits and the date line are now optically aligned (the digits' side bearing is measured and compensated).
+- `docker-compose.yml`: sample values keep their hints in YAML comments, so the text is no longer read as part of `HOMEOS_LAN_IP` / `HOMEOS_CF_ACCESS_TEAM_DOMAIN`.
 - No weather on the home-screen app opened over plain HTTP: browsers only allow GPS over HTTPS, so Home OS now falls back to the city of the device's time zone (then cached). A city chosen in Settings still wins.
 
 ## [0.6.0] - 2026-12-01
