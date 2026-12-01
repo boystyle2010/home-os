@@ -25,6 +25,7 @@ import LockScreen from './components/LockScreen';
 import SettingsView from './components/SettingsView';
 import SystemBento from './components/SystemBento';
 import QuickNav from './components/QuickNav';
+import HistorySheet from './components/HistorySheet';
 
 function useMediaQuery(query) {
   const get = () => typeof window !== 'undefined' && window.matchMedia(query).matches;
@@ -77,6 +78,7 @@ export default function App() {
   const [showSwitcher, setShowSwitcher] = useState(false);
   const [editingApp, setEditingApp] = useState(null);
   const [openFolder, setOpenFolder] = useState(null);
+  const [showHistory, setShowHistory] = useState(false);
 
   const [openApps, setOpenApps] = useState([]);
   const [activeAppId, setActiveAppId] = useState(null);
@@ -545,6 +547,7 @@ export default function App() {
                 isLight={isLight}
                 surfaceStyle={surfaceStyle}
                 t={t}
+                onOpen={() => setShowHistory(true)}
               />
             )}
           </div>
@@ -967,6 +970,10 @@ export default function App() {
             loadAll();
           }}
         />
+      )}
+
+      {showHistory && (
+        <HistorySheet onClose={() => setShowHistory(false)} accent={settings.accent} isLight={isLight} t={t} lang={settings.lang} />
       )}
 
       {openFolder && folders.get(openFolder) && (
