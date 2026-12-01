@@ -48,33 +48,3 @@ export default defineConfig({
     },
   },
 });
-
-        name: 'Home OS',
-        short_name: 'Home OS',
-        description: 'Modern Liquid Glass Docker Home OS',
-        theme_color: '#0b0e17',
-        background_color: '#0b0e17',
-        display: 'standalone',
-        viewport_fit: 'cover',
-        icons: [
-          {
-            src: '/icons/homeos-aurora.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
-            purpose: 'any maskable',
-          },
-        ],
-      },
-    }),
-  ],
-  build: {
-    outDir: '../web/dist',
-    emptyOutDir: true,
-  },
-  server: {
-    proxy: {
-      '/api': 'http://localhost:8085',
-      '/proxy': 'http://localhost:8085',
-    },
-  },
-});
