@@ -80,7 +80,7 @@ export default function SystemBento({ metrics, runningCount, isLight, surfaceSty
   return (
     <section
       aria-label={t?.serverHealth || 'Server health'}
-      className={`${glassClass} grid grid-cols-2 sm:grid-cols-4 md:grid-cols-2 gap-x-3 gap-y-3.5 px-4 py-3.5`}
+      className={`${glassClass} grid grid-cols-2 sm:grid-cols-4 md:grid-cols-2 md:w-[360px] lg:w-[400px] gap-x-5 gap-y-3.5 px-4 py-3.5`}
       style={surfaceStyle}
     >
       {items.map((it) => (

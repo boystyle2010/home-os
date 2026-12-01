@@ -15,6 +15,8 @@
   --font-scale: 1;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
   /* Top padding for bars. The PWA uses an opaque status bar (like AppManager Pro),
      so safe-area-inset-top is 0 there; in Safari tabs it is 0 too. On devices or
      modes that do overlap, the safe area is still respected. */
@@ -96,6 +98,12 @@ body {
 
 /* Visible keyboard focus everywhere (in the base layer so utilities such as
    outline-none on inputs inside styled fields can override it). */
+/* Side padding that clears the notch / Dynamic Island in landscape. */
+.px-safe {
+  padding-left: calc(var(--safe-left) + var(--gutter, 20px));
+  padding-right: calc(var(--safe-right) + var(--gutter, 20px));
+}
+
 @layer base {
   :where(button, a, input, select, textarea, [role="button"]):focus-visible {
     outline: 2px solid var(--accent);

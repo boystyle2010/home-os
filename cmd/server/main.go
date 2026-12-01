@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,9 +16,12 @@ import (
 	"github.com/boystyle2010/home-os/internal/db"
 	"github.com/boystyle2010/home-os/internal/docker"
 	"github.com/boystyle2010/home-os/internal/icons"
+	"github.com/boystyle2010/home-os/internal/monitor"
 	"github.com/boystyle2010/home-os/internal/network"
 	"github.com/boystyle2010/home-os/internal/proxy"
+	"github.com/boystyle2010/home-os/internal/serverconf"
 	"github.com/boystyle2010/home-os/internal/system"
+	"github.com/boystyle2010/home-os/internal/wol"
 	"github.com/boystyle2010/home-os/web"
 )
 
@@ -43,7 +47,22 @@ func main() {
 		log.Fatalf("auth init failed: %v", err)
 	}
 
-	dockerClient := docker.NewClient(cfg.DockerSocket, cfg.LanIP)
+	serverConf, err := serverconf.Load(database)
+	if err != nil {
+		log.Fatalf("server config: %v", err)
+	}
+	// LAN IP: the value saved in Settings wins over HOMEOS_LAN_IP.
+	lanIPSource := func() (string, string) {
+		if ip := serverConf.Get().LanIP; ip != "" {
+			return ip, "settings"
+		}
+		if os.Getenv("HOMEOS_LAN_IP") != "" {
+			return cfg.LanIP, "env"
+		}
+		return cfg.LanIP, "default"
+	}
+	effectiveLanIP, _ := lanIPSource()
+	dockerClient := docker.NewClient(cfg.DockerSocket, effectiveLanIP)
 	iconStore, err := icons.NewStore(cfg.DataDir, os.Getenv("HOMEOS_ICON_CDN"))
 	if err != nil {
 		log.Fatalf("icon store init failed: %v", err)
@@ -99,8 +118,9 @@ func main() {
 			"commit":          config.Commit,
 			"builtAt":         config.BuildDate,
 			"dockerAvailable": dockerClient.Available(),
-			"lanIp":           cfg.LanIP,
-			"lanIpConfigured": os.Getenv("HOMEOS_LAN_IP") != "",
+			"lanIp":           dockerClient.LanIP(),
+			"lanIpConfigured": os.Getenv("HOMEOS_LAN_IP") != "" || serverConf.Get().LanIP != "",
+			"lanIpSource":     func() string { _, src := lanIPSource(); return src }(),
 			"time":            time.Now().Format(time.RFC3339),
 		})
 	})
@@ -161,15 +181,40 @@ func main() {
 	mux.HandleFunc("GET /api/system", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, sysCollector.Read())
 	}))
-	// 3. Apps CRUD & Reorder
-	mux.HandleFunc("GET /api/apps", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
-		savedApps, err := db.ListApps(database)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+	// 2b. Server-side configuration (LAN IP, notifications, Wake-on-LAN, AppManager)
+	mux.HandleFunc("GET /api/server/config", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"config":   serverConf.Get(),
+			"envLanIp": os.Getenv("HOMEOS_LAN_IP"),
+		})
+	}))
+	mux.HandleFunc("PUT /api/server/config", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		var body serverconf.Config
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid json")
 			return
 		}
+		saved, err := serverConf.Save(body)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		ip, _ := lanIPSource()
+		dockerClient.SetLanIP(ip)
+		writeJSON(w, http.StatusOK, map[string]any{"config": saved, "envLanIp": os.Getenv("HOMEOS_LAN_IP")})
+	}))
 
-		containers, _ := dockerClient.ListContainers(r.Context())
+	// 3. Apps CRUD & Reorder
+	// buildApps returns the home-screen apps: pinned apps synced with their live
+	// containers (state, recreated IDs, LAN IP, auto icons) plus label-enabled ones.
+	buildApps := func(ctx context.Context) ([]db.App, error) {
+
+		savedApps, err := db.ListApps(database)
+		if err != nil {
+			return nil, err
+		}
+
+		containers, _ := dockerClient.ListContainers(ctx)
 		guessedGlyph := make(map[string]string, len(containers))
 		for i := range containers {
 			guessedGlyph[containers[i].ID] = containers[i].Icon
@@ -228,7 +273,72 @@ func main() {
 			}
 		}
 
-		writeJSON(w, http.StatusOK, savedApps)
+		return savedApps, nil
+	}
+
+	// Background health checks, metric history and notifications.
+	mon := monitor.New(
+		func(ctx context.Context) []monitor.Target {
+			ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			defer cancel()
+			apps, err := buildApps(ctx)
+			if err != nil {
+				return nil
+			}
+			out := make([]monitor.Target, 0, len(apps))
+			for _, a := range apps {
+				out = append(out, monitor.Target{ID: a.ID, Name: a.Name, URL: a.LocalURL, State: a.State, ContainerID: a.ContainerID})
+			}
+			return out
+		},
+		sysCollector.Read,
+		func() serverconf.Notify { return serverConf.Get().Notify },
+	)
+	go mon.Run(context.Background())
+
+	mux.HandleFunc("GET /api/apps/health", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, mon.Statuses())
+	}))
+	mux.HandleFunc("GET /api/system/history", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		hours := 24
+		if h, err := strconv.Atoi(r.URL.Query().Get("hours")); err == nil && h > 0 && h <= 24 {
+			hours = h
+		}
+		writeJSON(w, http.StatusOK, mon.History(time.Now().Add(-time.Duration(hours)*time.Hour).Unix()))
+	}))
+	mux.HandleFunc("POST /api/notify/test", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		var n serverconf.Notify
+		if err := json.NewDecoder(r.Body).Decode(&n); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid json")
+			return
+		}
+		if err := mon.SendTest(n); err != nil {
+			writeError(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"status": "sent"})
+	}))
+	mux.HandleFunc("POST /api/wol/{id}", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		for _, d := range serverConf.Get().WakeDevices {
+			if d.ID == r.PathValue("id") {
+				if err := wol.Wake(d.MAC, d.Broadcast); err != nil {
+					writeError(w, http.StatusBadGateway, err.Error())
+					return
+				}
+				writeJSON(w, http.StatusOK, map[string]string{"status": "sent"})
+				return
+			}
+		}
+		writeError(w, http.StatusNotFound, "device not found")
+	}))
+
+	mux.HandleFunc("GET /api/apps", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		apps, err := buildApps(r.Context())
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, apps)
 	}))
 
 	mux.HandleFunc("POST /api/apps", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {

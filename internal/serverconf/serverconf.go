@@ -1,0 +1,161 @@
+// Package serverconf holds settings the *server* needs (LAN IP, notifications,
+// Wake-on-LAN devices…). UI preferences live in /api/settings instead.
+package serverconf
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/url"
+	"regexp"
+	"strings"
+	"sync"
+
+	"github.com/boystyle2010/home-os/internal/db"
+)
+
+const kvKey = "server_config"
+
+type Notify struct {
+	Enabled       bool   `json:"enabled"`
+	BarkServer    string `json:"barkServer"` // e.g. https://api.day.app or http://192.168.1.10:8080
+	DeviceKey     string `json:"deviceKey"`
+	ContainerDown bool   `json:"containerDown"`
+	AppDown       bool   `json:"appDown"`
+	DiskPercent   int    `json:"diskPercent"` // 0 = off
+	TempC         int    `json:"tempC"`       // 0 = off
+}
+
+type WakeDevice struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	MAC       string `json:"mac"`
+	Broadcast string `json:"broadcast"` // optional, default 255.255.255.255
+}
+
+type Config struct {
+	LanIP         string       `json:"lanIp"`         // overrides HOMEOS_LAN_IP when set
+	AppManagerURL string       `json:"appManagerUrl"` // AppManager Pro address for "Open in AppManager"
+	Notify        Notify       `json:"notify"`
+	WakeDevices   []WakeDevice `json:"wakeDevices"`
+}
+
+type Store struct {
+	conn *sql.DB
+	mu   sync.RWMutex
+	cfg  Config
+}
+
+func Load(conn *sql.DB) (*Store, error) {
+	s := &Store{conn: conn, cfg: defaults()}
+	raw, err := db.GetKV(conn, kvKey)
+	if err != nil {
+		return nil, err
+	}
+	if raw != "" {
+		cfg := defaults()
+		if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
+			return nil, fmt.Errorf("server config: %w", err)
+		}
+		s.cfg = cfg
+	}
+	return s, nil
+}
+
+func defaults() Config {
+	return Config{
+		Notify:      Notify{BarkServer: "https://api.day.app", ContainerDown: true, AppDown: true, DiskPercent: 90, TempC: 80},
+		WakeDevices: []WakeDevice{},
+	}
+}
+
+func (s *Store) Get() Config {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	c := s.cfg
+	c.WakeDevices = append([]WakeDevice{}, s.cfg.WakeDevices...)
+	return c
+}
+
+// Save validates, normalises and persists a full config.
+func (s *Store) Save(c Config) (Config, error) {
+	if err := Normalize(&c); err != nil {
+		return Config{}, err
+	}
+	raw, err := json.Marshal(c)
+	if err != nil {
+		return Config{}, err
+	}
+	if err := db.SetKV(s.conn, kvKey, string(raw)); err != nil {
+		return Config{}, err
+	}
+	s.mu.Lock()
+	s.cfg = c
+	s.mu.Unlock()
+	return c, nil
+}
+
+var (
+	hostRe = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9.-]{0,251}[a-zA-Z0-9])?$`)
+	macRe  = regexp.MustCompile(`^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$`)
+	idRe   = regexp.MustCompile(`[^a-z0-9]+`)
+)
+
+func Normalize(c *Config) error {
+	c.LanIP = strings.TrimSpace(c.LanIP)
+	if c.LanIP != "" && net.ParseIP(c.LanIP) == nil && !hostRe.MatchString(c.LanIP) {
+		return errors.New("LAN IP must be an IP address or hostname, e.g. 192.168.1.10")
+	}
+
+	c.AppManagerURL = strings.TrimRight(strings.TrimSpace(c.AppManagerURL), "/")
+	if c.AppManagerURL != "" && !validHTTP(c.AppManagerURL) {
+		return errors.New("AppManager address must start with http:// or https://")
+	}
+
+	n := &c.Notify
+	n.BarkServer = strings.TrimRight(strings.TrimSpace(n.BarkServer), "/")
+	if n.BarkServer == "" {
+		n.BarkServer = "https://api.day.app"
+	}
+	if !validHTTP(n.BarkServer) {
+		return errors.New("Bark server must start with http:// or https://")
+	}
+	n.DeviceKey = strings.TrimSpace(n.DeviceKey)
+	if n.Enabled && n.DeviceKey == "" {
+		return errors.New("enter your Bark device key to turn notifications on")
+	}
+	if n.DiskPercent < 0 || n.DiskPercent > 100 || n.TempC < 0 || n.TempC > 120 {
+		return errors.New("notification thresholds are out of range")
+	}
+
+	seen := map[string]bool{}
+	out := make([]WakeDevice, 0, len(c.WakeDevices))
+	for _, d := range c.WakeDevices {
+		d.Name = strings.TrimSpace(d.Name)
+		d.MAC = strings.ToLower(strings.TrimSpace(d.MAC))
+		d.Broadcast = strings.TrimSpace(d.Broadcast)
+		if d.Name == "" || !macRe.MatchString(d.MAC) {
+			return fmt.Errorf("device %q needs a name and a MAC address like AA:BB:CC:DD:EE:FF", d.Name)
+		}
+		if d.Broadcast != "" && net.ParseIP(d.Broadcast).To4() == nil {
+			return fmt.Errorf("device %q: broadcast must be an IPv4 address", d.Name)
+		}
+		if d.ID == "" {
+			d.ID = strings.Trim(idRe.ReplaceAllString(strings.ToLower(d.Name+"-"+d.MAC), "-"), "-")
+		}
+		if seen[d.ID] {
+			continue
+		}
+		seen[d.ID] = true
+		out = append(out, d)
+	}
+	c.WakeDevices = out
+	return nil
+}
+
+func validHTTP(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+}

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Bell,
   Bug,
+  Power,
   Check,
   Code2,
   ExternalLink,
@@ -25,6 +27,7 @@ import {
 import { ACCENT_PRESETS, PWA_ICONS, UI_STYLES, WALLPAPERS } from '../constants';
 import { translations } from '../i18n';
 import AppIcon from './AppIcon';
+import { AppManagerCard, LanIpCard, NotificationsPage, WakeOnLanPage, useServerConfig } from './ServerSettings';
 import ClockWidget from './ClockWidget';
 
 const CLOCK_STYLES = [
@@ -111,6 +114,7 @@ export default function SettingsView({
   onRefreshAll,
 }) {
   const [draft, setDraft] = useState(settings);
+  const server = useServerConfig();
   const [page, setPage] = useState('root');
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
@@ -183,7 +187,9 @@ export default function SettingsView({
     clock: t.clockDate,
     layout: t.layout,
     language: t.language,
-    network: t.routingMode,
+    network: t.networkTitle,
+    notify: t.notifications,
+    wol: 'Wake-on-LAN',
     security: t.securityPin,
     backup: t.backupRestore,
     about: t.about,
@@ -291,18 +297,32 @@ export default function SettingsView({
                 </div>
               </Section>
 
-              <Section title={t.networkRouting} t={t}>
-                <div className={`liquid-glass border overflow-hidden ${cardBg}`}>
+              <Section title={t.serverSection} t={t}>
+                <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`}>
                   <SettingsRow
                     icon={<Wifi size={18} />}
                     iconColor="#f59e0b"
-                    title={t.routingMode}
-                    subtitle={`${describe('routeOverride', draft.routeOverride, t)[1]} · ${t.detected}: ${
-                      network?.mode === 'tunnel' ? t.tunnelMode : t.lanMode
-                    }`}
+                    title={t.networkTitle}
+                    subtitle={`${describe('routeOverride', draft.routeOverride, t)[1]} · LAN ${health?.lanIp || '—'}`}
                     changed={pageChanged('network')}
                     accent={accent}
                     onClick={() => setPage('network')}
+                  />
+                  <SettingsRow
+                    icon={<Bell size={18} />}
+                    iconColor="#ef4444"
+                    title={t.notifications}
+                    subtitle={server.conf?.notify?.enabled ? t.notifyOnSummary : t.notifyOffSummary}
+                    accent={accent}
+                    onClick={() => setPage('notify')}
+                  />
+                  <SettingsRow
+                    icon={<Power size={18} />}
+                    iconColor="#22c55e"
+                    title="Wake-on-LAN"
+                    subtitle={t.wolSummary.replace('{n}', server.conf?.wakeDevices?.length || 0)}
+                    accent={accent}
+                    onClick={() => setPage('wol')}
                   />
                 </div>
               </Section>
@@ -669,8 +689,16 @@ export default function SettingsView({
                 <InfoRow label={t.clientIp} value={network?.clientIp || '—'} muted={muted} />
                 <InfoRow label={t.serverWanIp} value={network?.serverWanIp || '—'} muted={muted} />
               </div>
+              <LanIpCard server={server} accent={accent} isLight={isLight} t={t} onSaved={onRefreshAll} />
+              <AppManagerCard server={server} accent={accent} isLight={isLight} t={t} />
             </>
           )}
+
+          {page === 'notify' && (
+            <NotificationsPage server={server} accent={accent} isLight={isLight} t={t} Toggle={(p) => <InlineToggle {...p} accent={accent} />} />
+          )}
+
+          {page === 'wol' && <WakeOnLanPage server={server} accent={accent} isLight={isLight} t={t} />}
 
           {page === 'security' && (
             <div className="space-y-4">
@@ -1262,6 +1290,24 @@ function ToggleRow({ label, checked, accent, onToggle, changed }) {
             checked ? 'translate-x-5' : 'translate-x-0'
           }`}
         />
+      </button>
+    </div>
+  );
+}
+
+function InlineToggle({ label, checked, onToggle, accent }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-[15px]">{label}</span>
+      <button
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={onToggle}
+        className="w-[51px] h-[31px] rounded-full p-0.5 transition-colors shrink-0"
+        style={{ backgroundColor: checked ? accent : 'rgba(148,163,184,0.35)' }}
+      >
+        <div className={`w-[27px] h-[27px] rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-5' : 'translate-x-0'}`} />
       </button>
     </div>
   );

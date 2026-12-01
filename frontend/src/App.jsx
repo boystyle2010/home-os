@@ -152,6 +152,10 @@ export default function App() {
         fetch('/api/system'),
       ]);
       if (hRes.ok) setHealth(await hRes.json());
+      fetch('/api/server/config')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => d && setAppManagerUrl(d.config?.appManagerUrl || ''))
+        .catch(() => {});
       if (nRes.ok) setNetwork(await nRes.json());
       if (aRes.ok) setApps(await aRes.json());
       if (dRes.ok) setDiscovered(await dRes.json());
@@ -177,14 +181,26 @@ export default function App() {
     }
   };
 
+  const [appHealthMap, setAppHealth] = useState({});
+  const [appManagerUrl, setAppManagerUrl] = useState('');
+  const loadHealth = () =>
+    fetch('/api/apps/health')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setAppHealth(d))
+      .catch(() => {});
+
   useEffect(() => {
     loadAll();
+    loadHealth();
+    let tick = 0;
     const timer = setInterval(() => {
       if (document.hidden) return;
+      tick += 1;
       fetch('/api/system')
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => d && setMetrics(d))
         .catch(() => {});
+      if (tick % 6 === 0) loadHealth(); // every 30 s
     }, 5000);
     return () => clearInterval(timer);
   }, []);
@@ -420,7 +436,7 @@ export default function App() {
       {/* TOP BAR — transparent over the wallpaper; becomes glass (covering the
           status bar / Dynamic Island area) once the page scrolls. */}
       <header
-        className={`sticky top-0 z-30 px-4 border-b transition-[background-color,border-color,backdrop-filter] duration-200 ${
+        className={`sticky top-0 z-30 px-safe [--gutter:16px] border-b transition-[background-color,border-color,backdrop-filter] duration-200 ${
           scrolled
             ? `backdrop-blur-2xl backdrop-saturate-150 ${isLight ? 'bg-[color-mix(in_srgb,var(--base)_82%,transparent)] border-slate-900/8' : 'bg-[color-mix(in_srgb,var(--base)_80%,transparent)] border-white/[0.07]'}`
             : 'border-transparent'
@@ -479,9 +495,9 @@ export default function App() {
       </header>
 
       {/* HOME SCREEN */}
-      <main className="relative z-10 flex-1 max-w-5xl w-full mx-auto px-5 pt-3 pb-36">
-        <div className="md:grid md:grid-cols-[1.1fr_1fr] md:gap-8 md:items-end space-y-5 md:space-y-0">
-          <ClockWidget settings={settings} isLight={isLight} />
+      <main className="relative z-10 flex-1 max-w-5xl w-full mx-auto px-safe pt-3 pb-36 [@media(max-height:500px)]:pb-28">
+        <div className="md:grid md:grid-cols-[minmax(0,1fr)_auto] md:gap-8 md:items-end space-y-5 md:space-y-0">
+          <ClockWidget settings={settings} isLight={isLight} wide={isDesktop} />
           <SystemBento
             metrics={metrics}
             runningCount={apps.filter((a) => a.state !== 'exited').length}
@@ -542,6 +558,9 @@ export default function App() {
           >
             {filteredApps.map((app) => {
               const stopped = app.state === 'exited' || app.state === 'dead';
+              const appHealth = appHealthMap[app.id];
+              const down = !stopped && appHealth?.status === 'down';
+              const problem = stopped ? t.stopped : down ? t.notResponding : '';
               const isOpen = openIds.has(app.id);
               const wide = app.tileSize === '2x1' && cols >= 2;
               const host = hostOf(app.localUrl || app.tunnelUrl);
@@ -591,7 +610,7 @@ export default function App() {
                     e.preventDefault();
                     setEditMode(true);
                   }}
-                  aria-label={`${app.name}${stopped ? ` (${t.stopped})` : ''}`}
+                  aria-label={`${app.name}${problem ? ` (${problem})` : ''}`}
                   className={`relative select-none outline-none transition-[opacity,transform] duration-150 ${
                     wide ? 'col-span-2' : ''
                   } ${editMode && !lifted ? 'animate-jiggle' : ''} ${lifted ? 'opacity-25' : ''} ${
@@ -604,11 +623,16 @@ export default function App() {
                       {removeBadge}
                       <span className="relative shrink-0">
                         <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size="xl" />
-                        {stopped && <StoppedDot isLight={isLight} title={t.stopped} />}
+                        {problem && <StoppedDot isLight={isLight} title={problem} warn={down} />}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-[15px] font-semibold truncate">{app.name}</span>
-                        <span className={`block text-[13px] truncate ${muted}`}>{stopped ? t.stopped : host || app.groupName}</span>
+                        <span className={`block text-[13px] truncate ${muted}`}>
+                          {problem ||
+                            (appHealth?.status === 'up' && appHealth.latencyMs != null
+                              ? `${host} · ${appHealth.latencyMs} ms`
+                              : host || app.groupName)}
+                        </span>
                         <span className={`block text-[12px] truncate ${muted} opacity-80`}>{app.groupName}</span>
                       </span>
                       {isOpen && (
@@ -620,7 +644,7 @@ export default function App() {
                       <span className="relative">
                         <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size="xl" />
                         {removeBadge}
-                        {stopped && <StoppedDot isLight={isLight} title={t.stopped} />}
+                        {problem && <StoppedDot isLight={isLight} title={problem} warn={down} />}
                       </span>
                       <span
                         className={`text-[12.5px] leading-[1.2] font-medium text-center -mx-1.5 w-[calc(100%+12px)] line-clamp-2 break-words ${
@@ -695,7 +719,7 @@ export default function App() {
 
       {/* DOCK */}
       <nav
-        className="fixed bottom-0 inset-x-0 z-30 flex justify-center px-5 pointer-events-none"
+        className="fixed bottom-0 inset-x-0 z-30 flex justify-center px-safe pointer-events-none"
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}
         aria-label="Home OS"
       >
@@ -831,7 +855,7 @@ export default function App() {
             aria-hidden={!isVisible}
           >
             <div
-              className="flex items-center gap-2 px-2 pb-2 bg-[var(--base)] border-b border-white/[0.08]"
+              className="flex items-center gap-2 px-safe [--gutter:8px] pb-2 bg-[var(--base)] border-b border-white/[0.08]"
               style={{ paddingTop: 'calc(var(--bar-top) - 4px)' }}
             >
               <button
@@ -905,6 +929,8 @@ export default function App() {
       {editingApp && (
         <EditAppSheet
           app={editingApp}
+          health={appHealthMap[editingApp.id]}
+          appManagerUrl={appManagerUrl}
           onSave={saveApp}
           onRemove={() => removeApp(editingApp.id)}
           onClose={() => setEditingApp(null)}
@@ -929,12 +955,14 @@ export default function App() {
   );
 }
 
-function StoppedDot({ isLight, title }) {
+function StoppedDot({ isLight, title, warn }) {
   return (
     <span
       className="absolute -top-1 -right-1 w-4 h-4 rounded-full border-2"
-      style={{ backgroundColor: 'var(--bad)', borderColor: isLight ? '#fff' : '#0b0f1c' }}
+      style={{ backgroundColor: warn ? 'var(--warn)' : 'var(--bad)', borderColor: isLight ? '#fff' : 'var(--base)' }}
       title={title}
+      role="img"
+      aria-label={title}
     />
   );
 }
@@ -960,7 +988,7 @@ function DockBtn({ icon, label, active, accent, onClick, badge, isLight }) {
     <button
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
-      className={`relative h-[54px] flex flex-col items-center justify-center gap-1 transition-colors ${
+      className={`relative h-[54px] [@media(max-height:500px)]:h-11 flex flex-col items-center justify-center gap-1 transition-colors ${
         active ? '' : isLight ? 'text-slate-500 hover:text-slate-800' : 'text-slate-400 hover:text-slate-100'
       }`}
       style={{
@@ -981,7 +1009,7 @@ function DockBtn({ icon, label, active, accent, onClick, badge, isLight }) {
           </span>
         ) : null}
       </span>
-      <span className="text-[11px] font-medium leading-none truncate max-w-full px-1">{label}</span>
+      <span className="text-[11px] font-medium leading-none truncate max-w-full px-1 [@media(max-height:500px)]:hidden">{label}</span>
     </button>
   );
 }

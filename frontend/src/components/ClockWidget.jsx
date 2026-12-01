@@ -59,7 +59,7 @@ function useWeather() {
   return weather;
 }
 
-export default function ClockWidget({ settings, isLight }) {
+export default function ClockWidget({ settings, isLight, wide = false }) {
   const [now, setNow] = useState(() => new Date());
   const weather = useWeather();
 
@@ -152,8 +152,8 @@ export default function ClockWidget({ settings, isLight }) {
 
   // Weather block that sits to the right of the clock.
   const weatherBlock = wx && (
-    <div className="shrink-0 text-right pb-1 min-w-0" aria-label={`${wx.label}, ${weather.temp}°`}>
-      <div className="flex items-center justify-end gap-1.5">
+    <div className={`shrink-0 pb-1 min-w-0 ${wide ? 'text-left pl-6 border-l' : 'text-right'}`} style={wide ? { borderColor: isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.14)' } : undefined} aria-label={`${wx.label}, ${weather.temp}°`}>
+      <div className={`flex items-center gap-1.5 ${wide ? 'justify-start' : 'justify-end'}`}>
         <wx.Icon
           strokeWidth={1.8}
           className={`wx-anim wx-${wx.kind} opacity-90 shrink-0 ${crowded ? 'w-[22px] h-[22px]' : 'w-[30px] h-[30px] @max-[350px]:w-6 @max-[350px]:h-6'}`}
@@ -178,14 +178,15 @@ export default function ClockWidget({ settings, isLight }) {
     </div>
   );
 
+  // Short landscape phones get a smaller clock so clock + weather fit side by side.
   const clockSize = crowded
-    ? 'text-[80px] @max-[350px]:text-[66px] @min-[520px]:text-[112px]'
-    : 'text-[104px] @max-[350px]:text-[86px] @min-[520px]:text-[128px]';
+    ? 'text-[80px] @max-[350px]:text-[66px] @min-[520px]:text-[112px] [@media(max-height:500px)]:text-[64px]'
+    : 'text-[104px] @max-[350px]:text-[86px] @min-[520px]:text-[128px] [@media(max-height:500px)]:text-[84px]';
 
   return (
     <section className="@container pt-1 space-y-1" aria-label="Clock">
       <div className="text-[15px] font-medium opacity-80 truncate">{dateText}</div>
-      <div className="flex items-end justify-between gap-3">
+      <div className={`flex items-end gap-3 ${wide ? 'justify-start gap-6' : 'justify-between'}`}>
         {settings.clockStyle === 'flip' ? (
           <div
             className={`flex items-center gap-1.5 font-display leading-none font-semibold tabular-nums pt-2 min-w-0 ${

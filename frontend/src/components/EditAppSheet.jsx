@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { ExternalLink, X } from 'lucide-react';
 import AppIcon from './AppIcon';
 import IconPicker from './IconPicker';
 
 
-export default function EditAppSheet({ app, onSave, onRemove, onClose, settings, t, isLight }) {
+export default function EditAppSheet({ app, health, appManagerUrl, onSave, onRemove, onClose, settings, t, isLight }) {
   const [form, setForm] = useState({
     name: app.name || '',
     groupName: app.groupName || '',
@@ -65,6 +65,41 @@ export default function EditAppSheet({ app, onSave, onRemove, onClose, settings,
             <X size={17} />
           </button>
         </div>
+
+        {(health || (appManagerUrl && app.containerId)) && (
+          <div className={`flex items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 ${isLight ? 'bg-slate-900/[0.04]' : 'bg-white/[0.05]'}`}>
+            <span className="flex items-center gap-2 text-[14px] min-w-0">
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{
+                  backgroundColor:
+                    app.state === 'exited' ? 'var(--bad)' : health?.status === 'down' ? 'var(--warn)' : health?.status === 'up' ? 'var(--ok)' : 'rgba(148,163,184,.6)',
+                }}
+              />
+              <span className="truncate">
+                {app.state === 'exited'
+                  ? t.stopped
+                  : health?.status === 'up'
+                  ? t.respondsIn.replace('{ms}', health.latencyMs)
+                  : health?.status === 'down'
+                  ? `${t.notResponding}${health.error ? ` · ${health.error}` : ''}`
+                  : t.notChecked}
+              </span>
+            </span>
+            {appManagerUrl && app.containerId && (
+              <a
+                href={appManagerUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="shrink-0 text-[13px] font-medium flex items-center gap-1"
+                style={{ color: settings.accent }}
+              >
+                AppManager
+                <ExternalLink size={13} />
+              </a>
+            )}
+          </div>
+        )}
 
         <label className="block">
           <span className={`block text-[13px] mb-1 ${muted}`}>{t.appName}</span>

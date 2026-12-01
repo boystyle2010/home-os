@@ -9,11 +9,13 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
 type Client struct {
 	socketPath string
+	lanMu      sync.RWMutex
 	lanIP      string
 	httpClient *http.Client
 }
@@ -68,6 +70,19 @@ func NewClient(socketPath, lanIP string) *Client {
 			Timeout:   5 * time.Second,
 		},
 	}
+}
+
+// SetLanIP changes the address used to build URLs of discovered containers.
+func (c *Client) SetLanIP(ip string) {
+	c.lanMu.Lock()
+	c.lanIP = ip
+	c.lanMu.Unlock()
+}
+
+func (c *Client) LanIP() string {
+	c.lanMu.RLock()
+	defer c.lanMu.RUnlock()
+	return c.lanIP
 }
 
 func (c *Client) Available() bool {
@@ -138,7 +153,7 @@ func (c *Client) ListContainers(ctx context.Context) ([]ContainerInfo, error) {
 
 		localURL := labels["homeos.url.local"]
 		if localURL == "" && publicPort > 0 {
-			localURL = fmt.Sprintf("http://%s:%d", c.lanIP, publicPort)
+			localURL = fmt.Sprintf("http://%s:%d", c.LanIP(), publicPort)
 		}
 
 		openMode := labels["homeos.open_mode"]

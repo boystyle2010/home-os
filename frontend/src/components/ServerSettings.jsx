@@ -1,0 +1,396 @@
+import { useEffect, useState } from 'react';
+import { Check, Loader2, Plus, Power, Send, Trash2 } from 'lucide-react';
+
+// Server-side settings (stored by the backend, saved immediately — not part of
+// the UI draft / Save bar): LAN IP, notifications, Wake-on-LAN, AppManager.
+export function useServerConfig() {
+  const [conf, setConf] = useState(null);
+  const [envLanIp, setEnvLanIp] = useState('');
+  useEffect(() => {
+    fetch('/api/server/config')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) {
+          setConf(d.config);
+          setEnvLanIp(d.envLanIp || '');
+        }
+      })
+      .catch(() => {});
+  }, []);
+  const save = async (next) => {
+    try {
+      const res = await fetch('/api/server/config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(next),
+      });
+      const d = await res.json();
+      if (!res.ok) return { ok: false, error: d.error };
+      setConf(d.config);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: null };
+    }
+  };
+  return { conf, envLanIp, save };
+}
+
+const ipLike = /^\d{1,3}(\.\d{1,3}){3}$/;
+
+function useStyles(isLight) {
+  return {
+    card: `liquid-glass border p-4 space-y-3 ${
+      isLight ? 'bg-white border-slate-900/8 text-slate-900' : 'bg-white/[0.05] border-white/[0.07] text-slate-100'
+    }`,
+    field: `w-full px-3.5 py-3 rounded-xl border outline-none text-[16px] ${
+      isLight ? 'bg-slate-900/[0.04] border-slate-900/10' : 'bg-white/[0.06] border-white/15'
+    }`,
+    muted: isLight ? 'text-slate-500' : 'text-slate-400',
+    ghost: `h-10 px-4 rounded-full text-[14px] font-medium border flex items-center gap-1.5 disabled:opacity-50 ${
+      isLight ? 'bg-white border-slate-900/10' : 'bg-white/[0.06] border-white/12'
+    }`,
+  };
+}
+
+function SaveRow({ onSave, state, accent, t, extra }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button
+        onClick={onSave}
+        disabled={state.busy}
+        className="h-10 px-5 rounded-full text-[14px] font-semibold text-white disabled:opacity-60 flex items-center gap-1.5"
+        style={{ backgroundColor: accent }}
+      >
+        {state.busy && <Loader2 size={15} className="animate-spin" />}
+        {t.save}
+      </button>
+      {extra}
+      {state.msg && (
+        <span
+          className="text-[13px] font-medium flex items-center gap-1"
+          style={{ color: state.ok ? 'var(--ok)' : 'var(--bad)' }}
+        >
+          {state.ok && <Check size={14} strokeWidth={3} />}
+          {state.msg}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function useSaver(server, t) {
+  const [state, setState] = useState({ busy: false, msg: '', ok: false });
+  const run = async (next, after) => {
+    setState({ busy: true, msg: '', ok: false });
+    const r = await server.save(next);
+    setState({ busy: false, ok: r.ok, msg: r.ok ? t.savedShort : r.error || t.saveFailed });
+    if (r.ok && after) after();
+  };
+  return [state, run];
+}
+
+export function LanIpCard({ server, accent, isLight, t, onSaved }) {
+  const s = useStyles(isLight);
+  const [value, setValue] = useState('');
+  const [state, run] = useSaver(server, t);
+  useEffect(() => {
+    if (server.conf) setValue(server.conf.lanIp || '');
+  }, [server.conf]);
+  if (!server.conf) return null;
+  const host = window.location.hostname;
+  return (
+    <div className={s.card}>
+      <div>
+        <div className="text-[15px] font-medium">{t.lanIpTitle}</div>
+        <p className={`text-[13px] mt-0.5 ${s.muted}`}>{t.lanIpHelp}</p>
+      </div>
+      <input
+        className={s.field}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder={server.envLanIp || host}
+        inputMode="decimal"
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck={false}
+        aria-label={t.lanIpTitle}
+      />
+      <p className={`text-[12.5px] ${s.muted}`}>
+        {server.envLanIp ? t.lanIpEnv.replace('{ip}', server.envLanIp) : t.lanIpNoEnv}
+      </p>
+      <SaveRow
+        state={state}
+        accent={accent}
+        t={t}
+        onSave={() => run({ ...server.conf, lanIp: value }, onSaved)}
+        extra={
+          ipLike.test(host) && host !== value ? (
+            <button className={s.ghost} onClick={() => setValue(host)}>
+              {t.lanIpUseCurrent.replace('{ip}', host)}
+            </button>
+          ) : null
+        }
+      />
+    </div>
+  );
+}
+
+export function AppManagerCard({ server, accent, isLight, t }) {
+  const s = useStyles(isLight);
+  const [value, setValue] = useState('');
+  const [state, run] = useSaver(server, t);
+  useEffect(() => {
+    if (server.conf) setValue(server.conf.appManagerUrl || '');
+  }, [server.conf]);
+  if (!server.conf) return null;
+  return (
+    <div className={s.card}>
+      <div>
+        <div className="text-[15px] font-medium">AppManager Pro</div>
+        <p className={`text-[13px] mt-0.5 ${s.muted}`}>{t.appManagerHelp}</p>
+      </div>
+      <input
+        className={s.field}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder={`http://${window.location.hostname}:8098`}
+        inputMode="url"
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck={false}
+        aria-label="AppManager Pro"
+      />
+      <SaveRow state={state} accent={accent} t={t} onSave={() => run({ ...server.conf, appManagerUrl: value })} />
+    </div>
+  );
+}
+
+export function NotificationsPage({ server, accent, isLight, t, Toggle }) {
+  const s = useStyles(isLight);
+  const [n, setN] = useState(null);
+  const [state, run] = useSaver(server, t);
+  const [test, setTest] = useState({ busy: false, msg: '', ok: false });
+  useEffect(() => {
+    if (server.conf) setN(server.conf.notify);
+  }, [server.conf]);
+  if (!n) return null;
+  const set = (patch) => setN((p) => ({ ...p, ...patch }));
+
+  const sendTest = async () => {
+    setTest({ busy: true, msg: '', ok: false });
+    try {
+      const res = await fetch('/api/notify/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(n),
+      });
+      const d = await res.json().catch(() => ({}));
+      setTest({ busy: false, ok: res.ok, msg: res.ok ? t.notifyTestSent : d.error || t.saveFailed });
+    } catch {
+      setTest({ busy: false, ok: false, msg: t.saveFailed });
+    }
+  };
+
+  return (
+    <>
+      <div className={s.card}>
+        <Toggle label={t.notifyEnable} checked={n.enabled} onToggle={() => set({ enabled: !n.enabled })} />
+        <p className={`text-[13px] ${s.muted}`}>{t.notifyHelp}</p>
+        <label className="block">
+          <span className={`block text-[13px] mb-1 ${s.muted}`}>{t.barkServer}</span>
+          <input
+            className={s.field}
+            value={n.barkServer}
+            onChange={(e) => set({ barkServer: e.target.value })}
+            placeholder="https://api.day.app"
+            inputMode="url"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+        </label>
+        <label className="block">
+          <span className={`block text-[13px] mb-1 ${s.muted}`}>{t.barkKey}</span>
+          <input
+            className={s.field}
+            value={n.deviceKey}
+            onChange={(e) => set({ deviceKey: e.target.value })}
+            placeholder="xxxxxxxxxxxxxxxxxxxxxx"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+        </label>
+      </div>
+
+      <div className={s.card}>
+        <div className="text-[15px] font-medium">{t.notifyWhen}</div>
+        <Toggle label={t.notifyContainerDown} checked={n.containerDown} onToggle={() => set({ containerDown: !n.containerDown })} />
+        <Toggle label={t.notifyAppDown} checked={n.appDown} onToggle={() => set({ appDown: !n.appDown })} />
+        <Threshold
+          label={t.notifyDisk}
+          value={n.diskPercent}
+          unit="%"
+          min={50}
+          max={99}
+          onChange={(v) => set({ diskPercent: v })}
+          accent={accent}
+          s={s}
+          t={t}
+        />
+        <Threshold
+          label={t.notifyTemp}
+          value={n.tempC}
+          unit="°C"
+          min={50}
+          max={100}
+          onChange={(v) => set({ tempC: v })}
+          accent={accent}
+          s={s}
+          t={t}
+        />
+      </div>
+
+      <SaveRow
+        state={state}
+        accent={accent}
+        t={t}
+        onSave={() => run({ ...server.conf, notify: n })}
+        extra={
+          <button className={s.ghost} onClick={sendTest} disabled={test.busy || !n.deviceKey}>
+            {test.busy ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
+            {t.notifyTest}
+          </button>
+        }
+      />
+      {test.msg && (
+        <p className="text-[13px] font-medium" style={{ color: test.ok ? 'var(--ok)' : 'var(--bad)' }}>
+          {test.msg}
+        </p>
+      )}
+    </>
+  );
+}
+
+function Threshold({ label, value, unit, min, max, onChange, accent, s, t }) {
+  const on = value > 0;
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3 text-[15px]">
+        <span>{label}</span>
+        <button
+          onClick={() => onChange(on ? 0 : Math.round((min + max) / 2))}
+          className={`text-[13px] font-medium ${on ? '' : s.muted}`}
+          style={on ? { color: accent } : undefined}
+        >
+          {on ? `≥ ${value}${unit}` : t.off}
+        </button>
+      </div>
+      {on && (
+        <input
+          type="range"
+          min={min}
+          max={max}
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className="w-full mt-2"
+          style={{ accentColor: accent }}
+          aria-label={label}
+        />
+      )}
+    </div>
+  );
+}
+
+export function WakeOnLanPage({ server, accent, isLight, t }) {
+  const s = useStyles(isLight);
+  const [form, setForm] = useState({ name: '', mac: '', broadcast: '' });
+  const [state, run] = useSaver(server, t);
+  const [waking, setWaking] = useState({});
+  if (!server.conf) return null;
+  const devices = server.conf.wakeDevices || [];
+
+  const wake = async (d) => {
+    setWaking((w) => ({ ...w, [d.id]: 'busy' }));
+    try {
+      const res = await fetch(`/api/wol/${encodeURIComponent(d.id)}`, { method: 'POST' });
+      setWaking((w) => ({ ...w, [d.id]: res.ok ? 'sent' : 'error' }));
+    } catch {
+      setWaking((w) => ({ ...w, [d.id]: 'error' }));
+    }
+    setTimeout(() => setWaking((w) => ({ ...w, [d.id]: undefined })), 3000);
+  };
+
+  return (
+    <>
+      <p className={`text-[13px] px-1 ${s.muted}`}>{t.wolHelp}</p>
+      {devices.length > 0 && (
+        <div className={`${s.card} !space-y-0 !p-0 divide-y ${isLight ? 'divide-slate-900/8' : 'divide-white/8'}`}>
+          {devices.map((d) => (
+            <div key={d.id} className="flex items-center gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <div className="text-[15px] font-medium truncate">{d.name}</div>
+                <div className={`text-[12.5px] truncate font-[ui-monospace,Menlo,monospace] ${s.muted}`}>
+                  {d.mac.toUpperCase()}
+                  {d.broadcast ? ` · ${d.broadcast}` : ''}
+                </div>
+              </div>
+              <button
+                onClick={() => wake(d)}
+                disabled={waking[d.id] === 'busy'}
+                className="h-9 px-3.5 rounded-full text-[13px] font-semibold text-white flex items-center gap-1.5 disabled:opacity-60"
+                style={{ backgroundColor: waking[d.id] === 'error' ? 'var(--bad)' : waking[d.id] === 'sent' ? 'var(--ok)' : accent }}
+              >
+                {waking[d.id] === 'busy' ? <Loader2 size={14} className="animate-spin" /> : <Power size={14} />}
+                {waking[d.id] === 'sent' ? t.wolSent : waking[d.id] === 'error' ? t.wolFailed : t.wolWake}
+              </button>
+              <button
+                onClick={() => run({ ...server.conf, wakeDevices: devices.filter((x) => x.id !== d.id) })}
+                aria-label={`${t.remove} ${d.name}`}
+                className={`w-9 h-9 rounded-full flex items-center justify-center ${s.muted}`}
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className={s.card}>
+        <div className="text-[15px] font-medium">{t.wolAdd}</div>
+        <input className={s.field} placeholder={t.wolName} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <input
+          className={s.field}
+          placeholder="AA:BB:CC:DD:EE:FF"
+          value={form.mac}
+          onChange={(e) => setForm({ ...form, mac: e.target.value })}
+          autoCapitalize="characters"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-label="MAC"
+        />
+        <input
+          className={s.field}
+          placeholder={t.wolBroadcast}
+          value={form.broadcast}
+          onChange={(e) => setForm({ ...form, broadcast: e.target.value })}
+          inputMode="decimal"
+          aria-label={t.wolBroadcast}
+        />
+        <SaveRow
+          state={state}
+          accent={accent}
+          t={t}
+          onSave={() =>
+            run({ ...server.conf, wakeDevices: [...devices, { ...form }] }, () => setForm({ name: '', mac: '', broadcast: '' }))
+          }
+          extra={
+            <span className={`text-[12.5px] ${s.muted} flex items-center gap-1`}>
+              <Plus size={13} />
+              {t.wolAddHint}
+            </span>
+          }
+        />
+      </div>
+    </>
+  );
+}
