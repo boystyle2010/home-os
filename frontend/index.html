@@ -11,6 +11,21 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/homeos-aurora-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <title>Home OS</title>
+    <script>
+      // Before first paint: mark home-screen launches and pick the iOS status-bar
+      // style from the last theme (iOS reads it only at launch).
+      (function () {
+        var d = document.documentElement;
+        if (window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) d.classList.add('pwa');
+        try {
+          var theme = localStorage.getItem('homeos_theme');
+          var bg = theme === 'light' ? '#f4f6fb' : theme === 'amoled' ? '#000000' : '#090c16';
+          d.style.background = bg;
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', bg);
+          if (theme === 'light') document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').setAttribute('content', 'default');
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

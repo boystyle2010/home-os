@@ -199,7 +199,7 @@ export default function SettingsView({
         className={`flex items-center justify-between gap-2 px-3 pb-3 border-b ${
           isLight ? 'border-slate-900/8' : 'border-white/[0.07]'
         }`}
-        style={{ paddingTop: 'calc(var(--safe-top) + 10px)' }}
+        style={{ paddingTop: 'var(--bar-top)' }}
       >
         <div className="w-24">
           {page !== 'root' && (

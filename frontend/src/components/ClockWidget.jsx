@@ -137,54 +137,77 @@ export default function ClockWidget({ settings, isLight }) {
   const tile = isLight ? 'bg-white/70 shadow-sm' : 'bg-white/[0.07] ring-1 ring-white/10';
 
   const vi = settings.lang === 'vi';
-  // Large weather block that sits to the right of the clock.
+  // Seconds or AM/PM make the clock wider: shrink the clock and use a compact weather block.
+  const crowded = settings.showSeconds || !!ampm;
+
+  // Weather block that sits to the right of the clock.
   const weatherBlock = wx && (
-    <div className="shrink-0 text-right pb-1" aria-label={`${wx.label}, ${weather.temp}°`}>
+    <div className="shrink-0 text-right pb-1 min-w-0" aria-label={`${wx.label}, ${weather.temp}°`}>
       <div className="flex items-center justify-end gap-1.5">
-        <wx.Icon size={30} strokeWidth={1.8} className="opacity-90" aria-hidden />
-        <span className="font-display text-[44px] leading-none font-medium tabular-nums tracking-tight">
+        <wx.Icon
+          strokeWidth={1.8}
+          className={`opacity-90 shrink-0 ${crowded ? 'w-[22px] h-[22px]' : 'w-[30px] h-[30px] @max-[350px]:w-6 @max-[350px]:h-6'}`}
+          aria-hidden
+        />
+        <span
+          className={`font-display leading-none font-medium tabular-nums tracking-tight ${
+            crowded ? 'text-[32px]' : 'text-[44px] @max-[350px]:text-[36px]'
+          }`}
+        >
           {weather.temp}°
         </span>
       </div>
-      <div className="mt-1.5 text-[13px] font-medium opacity-75">{wx.label}</div>
+      {!crowded && (
+        <div className="mt-1.5 text-[13px] font-medium opacity-75 truncate @max-[300px]:hidden">{wx.label}</div>
+      )}
       {weather.hi != null && (
-        <div className="text-[12.5px] opacity-55 tabular-nums">
-          {vi ? 'C' : 'H'}:{weather.hi}° {vi ? 'T' : 'L'}:{weather.lo}°
+        <div className={`text-[12.5px] opacity-55 tabular-nums whitespace-nowrap ${crowded ? 'mt-1' : ''}`}>
+          {vi ? 'C' : 'H'} {weather.hi}° · {vi ? 'T' : 'L'} {weather.lo}°
         </div>
       )}
     </div>
   );
 
+  const clockSize = crowded
+    ? 'text-[80px] @max-[350px]:text-[66px] @min-[520px]:text-[112px]'
+    : 'text-[104px] @max-[350px]:text-[86px] @min-[520px]:text-[128px]';
+
   return (
-    <section className="pt-1 space-y-1" aria-label="Clock">
+    <section className="@container pt-1 space-y-1" aria-label="Clock">
       <div className="text-[15px] font-medium opacity-80 truncate">{dateText}</div>
       <div className="flex items-end justify-between gap-3">
-      {settings.clockStyle === 'flip' ? (
-        <div className="flex items-center gap-2 font-display text-[64px] leading-none font-semibold tabular-nums pt-2">
-          <span className={`px-3 pt-2 pb-1.5 rounded-2xl ${tile}`}>{hh}</span>
-          <span className="opacity-40 text-5xl">:</span>
-          <span className={`px-3 pt-2 pb-1.5 rounded-2xl ${tile}`}>{mm}</span>
-          {settings.showSeconds && (
-            <span className={`px-2.5 pt-1.5 pb-1 rounded-xl text-3xl ml-1 ${tile}`}>{ss}</span>
-          )}
-          {ampm && <span className="text-base font-sans font-semibold ml-1 opacity-60">{ampm}</span>}
-        </div>
-      ) : (
-        <div
-          className={`font-display leading-[0.88] tracking-[-0.035em] tabular-nums ${
-            settings.clockStyle === 'bold' ? 'text-[104px] sm:text-[128px] font-extrabold' : 'text-[104px] sm:text-[128px] font-light'
-          }`}
-        >
-          {hh}
-          <span className="opacity-45">:</span>
-          {mm}
-          {settings.showSeconds && (
-            <span className="text-[40px] tracking-normal font-normal opacity-50 ml-2 align-top">{ss}</span>
-          )}
-          {ampm && <span className="text-xl font-sans font-semibold tracking-normal ml-2 opacity-60">{ampm}</span>}
-        </div>
-      )}
-      {weatherBlock}
+        {settings.clockStyle === 'flip' ? (
+          <div
+            className={`flex items-center gap-1.5 font-display leading-none font-semibold tabular-nums pt-2 min-w-0 ${
+              crowded ? 'text-[44px] @max-[350px]:text-[38px]' : 'text-[60px] @max-[350px]:text-[50px]'
+            }`}
+          >
+            <span className={`px-2.5 pt-2 pb-1.5 rounded-2xl ${tile}`}>{hh}</span>
+            <span className="opacity-40 text-[0.75em]">:</span>
+            <span className={`px-2.5 pt-2 pb-1.5 rounded-2xl ${tile}`}>{mm}</span>
+            {settings.showSeconds && (
+              <span className={`px-2 pt-1.5 pb-1 rounded-xl text-[0.5em] ml-0.5 ${tile}`}>{ss}</span>
+            )}
+            {ampm && <span className="text-[14px] font-sans font-semibold ml-0.5 opacity-60">{ampm}</span>}
+          </div>
+        ) : (
+          <div
+            className={`font-display leading-[0.88] tracking-[-0.035em] tabular-nums whitespace-nowrap ${clockSize} ${
+              settings.clockStyle === 'bold' ? 'font-extrabold' : 'font-light'
+            }`}
+          >
+            {hh}
+            <span className="opacity-45">:</span>
+            {mm}
+            {settings.showSeconds && (
+              <span className="text-[0.36em] tracking-normal font-normal opacity-50 ml-1.5 align-top">{ss}</span>
+            )}
+            {ampm && (
+              <span className="text-[0.2em] font-sans font-semibold tracking-normal ml-1.5 opacity-60">{ampm}</span>
+            )}
+          </div>
+        )}
+        {weatherBlock}
       </div>
     </section>
   );

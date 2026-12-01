@@ -15,6 +15,10 @@
   --font-scale: 1;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* Top padding for bars: content sits just below the status bar / Dynamic Island.
+     In a home-screen PWA the status bar is transparent, so add up to 8px breathing
+     room under the island (same rule as AppManager Pro). */
+  --bar-top: calc(var(--safe-top) + 10px);
 
   /* Status scale used by telemetry + container state */
   --ok: #3ddc97;
@@ -25,6 +29,29 @@
 html {
   font-size: calc(16px * var(--font-scale));
   -webkit-text-size-adjust: 100%;
+  min-height: 100%;
+  height: -webkit-fill-available;
+  background: #090c16;
+}
+
+html.pwa {
+  --bar-top: calc(var(--safe-top) + min(var(--safe-top), 8px));
+}
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  :root { --bar-top: calc(var(--safe-top) + min(var(--safe-top), 8px)); }
+}
+
+/* Wallpaper layer: fixed and as tall as the *large* viewport so it also fills the
+   area under the status bar, the Dynamic Island and Safari's collapsing toolbars. */
+.wallpaper {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100lvh;
+  z-index: 0;
+  pointer-events: none;
+  transform: translateZ(0);
 }
 
 body {
@@ -34,6 +61,8 @@ body {
   -webkit-tap-highlight-color: transparent;
   overflow-x: hidden;
   background: #090c16;
+  min-height: 100vh;
+  min-height: 100lvh;
   overscroll-behavior-y: none;
 }
 
@@ -46,8 +75,9 @@ body {
 /* Liquid glass surfaces (theme + blur + opacity are driven from Settings) */
 .liquid-glass,
 .liquid-glass-light {
-  backdrop-filter: blur(var(--glass-blur)) saturate(170%);
+  /* Prefixed first: the CSS minifier keeps only the *last* of the pair. */
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(170%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(170%);
   border-radius: var(--radius-card);
 }
 .liquid-glass {

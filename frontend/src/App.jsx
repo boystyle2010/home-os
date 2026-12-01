@@ -83,6 +83,14 @@ export default function App() {
   const [loadingApps, setLoadingApps] = useState({});
 
   const isDesktop = useMediaQuery('(min-width: 768px)');
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 6);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   const longPress = useRef(null);
 
   const t = translations[settings.lang] || translations.vi;
@@ -106,6 +114,12 @@ export default function App() {
 
     const bg = isLight ? '#f4f6fb' : settings.themeMode === 'amoled' ? '#000000' : '#090c16';
     document.body.style.background = bg;
+    document.documentElement.style.background = bg;
+    try {
+      localStorage.setItem('homeos_theme', settings.themeMode);
+    } catch {
+      // storage unavailable (private mode)
+    }
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', bg);
     // "Add to Home Screen" on iOS uses this PNG; follow the chosen Home OS icon.
@@ -327,20 +341,18 @@ export default function App() {
     : 'bg-white/[0.06] border-white/10 hover:bg-white/10';
 
   return (
-    <div
-      className={`min-h-dvh flex flex-col ${textMain}`}
-      style={{ background: currentWallpaper, backgroundAttachment: 'fixed' }}
-    >
-      {/* TOP BAR */}
+    <div className={`relative min-h-dvh flex flex-col ${textMain}`}>
+      <div className="wallpaper" style={{ background: currentWallpaper }} aria-hidden />
+
+      {/* TOP BAR — transparent over the wallpaper; becomes glass (covering the
+          status bar / Dynamic Island area) once the page scrolls. */}
       <header
-        className="sticky top-0 z-30 px-4"
-        style={{
-          paddingTop: 'calc(var(--safe-top) + 10px)',
-          paddingBottom: 10,
-          background: isLight
-            ? 'linear-gradient(to bottom, rgba(244,246,251,0.92), rgba(244,246,251,0))'
-            : 'linear-gradient(to bottom, rgba(9,12,22,0.85), rgba(9,12,22,0))',
-        }}
+        className={`sticky top-0 z-30 px-4 border-b transition-[background-color,border-color,backdrop-filter] duration-200 ${
+          scrolled
+            ? `backdrop-blur-2xl backdrop-saturate-150 ${isLight ? 'bg-white/75 border-slate-900/8' : 'bg-[#0b0f1c]/75 border-white/[0.07]'}`
+            : 'border-transparent'
+        }`}
+        style={{ paddingTop: 'var(--bar-top)', paddingBottom: 10 }}
       >
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -394,7 +406,7 @@ export default function App() {
       </header>
 
       {/* HOME SCREEN */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-5 pt-3 pb-36">
+      <main className="relative z-10 flex-1 max-w-5xl w-full mx-auto px-5 pt-3 pb-36">
         <div className="md:grid md:grid-cols-[1.1fr_1fr] md:gap-8 md:items-end space-y-5 md:space-y-0">
           <ClockWidget settings={settings} isLight={isLight} />
           <SystemBento
@@ -717,7 +729,7 @@ export default function App() {
           >
             <div
               className="flex items-center gap-2 px-2 pb-2 bg-[#121625] border-b border-white/[0.07]"
-              style={{ paddingTop: 'calc(var(--safe-top) + 6px)' }}
+              style={{ paddingTop: 'calc(var(--bar-top) - 4px)' }}
             >
               <button
                 onClick={() => setActiveAppId(null)}
