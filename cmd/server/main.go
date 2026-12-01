@@ -110,6 +110,9 @@ func main() {
 		writeJSON(w, http.StatusOK, netDetector.Detect(r))
 	}))
 
+	mux.HandleFunc("GET /api/system", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, sysCollector.Read())
+	}))
 	// 3. Apps CRUD & Reorder
 	mux.HandleFunc("GET /api/apps", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		savedApps, err := db.ListApps(database)
