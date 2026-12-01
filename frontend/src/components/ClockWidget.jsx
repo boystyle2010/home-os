@@ -33,7 +33,6 @@ export default function ClockWidget({ settings, isLight, surfaceStyle }) {
   }, []);
 
   useEffect(() => {
-    // Lấy thời tiết thực tế (Open-Meteo, tự fallback tọa độ mặc định nếu trình duyệt không cấp GPS)
     const fetchWeather = (lat, lon) => {
       fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&temperature_unit=celsius`)
         .then((r) => r.json())
@@ -70,16 +69,18 @@ export default function ClockWidget({ settings, isLight, surfaceStyle }) {
   const dateText = formatDate(now, settings.dateFormat, settings.lang);
   const glassClass = isLight ? 'liquid-glass-light border' : 'liquid-glass border';
 
-  const WeatherBlock = () => {
+  const WeatherPill = () => {
     if (!weather) return null;
     const { Icon, label, color } = weatherBadge(weather.code, settings.lang);
     return (
-      <div className="flex flex-col items-end justify-center shrink-0 pl-3 border-l border-white/10">
-        <div className="flex items-center gap-1.5">
-          <Icon size={20} className={color} />
-          <span className="text-xl font-bold tabular-nums">{weather.temp}°C</span>
-        </div>
-        <span className="text-[11px] opacity-65 mt-0.5">{label}</span>
+      <div
+        className={`px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 shrink-0 ${
+          isLight ? 'bg-slate-900/6' : 'bg-white/10'
+        }`}
+      >
+        <Icon size={14} className={color} />
+        <span className="tabular-nums">{weather.temp}°C</span>
+        <span className="opacity-65 font-normal hidden sm:inline">• {label}</span>
       </div>
     );
   };
@@ -101,57 +102,48 @@ export default function ClockWidget({ settings, isLight, surfaceStyle }) {
             <circle cx="50" cy="50" r="3" fill={settings.accent} />
           </svg>
           <div>
-            <div className="text-2xl font-semibold tracking-tight tabular-nums">
+            <div className="text-2xl font-bold tracking-tight tabular-nums">
               {hh}:{mm}{ampm && <span className="text-xs ml-1 opacity-70">{ampm}</span>}
             </div>
             <div className="text-xs opacity-65 capitalize mt-0.5">{dateText}</div>
           </div>
         </div>
-        <WeatherBlock />
-      </div>
-    );
-  }
-
-  if (settings.clockStyle === 'flip') {
-    const flipCard = isLight
-      ? 'bg-slate-900/8 border border-slate-900/10'
-      : 'bg-black/40 border border-white/12';
-    return (
-      <div className={`${glassClass} p-4 flex items-center justify-between gap-3`} style={surfaceStyle}>
-        <div>
-          <div className="flex items-center gap-1.5 font-mono text-2xl font-bold tabular-nums">
-            <span className={`px-2.5 py-1 rounded-xl ${flipCard}`}>{hh}</span>
-            <span className="opacity-45">:</span>
-            <span className={`px-2.5 py-1 rounded-xl ${flipCard}`}>{mm}</span>
-            {settings.showSeconds && (
-              <>
-                <span className="opacity-45">:</span>
-                <span className={`px-2 py-1 rounded-xl text-base ${flipCard}`}>{ss}</span>
-              </>
-            )}
-          </div>
-          <div className="text-xs opacity-65 capitalize mt-1.5">{dateText}</div>
-        </div>
-        <WeatherBlock />
+        <WeatherPill />
       </div>
     );
   }
 
   return (
-    <div className={`${glassClass} p-4 flex items-center justify-between gap-3`} style={surfaceStyle}>
-      <div>
+    <div className={`${glassClass} p-4 flex flex-col justify-between gap-2.5`} style={surfaceStyle}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium opacity-70 capitalize truncate">{dateText}</span>
+        <WeatherPill />
+      </div>
+
+      {settings.clockStyle === 'flip' ? (
+        <div className="flex items-center gap-1.5 font-mono text-3xl font-bold tabular-nums">
+          <span className={`px-3 py-1 rounded-xl ${isLight ? 'bg-slate-900/8' : 'bg-black/40 border border-white/10'}`}>{hh}</span>
+          <span className="opacity-45">:</span>
+          <span className={`px-3 py-1 rounded-xl ${isLight ? 'bg-slate-900/8' : 'bg-black/40 border border-white/10'}`}>{mm}</span>
+          {settings.showSeconds && (
+            <>
+              <span className="opacity-45">:</span>
+              <span className={`px-2.5 py-1 rounded-xl text-xl ${isLight ? 'bg-slate-900/8' : 'bg-black/40 border border-white/10'}`}>{ss}</span>
+            </>
+          )}
+          {ampm && <span className="text-xs font-sans font-semibold ml-1 opacity-65">{ampm}</span>}
+        </div>
+      ) : (
         <div
           className={`${
-            settings.clockStyle === 'bold' ? 'text-4xl font-extrabold' : 'text-3xl font-semibold'
+            settings.clockStyle === 'bold' ? 'text-4xl font-extrabold' : 'text-4xl font-light'
           } tracking-tight tabular-nums leading-none`}
         >
           {hh}:{mm}
-          {settings.showSeconds && <span className="text-lg opacity-55 ml-1">:{ss}</span>}
-          {ampm && <span className="text-xs font-medium ml-1.5 opacity-65">{ampm}</span>}
+          {settings.showSeconds && <span className="text-xl opacity-55 ml-1">:{ss}</span>}
+          {ampm && <span className="text-sm font-medium ml-1.5 opacity-65">{ampm}</span>}
         </div>
-        <div className="text-xs opacity-65 capitalize mt-1.5">{dateText}</div>
-      </div>
-      <WeatherBlock />
+      )}
     </div>
   );
 }
