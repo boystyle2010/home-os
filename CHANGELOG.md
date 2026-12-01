@@ -5,6 +5,15 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.2] - 2026-11-30
+
+### Fixed
+- **In-App SPA Proxy Reliability:** Injected a lightweight runtime shim for `fetch`, `XHR`, and `WebSocket` inside proxied HTML to route root-relative API calls through `/proxy/{id}/` without colliding with Home OS routes, stripped `Referrer-Policy`, and added a readable dark-mode error page when an upstream container is unreachable.
+- **System Bento Alignment:** Standardized all 4 telemetry columns (`CPU`, `RAM`, `SSD`, `TEMP/APPS`) to a uniform 4-row layout so progress bars and metrics align cleanly.
+- **Clock & Weather Bento Layout:** Redesigned the Clock widget with a clean top bar (Date + Weather pill) over the main clock display.
+- **Distinct Rounded / Soft / Crisp Geometry:** Fixed identical preview pills in Settings and wired dedicated `--radius-nav` and `--radius-pill` variables so the Bottom Navigation Bar renders as a true pill in `Rounded` mode, moderately curved in `Soft`, and sharp in `Crisp`.
+
+
 ## [0.4.1] - 2026-11-30
 
 ### Added
