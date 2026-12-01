@@ -341,15 +341,6 @@ func main() {
 		Handler:           rootHandler,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
-      
-	srv := &http.Server{
-		Addr:              ":" + cfg.Port,
-		Handler:           rootHandler,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
-
-		ReadHeaderTimeout: 10 * time.Second,
-	}
 
 	log.Printf("Home OS %s listening on :%s", config.Version, cfg.Port)
 	if err := srv.ListenAndServe(); err != nil {
