@@ -11,11 +11,7 @@ export function FolderTile({ name, apps, settings, isLight, size, showLabel, ale
       className="flex flex-col items-center gap-1.5 select-none active:scale-[0.92] transition-transform"
     >
       <span
-        className={`${box} relative ios-squircle grid grid-cols-3 gap-[7%] p-[13%] backdrop-blur-xl`}
-        style={{
-          background: isLight ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.14)',
-          boxShadow: isLight ? 'inset 0 0 0 1px rgba(15,23,42,0.08)' : 'inset 0 0 0 1px rgba(255,255,255,0.12)',
-        }}
+        className={`${box} relative ios-squircle ${isLight ? 'glass-tile-light' : 'glass-tile'} grid grid-cols-3 gap-[7%] p-[13%]`}
       >
         {apps.slice(0, 9).map((a) => (
           <span key={a.id} className="aspect-square">

@@ -1216,7 +1216,7 @@ function AboutPage({ t, health, isLight, accent, iconSrc, network, cardBg, rowDi
         <img src={iconSrc} alt="" className="w-[88px] h-[88px] mx-auto rounded-[22.5%] shadow-xl" />
         <h3 className="mt-4 text-[26px] font-bold tracking-tight inline-flex items-center gap-2">
           Home OS
-          <ProBadge accent={accent} size="lg" />
+          <ProBadge accent={accent} isLight={isLight} size="lg" />
         </h3>
         <p className={`mt-1.5 text-[15px] leading-relaxed max-w-sm mx-auto ${muted}`}>{t.aboutDesc}</p>
 

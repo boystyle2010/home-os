@@ -399,63 +399,63 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
     );
   }
 
-  // Phones: three aligned rows, so long and short date formats line up the same way:
-  //   date ······················ 📍 city
-  //   12:34 ······················· ☀ 27°
-  //   condition · high/low · feels like · humidity
+  // Phones: the date on its own line, then the clock with a weather column
+  // beside it, bottom-aligned with the digits:
+  //   Thứ Tư, 2 tháng 12
+  //                     ⛅ 31°
+  //   04:24          📍 Hồ Chí Minh
+  //                Ít mây · 33°/25°
+  //                 💧 72% · ~35°
   return (
     <section
       data-clock
       className="@container pt-1"
       aria-label={wx ? [dateText, weather.place, wx.label, `${weather.temp}°`].filter(Boolean).join(', ') : dateText}
     >
-      <div className="flex items-baseline justify-between gap-3">
-        <span ref={dateRef} className="text-[15px] font-medium opacity-80 truncate min-w-0">{dateText}</span>
-        {weather?.place && (
-          <span data-wx-place className="flex items-center gap-1 text-[13px] font-semibold opacity-75 min-w-0 max-w-[45%] shrink-0 self-center">
-            <MapPin size={13} className="shrink-0" aria-hidden />
-            <span className="truncate">{weather.place}</span>
-          </span>
-        )}
-      </div>
+      <div ref={dateRef} className="text-[15px] font-medium opacity-80 truncate">{dateText}</div>
       <div className="mt-1 flex items-end justify-between gap-3">
         {clockFace}
         {wx && (
-          <div className="flex items-center gap-1.5 shrink-0 pb-[0.35rem]" aria-hidden>
-            <wx.Icon
-              strokeWidth={1.8}
-              className={`wx-anim wx-${wx.kind} opacity-90 shrink-0 ${crowded ? 'w-[22px] h-[22px]' : 'w-7 h-7 @max-[350px]:w-6 @max-[350px]:h-6'}`}
-            />
-            <span
-              className={`font-display leading-none font-medium tabular-nums tracking-tight ${
-                crowded ? 'text-[30px]' : 'text-[42px] @max-[350px]:text-[34px]'
-              }`}
-            >
-              {weather.temp}°
-            </span>
+          <div data-wx className="min-w-0 flex flex-col items-end text-right pb-[0.3rem]">
+            <div className="flex items-center gap-1.5">
+              <wx.Icon
+                strokeWidth={1.8}
+                className={`wx-anim wx-${wx.kind} opacity-90 shrink-0 ${crowded ? 'w-5 h-5' : 'w-6 h-6 @max-[350px]:w-5 @max-[350px]:h-5'}`}
+                aria-hidden
+              />
+              <span
+                className={`font-display leading-none font-medium tabular-nums tracking-tight ${
+                  crowded ? 'text-[28px]' : 'text-[34px] @max-[350px]:text-[30px]'
+                }`}
+              >
+                {weather.temp}°
+              </span>
+            </div>
+            {weather.place && (
+              <div data-wx-place className="mt-1.5 max-w-full flex items-center gap-1 text-[13px] font-semibold opacity-85">
+                <MapPin size={12} className="shrink-0" aria-hidden />
+                <span className="truncate">{weather.place}</span>
+              </div>
+            )}
+            <div className="mt-0.5 max-w-full text-[12.5px] font-medium opacity-60 truncate tabular-nums">
+              {wx.label}
+              {weather.hi != null && ` · ${weather.hi}°/${weather.lo}°`}
+            </div>
+            {(weather.humidity != null || feels) && !crowded && (
+              <div data-wx-details className="mt-0.5 flex items-center gap-1 text-[12.5px] font-medium opacity-60 tabular-nums whitespace-nowrap @max-[330px]:hidden">
+                {weather.humidity != null && (
+                  <>
+                    <Droplets size={11} aria-hidden />
+                    {weather.humidity}%
+                  </>
+                )}
+                {weather.humidity != null && feels && <span aria-hidden>·</span>}
+                {feels && <span>{vi ? 'Cảm giác' : 'Feels'} {weather.feels}°</span>}
+              </div>
+            )}
           </div>
         )}
       </div>
-      {wx && (
-        <div data-wx-details className="mt-2 flex items-center gap-x-2 text-[13px] font-medium opacity-65 whitespace-nowrap overflow-hidden tabular-nums">
-          <span>{wx.label}</span>
-          {hiLo && <><Dot /><span>{hiLo}</span></>}
-          {feels && <span className="contents @max-[400px]:hidden"><Dot /><span>{feels}</span></span>}
-          {humidity && (
-            <>
-              <Dot />
-              <span className="flex items-center gap-0.5">
-                <Droplets size={12} aria-hidden />
-                {weather.humidity}%
-              </span>
-            </>
-          )}
-        </div>
-      )}
     </section>
   );
-}
-
-function Dot() {
-  return <span className="w-[3px] h-[3px] rounded-full bg-current opacity-60 shrink-0" aria-hidden />;
 }

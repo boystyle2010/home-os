@@ -67,11 +67,10 @@ export default function AppIcon({
         ? { backgroundColor: `${accent}26`, borderColor: `${accent}55` }
         : style === 'solid'
         ? { backgroundColor: accent, borderColor: 'transparent' }
-        : isLight
-        ? { background: 'linear-gradient(180deg,#ffffff,#eef1f6)', borderColor: 'rgba(15,23,42,0.08)' }
-        : { background: 'linear-gradient(180deg,#2a3043,#1a1f2e)', borderColor: 'rgba(255,255,255,0.10)' };
+        : null; // default: frosted glass tile (.glass-tile)
+    const glass = tile ? 'border' : isLight ? 'glass-tile-light' : 'glass-tile';
     return (
-      <div className={`${boxSize} ios-squircle border flex items-center justify-center shrink-0 overflow-hidden`} style={tile}>
+      <div className={`${boxSize} ios-squircle ${glass} flex items-center justify-center shrink-0 overflow-hidden`} style={tile || undefined}>
         <img
           src={src}
           alt=""

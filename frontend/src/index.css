@@ -75,24 +75,36 @@ body {
   font-feature-settings: "tnum" 1, "ss01" 1;
 }
 
-/* Liquid glass surfaces (theme + blur + opacity are driven from Settings) */
+/* Liquid glass surfaces (theme + blur + opacity are driven from Settings).
+   The tint colour comes from the inline background-color; the sheen, rim light
+   and edge shading come from here. */
 .liquid-glass,
 .liquid-glass-light {
   /* Prefixed first: the CSS minifier keeps only the *last* of the pair. */
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(190%) brightness(1.04);
-  backdrop-filter: blur(var(--glass-blur)) saturate(190%) brightness(1.04);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(200%) brightness(1.05);
+  backdrop-filter: blur(var(--glass-blur)) saturate(200%) brightness(1.05);
   border-radius: var(--radius-card);
 }
 .liquid-glass {
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 55%),
+    radial-gradient(140% 90% at 0% 0%, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 60%);
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.2),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.24),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.18),
     0 18px 40px -24px rgba(0, 0, 0, 0.7);
 }
 .liquid-glass-light {
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 45%),
+    linear-gradient(0deg, rgba(148, 163, 184, 0.12), rgba(148, 163, 184, 0) 40%);
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.9),
-    0 14px 30px -20px rgba(15, 23, 42, 0.25);
+    inset 0 1.5px 0 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.6),
+    inset 0 -10px 22px -14px rgba(15, 23, 42, 0.14),
+    0 0 0 0.5px rgba(15, 23, 42, 0.1),
+    0 18px 36px -20px rgba(15, 23, 42, 0.3);
 }
 
 .ios-squircle {
@@ -122,33 +134,64 @@ body {
   :root.dock-on { --dock-space: calc(var(--safe-bottom) + 76px); }
 }
 
-/* Selected item inside a glass control (dock tab, segmented option): a lit glass
-   pill rather than a flat colour fill. */
+/* Selected item inside a glass control (dock tab, segmented option, PRO pill):
+   a lit glass pill tinted with its own text colour (the accent). */
 .glass-pill,
 .glass-pill-light {
   position: relative;
-  -webkit-backdrop-filter: blur(20px) saturate(190%) brightness(1.08);
-  backdrop-filter: blur(20px) saturate(190%) brightness(1.08);
+  -webkit-backdrop-filter: blur(20px) saturate(200%) brightness(1.08);
+  backdrop-filter: blur(20px) saturate(200%) brightness(1.08);
 }
 .glass-pill {
   background:
-    radial-gradient(120% 70% at 50% 0%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 70%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06));
+    radial-gradient(120% 70% at 50% 0%, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04)),
+    color-mix(in srgb, currentColor 12%, transparent);
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px color-mix(in srgb, currentColor 22%, rgba(255, 255, 255, 0.1)),
     inset 0 1px 0 rgba(255, 255, 255, 0.32),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.2),
     0 6px 18px rgba(0, 0, 0, 0.28);
 }
 .glass-pill-light {
   background:
-    radial-gradient(120% 70% at 50% 0%, #fff, rgba(255, 255, 255, 0) 70%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.7));
+    radial-gradient(120% 70% at 50% 0%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.2)),
+    color-mix(in srgb, currentColor 11%, transparent);
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.9),
-    0 0 0 0.5px rgba(15, 23, 42, 0.1),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.05),
-    0 4px 14px rgba(15, 23, 42, 0.14);
+    inset 0 0 0 1px color-mix(in srgb, currentColor 22%, rgba(255, 255, 255, 0.6)),
+    inset 0 1px 0 #fff,
+    inset 0 -1px 0 color-mix(in srgb, currentColor 10%, transparent),
+    0 4px 14px color-mix(in srgb, currentColor 16%, rgba(15, 23, 42, 0.08));
+}
+
+/* Logo tiles and folders on the home screen: frosted glass squircles. Comes
+   after .ios-squircle so its shadow stack replaces the plain one. */
+.glass-tile,
+.glass-tile-light {
+  -webkit-backdrop-filter: blur(18px) saturate(200%);
+  backdrop-filter: blur(18px) saturate(200%);
+}
+.ios-squircle.glass-tile {
+  background:
+    radial-gradient(120% 80% at 30% 0%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 65%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.45),
+    inset 0 -6px 12px -6px rgba(0, 0, 0, 0.3),
+    0 8px 18px -8px rgba(0, 0, 0, 0.55);
+}
+.ios-squircle.glass-tile-light {
+  background:
+    radial-gradient(120% 70% at 30% 0%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(226, 232, 240, 0.25));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.7),
+    inset 0 1.5px 0.5px #fff,
+    inset 0 -8px 14px -8px rgba(15, 23, 42, 0.16),
+    0 0 0 0.5px rgba(15, 23, 42, 0.12),
+    0 10px 20px -10px rgba(15, 23, 42, 0.35);
 }
 
 .quicknav-pos { bottom: calc(var(--safe-bottom) + 18px); }
@@ -242,4 +285,11 @@ body {
   .wx-anim, .quicknav-item { animation: none !important; }
   .animate-jiggle, .animate-sheet, .animate-app-open, .animate-soft-pulse { animation: none; }
   * { transition-duration: 0.01ms !important; }
+}
+
+/* PRO pill: trim the line box to the capitals so they are optically centred. */
+.pro-badge-text {
+  display: block;
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
 }

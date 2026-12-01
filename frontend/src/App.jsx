@@ -472,10 +472,11 @@ export default function App() {
       : '';
 
   const surfaceStyle = {
-    background: isLight
-      ? `rgba(255,255,255,${Math.min(0.85, (settings.glassOpacity + 55) / 100)})`
+    // Tint only (backgroundColor), so the glass sheen from .liquid-glass shows through.
+    backgroundColor: isLight
+      ? `rgba(255,255,255,${Math.min(0.55, 0.2 + settings.glassOpacity / 100)})`
       : `rgba(255,255,255,${Math.max(0.035, settings.glassOpacity / 100 - 0.02)})`,
-    borderColor: isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.09)',
+    borderColor: isLight ? 'rgba(255, 255, 255, 0.7)' : 'rgba(255, 255, 255, 0.1)',
   };
 
   if (!authStatus.authenticated) {
@@ -508,7 +509,7 @@ export default function App() {
           <div className="flex items-center gap-2.5 min-w-0">
             <img src={appIconUrl(settings)} alt="" className="w-8 h-8 rounded-[9px] shadow-md" />
             <span className="font-semibold text-[17px] tracking-tight truncate">Home OS</span>
-            <ProBadge accent={settings.accent} />
+            <ProBadge accent={settings.accent} isLight={isLight} />
           </div>
 
           <div className="flex items-center gap-2">
@@ -580,10 +581,8 @@ export default function App() {
 
         <div className={`mt-6 flex items-center gap-2 ${settings.showSearch === false ? 'hidden' : ''}`}>
           <label
-            className={`flex-1 h-11 px-3.5 r-control border flex items-center gap-2.5 backdrop-blur-xl transition focus-within:ring-2 ${
-              isLight ? 'bg-white/70 border-slate-900/10' : 'bg-white/[0.06] border-white/10'
-            }`}
-            style={{ '--tw-ring-color': settings.accent }}
+            className={`${glassClass} flex-1 h-11 px-3.5 flex items-center gap-2.5 transition focus-within:ring-2`}
+            style={{ ...surfaceStyle, borderRadius: 'var(--radius-control)', '--tw-ring-color': settings.accent }}
           >
             <Search size={17} className={muted} aria-hidden />
             <input
