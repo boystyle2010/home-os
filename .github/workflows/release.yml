@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. v0.1.0)'
+        description: 'Release version (e.g. v0.4.1)'
         required: true
         type: string
   repository_dispatch:
@@ -32,6 +32,24 @@ jobs:
           fi
           echo "tag=$VERSION" >> "$GITHUB_OUTPUT"
           echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Extract Release Notes from CHANGELOG.md
+        id: notes
+        run: |
+          TAG="${{ steps.ver.outputs.tag }}"
+          VER_NO_V="${TAG#v}"
+          if [ -f CHANGELOG.md ]; then
+            awk -v v1="## [${VER_NO_V}]" -v v2="## [v${VER_NO_V}]" '
+              index($0, v1) == 1 || index($0, v2) == 1 { found=1; next }
+              found && /^## \[/ { exit }
+              found { print }
+            ' CHANGELOG.md > release_notes.md
+          fi
+          if [ -s release_notes.md ] && grep -q '[^[:space:]]' release_notes.md; then
+            echo "has_notes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_notes=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
@@ -64,7 +82,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${{ steps.ver.outputs.tag }}" \
-            --title "Home OS ${{ steps.ver.outputs.tag }}" \
-            --generate-notes \
-            --latest
+          TAG="${{ steps.ver.outputs.tag }}"
+          if [ "${{ steps.notes.outputs.has_notes }}" = "true" ]; then
+            gh release create "$TAG" \
+              --title "Home OS $TAG" \
+              --notes-file release_notes.md \
+              --latest
+          else
+            gh release create "$TAG" \
+              --title "Home OS $TAG" \
+              --generate-notes \
+              --latest
+          fi
