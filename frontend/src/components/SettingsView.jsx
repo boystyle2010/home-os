@@ -29,6 +29,7 @@ import { translations } from '../i18n';
 import AppIcon from './AppIcon';
 import { AppManagerCard, LanIpCard, NotificationsPage, WakeOnLanPage, useServerConfig } from './ServerSettings';
 import ClockWidget from './ClockWidget';
+import WeatherSettings from './WeatherSettings';
 
 const CLOCK_STYLES = [
   { id: 'minimal', label: 'Minimal' },
@@ -51,9 +52,9 @@ const LANGUAGES = [
 
 // Which settings keys live on which sub-page (used for "changed" markers).
 const PAGE_KEYS = {
-  appearance: ['accent', 'fontScale', 'uiStyle', 'iconStyle', 'glassBlur', 'glassOpacity', 'wallpaper', 'appIcon'],
-  clock: ['clockStyle', 'use24h', 'showSeconds', 'dateFormat'],
-  layout: ['mobileCols', 'desktopCols'],
+  appearance: ['accent', 'fontScale', 'uiStyle', 'iconStyle', 'glassBlur', 'glassOpacity', 'wallpaper', 'appIcon', 'customWallpaper', 'wallpaperDim'],
+  clock: ['clockStyle', 'use24h', 'showSeconds', 'dateFormat', 'weatherEnabled', 'weatherUnit', 'weatherCity'],
+  layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode'],
   language: ['lang'],
   network: ['routeOverride'],
 };
@@ -80,7 +81,7 @@ function describe(key, value, t) {
     case 'glassOpacity':
       return [t.opacityLevel, `${value}%`];
     case 'wallpaper':
-      return [t.wallpaper, WALLPAPERS.find((w) => w.id === value)?.name || value];
+      return [t.wallpaper, value === 'custom' ? t.photoWallpaper : WALLPAPERS.find((w) => w.id === value)?.name || value];
     case 'appIcon':
       return [t.appIcon, PWA_ICONS.find((i) => i.id === value)?.name || value];
     case 'clockStyle':
@@ -95,6 +96,30 @@ function describe(key, value, t) {
       return [t.mobileCols, String(value)];
     case 'desktopCols':
       return [t.desktopCols, String(value)];
+    case 'iconSize':
+      return [t.iconSizeLabel, value === 's' ? t.sizeS : value === 'l' ? t.sizeL : t.sizeM];
+    case 'showLabels':
+      return [t.showLabelsLabel, onOff(value !== false)];
+    case 'showClock':
+      return [t.showClockLabel, onOff(value !== false)];
+    case 'showHealth':
+      return [t.showHealthLabel, onOff(value !== false)];
+    case 'showSearch':
+      return [t.showSearchLabel, onOff(value !== false)];
+    case 'motionEnabled':
+      return [t.motionLabel, onOff(value !== false)];
+    case 'defaultOpenMode':
+      return [t.defaultOpenModeLabel, value === 'direct' ? t.openNewTab : t.openInside];
+    case 'customWallpaper':
+      return [t.photoWallpaper, value ? t.on : t.off];
+    case 'wallpaperDim':
+      return [t.wallpaperDimLabel, `${value}%`];
+    case 'weatherEnabled':
+      return [t.weatherShow, onOff(value !== false)];
+    case 'weatherUnit':
+      return [t.weatherUnit, value === 'f' ? '°F' : '°C'];
+    case 'weatherCity':
+      return [t.weatherLocation, value ? value.name.split(',')[0] : t.weatherAuto];
     case 'routeOverride':
       return [t.routingMode, value === 'auto' ? t.autoMode : value === 'lan' ? t.lanMode : t.tunnelMode];
     default:
@@ -262,7 +287,7 @@ export default function SettingsView({
                     icon={<Palette size={18} />}
                     iconColor="#ec4899"
                     title={t.appearance}
-                    subtitle={`${ICON_STYLES.find((s) => s.id === draft.iconStyle)?.label} · ${UI_STYLES[draft.uiStyle]?.label} · ${WALLPAPERS.find((w) => w.id === draft.wallpaper)?.name}`}
+                    subtitle={`${ICON_STYLES.find((s) => s.id === draft.iconStyle)?.label} · ${UI_STYLES[draft.uiStyle]?.label} · ${draft.wallpaper === 'custom' ? t.photoWallpaper : WALLPAPERS.find((w) => w.id === draft.wallpaper)?.name}`}
                     changed={pageChanged('appearance')}
                     accent={accent}
                     onClick={() => setPage('appearance')}
@@ -520,7 +545,7 @@ export default function SettingsView({
                 </div>
               </Section>
 
-              <Section title={t.wallpaper} changed={isChanged('wallpaper')} t={t} accent={accent}>
+              <Section title={t.wallpaper} changed={isChanged('wallpaper') || isChanged('customWallpaper') || isChanged('wallpaperDim')} t={t} accent={accent}>
                 <div className="grid grid-cols-4 gap-2.5">
                   {WALLPAPERS.map((wp) => (
                     <button
@@ -541,6 +566,7 @@ export default function SettingsView({
                     </button>
                   ))}
                 </div>
+                <PhotoWallpaper draft={draft} update={update} t={t} isLight={isLight} accent={accent} muted={muted} cardBg={cardBg} selectedStyle={selectedStyle} />
               </Section>
 
               <Section title={t.appIcon} changed={isChanged('appIcon')} t={t} accent={accent}>
@@ -614,6 +640,25 @@ export default function SettingsView({
                   isLight={isLight}
                 />
               </Section>
+
+              <Section
+                title={t.weather}
+                changed={isChanged('weatherEnabled') || isChanged('weatherUnit') || isChanged('weatherCity')}
+                t={t}
+                accent={accent}
+              >
+                <WeatherSettings
+                  draft={draft}
+                  update={update}
+                  t={t}
+                  isLight={isLight}
+                  accent={accent}
+                  cardBg={cardBg}
+                  muted={muted}
+                  Segmented={Segmented}
+                  Toggle={(p) => <InlineToggle {...p} accent={accent} />}
+                />
+              </Section>
             </>
           )}
 
@@ -638,6 +683,54 @@ export default function SettingsView({
                   isLight={isLight}
                 />
                 <GridPreview cols={draft.desktopCols} accent={accent} isLight={isLight} />
+              </Section>
+
+              <Section title={t.iconSizeLabel} changed={isChanged('iconSize')} t={t} accent={accent}>
+                <Segmented
+                  value={draft.iconSize || 'm'}
+                  onChange={(v) => update({ iconSize: v })}
+                  options={[
+                    { id: 's', label: t.sizeS },
+                    { id: 'm', label: t.sizeM },
+                    { id: 'l', label: t.sizeL },
+                  ]}
+                  accent={accent}
+                  isLight={isLight}
+                />
+              </Section>
+
+              <Section title={t.homeWidgets} t={t} accent={accent}
+                changed={['showLabels', 'showClock', 'showHealth', 'showSearch'].some(isChanged)}>
+                <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`}>
+                  {[
+                    ['showClock', t.showClockLabel],
+                    ['showHealth', t.showHealthLabel],
+                    ['showSearch', t.showSearchLabel],
+                    ['showLabels', t.showLabelsLabel],
+                  ].map(([k, label]) => (
+                    <ToggleRow key={k} label={label} checked={draft[k] !== false} changed={isChanged(k)} accent={accent}
+                      onToggle={() => update({ [k]: draft[k] === false })} />
+                  ))}
+                </div>
+              </Section>
+
+              <Section title={t.behaviour} t={t} accent={accent} changed={isChanged('motionEnabled') || isChanged('defaultOpenMode')}>
+                <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`}>
+                  <ToggleRow label={t.motionLabel} checked={draft.motionEnabled !== false} changed={isChanged('motionEnabled')} accent={accent}
+                    onToggle={() => update({ motionEnabled: draft.motionEnabled === false })} />
+                </div>
+                <p className={`text-[13px] px-1 ${muted}`}>{t.motionHelp}</p>
+                <span className={`block text-[13px] px-1 pt-2 ${muted}`}>{t.defaultOpenModeLabel}</span>
+                <Segmented
+                  value={draft.defaultOpenMode || 'proxy'}
+                  onChange={(v) => update({ defaultOpenMode: v })}
+                  options={[
+                    { id: 'proxy', label: t.openInside },
+                    { id: 'direct', label: t.openNewTab },
+                  ]}
+                  accent={accent}
+                  isLight={isLight}
+                />
               </Section>
             </>
           )}
@@ -839,12 +932,12 @@ export default function SettingsView({
                   return (
                     <li key={k} className="flex items-center justify-between gap-3">
                       <span className={`truncate ${muted}`}>{label}</span>
-                      <span className="flex items-center gap-1.5 shrink-0 font-medium">
+                      <span className="flex items-center gap-1.5 min-w-0 max-w-[65%] font-medium">
                         {k === 'accent' && <span className="w-3 h-3 rounded-full" style={{ background: settings[k] }} />}
-                        <span className={`line-through ${muted}`}>{before}</span>
-                        <ChevronRight size={14} className={muted} />
-                        {k === 'accent' && <span className="w-3 h-3 rounded-full" style={{ background: draft[k] }} />}
-                        <span>{after}</span>
+                        <span className={`line-through truncate ${muted}`}>{before}</span>
+                        <ChevronRight size={14} className={`shrink-0 ${muted}`} />
+                        {k === 'accent' && <span className="w-3 h-3 rounded-full shrink-0" style={{ background: draft[k] }} />}
+                        <span className="truncate">{after}</span>
                       </span>
                     </li>
                   );
@@ -1309,6 +1402,66 @@ function InlineToggle({ label, checked, onToggle, accent }) {
       >
         <div className={`w-[27px] h-[27px] rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-5' : 'translate-x-0'}`} />
       </button>
+    </div>
+  );
+}
+
+function PhotoWallpaper({ draft, update, t, isLight, accent, muted, selectedStyle }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const active = draft.wallpaper === 'custom' && draft.customWallpaper;
+  const src = draft.customWallpaper ? `/api/icons/file/${encodeURIComponent(draft.customWallpaper.slice(4))}` : null;
+
+  const upload = async (file) => {
+    if (!file) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch('/api/wallpaper', { method: 'POST', body: file });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error);
+      update({ wallpaper: 'custom', customWallpaper: d.image });
+    } catch (e) {
+      setError(e.message || t.saveFailed);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2.5 pt-1">
+      <div className="flex items-center gap-3">
+        <button
+          onClick={() => (draft.customWallpaper ? update({ wallpaper: 'custom' }) : null)}
+          aria-pressed={!!active}
+          className="w-[72px] h-14 rounded-xl border shrink-0 bg-cover bg-center"
+          style={{
+            backgroundImage: src ? `url("${src}")` : undefined,
+            background: src ? undefined : isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.06)',
+            borderColor: isLight ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.12)',
+            ...selectedStyle(!!active),
+          }}
+          aria-label={t.photoWallpaper}
+        />
+        <div className="min-w-0 flex-1">
+          <div className="text-[15px] font-medium">{t.photoWallpaper}</div>
+          <label className="text-[14px] font-medium cursor-pointer" style={{ color: accent }}>
+            {busy ? t.saving : draft.customWallpaper ? t.photoChange : t.photoChoose}
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
+          </label>
+        </div>
+      </div>
+      {error && <p className="text-[13px]" style={{ color: 'var(--bad)' }}>{error}</p>}
+      {active && (
+        <label className="block">
+          <span className="flex justify-between text-[14px] mb-2">
+            <span>{t.wallpaperDimLabel}</span>
+            <span className={`tabular-nums ${muted}`}>{draft.wallpaperDim ?? 30}%</span>
+          </span>
+          <input type="range" min={0} max={80} value={draft.wallpaperDim ?? 30}
+            onChange={(e) => update({ wallpaperDim: Number(e.target.value) })} className="w-full" style={{ accentColor: accent }} />
+        </label>
+      )}
     </div>
   );
 }

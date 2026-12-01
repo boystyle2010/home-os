@@ -165,6 +165,10 @@ body {
   93% { opacity: 0.5; filter: none; }
 }
 
+/* Settings → Home screen → Motion off */
+.no-motion .wx-anim, .no-motion .animate-jiggle { animation: none !important; }
+.no-motion .clock-colon[data-off="true"] { opacity: revert-layer; }
+
 @media (prefers-reduced-motion: reduce) {
   .clock-colon[data-off="true"] { opacity: revert-layer; }
   .wx-anim { animation: none !important; }

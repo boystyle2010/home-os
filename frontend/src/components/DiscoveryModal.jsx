@@ -18,7 +18,7 @@ export default function DiscoveryModal({
     icon: 'box',
     localUrl: `http://${window.location.hostname}:`,
     tunnelUrl: 'https://',
-    openMode: 'proxy',
+    openMode: settings.defaultOpenMode || 'proxy',
   });
 
   const panelBg = isLight
@@ -116,7 +116,7 @@ export default function DiscoveryModal({
                         icon: c.icon,
                         localUrl: c.localUrl,
                         tunnelUrl: c.tunnelUrl || '',
-                        openMode: c.openMode || 'proxy',
+                        openMode: c.labels?.['homeos.open_mode'] ? c.openMode : settings.defaultOpenMode || c.openMode || 'proxy',
                         tileSize: '1x1',
                       })
                     }

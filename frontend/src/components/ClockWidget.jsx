@@ -22,13 +22,23 @@ function weatherInfo(code, lang) {
   return { Icon: Cloud, kind: 'cloud', label: vi ? 'Nhiều mây' : 'Cloudy' };
 }
 
-function useWeather() {
+// Weather from Open-Meteo (no key). Location: the city chosen in Settings, else
+// the device location; nothing is shown if neither is available.
+function useWeather({ weatherEnabled = true, weatherUnit = 'c', weatherCity = null }) {
   const [weather, setWeather] = useState(null);
+  const lat = weatherCity?.lat;
+  const lon = weatherCity?.lon;
   useEffect(() => {
+    if (!weatherEnabled) {
+      setWeather(null);
+      return undefined;
+    }
     let cancelled = false;
-    const fetchWeather = (lat, lon) => {
+    const fetchWeather = (la, lo) => {
       fetch(
-        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto&temperature_unit=celsius`
+        `https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto&temperature_unit=${
+          weatherUnit === 'f' ? 'fahrenheit' : 'celsius'
+        }`
       )
         .then((r) => r.json())
         .then((d) => {
@@ -43,25 +53,30 @@ function useWeather() {
         })
         .catch(() => {});
     };
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => fetchWeather(pos.coords.latitude, pos.coords.longitude),
-        () => fetchWeather(35.0844, -106.6504),
-        { timeout: 3000, maximumAge: 30 * 60 * 1000 }
-      );
-    } else {
-      fetchWeather(35.0844, -106.6504);
-    }
+    const load = () => {
+      if (lat != null && lon != null) {
+        fetchWeather(lat, lon);
+      } else if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => fetchWeather(pos.coords.latitude, pos.coords.longitude),
+          () => !cancelled && setWeather(null),
+          { timeout: 5000, maximumAge: 30 * 60 * 1000 }
+        );
+      }
+    };
+    load();
+    const timer = setInterval(() => !document.hidden && load(), 30 * 60 * 1000);
     return () => {
       cancelled = true;
+      clearInterval(timer);
     };
-  }, []);
+  }, [weatherEnabled, weatherUnit, lat, lon]);
   return weather;
 }
 
 export default function ClockWidget({ settings, isLight, wide = false }) {
   const [now, setNow] = useState(() => new Date());
-  const weather = useWeather();
+  const weather = useWeather(settings);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000);

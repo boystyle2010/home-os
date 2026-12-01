@@ -511,6 +511,14 @@ func main() {
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"icon": ref})
 	}))
+	mux.HandleFunc("POST /api/wallpaper", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		ref, err := iconStore.SaveWallpaper(r.Body)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"image": ref})
+	}))
 	mux.HandleFunc("POST /api/icons/favicon", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			URL string `json:"url"`

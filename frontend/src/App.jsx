@@ -14,7 +14,7 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
-import { DEFAULT_SETTINGS, LAYOUT_VERSION, UI_STYLES, WALLPAPERS, baseColor } from './constants';
+import { DEFAULT_SETTINGS, LAYOUT_VERSION, UI_STYLES, WALLPAPERS, baseColor, photoWallpaper } from './constants';
 import { translations } from './i18n';
 import AppIcon from './components/AppIcon';
 import ClockWidget from './components/ClockWidget';
@@ -109,6 +109,7 @@ export default function App() {
     root.style.setProperty('--font-scale', `${settings.fontScale}`);
     root.lang = settings.lang === 'en' ? 'en' : 'vi';
     root.style.colorScheme = isLight ? 'light' : 'dark';
+    root.classList.toggle('no-motion', settings.motionEnabled === false);
 
     const bg = baseColor(settings);
     root.style.setProperty('--base', bg);
@@ -405,10 +406,16 @@ export default function App() {
   }, [apps, search]);
 
   const currentWallpaper = useMemo(() => {
+    if (settings.wallpaper === 'custom' && settings.customWallpaper) {
+      return photoWallpaper(settings, baseColor(settings));
+    }
     if (settings.themeMode === 'amoled') return '#000000';
     const wp = WALLPAPERS.find((w) => w.id === settings.wallpaper) || WALLPAPERS[0];
     return isLight ? wp.light : wp.dark;
-  }, [settings.wallpaper, settings.themeMode, isLight]);
+  }, [settings.wallpaper, settings.themeMode, settings.customWallpaper, settings.wallpaperDim, isLight]);
+
+  const homeIconSize = settings.iconSize === 's' ? 'home-s' : settings.iconSize === 'l' ? 'home-l' : 'xl';
+  const showLabels = settings.showLabels !== false;
 
   const surfaceStyle = {
     background: isLight
@@ -496,18 +503,26 @@ export default function App() {
 
       {/* HOME SCREEN */}
       <main className="relative z-10 flex-1 max-w-5xl w-full mx-auto px-safe pt-3 pb-36 [@media(max-height:500px)]:pb-28">
-        <div className="md:grid md:grid-cols-[minmax(0,1fr)_auto] md:gap-8 md:items-end space-y-5 md:space-y-0">
-          <ClockWidget settings={settings} isLight={isLight} wide={isDesktop} />
-          <SystemBento
-            metrics={metrics}
-            runningCount={apps.filter((a) => a.state !== 'exited').length}
-            isLight={isLight}
-            surfaceStyle={surfaceStyle}
-            t={t}
-          />
-        </div>
+        {(settings.showClock !== false || settings.showHealth !== false) && (
+          <div
+            className={`md:gap-8 md:items-end space-y-5 md:space-y-0 ${
+              settings.showClock !== false && settings.showHealth !== false ? 'md:grid md:grid-cols-[minmax(0,1fr)_auto]' : ''
+            }`}
+          >
+            {settings.showClock !== false && <ClockWidget settings={settings} isLight={isLight} wide={isDesktop} />}
+            {settings.showHealth !== false && (
+              <SystemBento
+                metrics={metrics}
+                runningCount={apps.filter((a) => a.state !== 'exited').length}
+                isLight={isLight}
+                surfaceStyle={surfaceStyle}
+                t={t}
+              />
+            )}
+          </div>
+        )}
 
-        <div className="mt-6 flex items-center gap-2">
+        <div className={`mt-6 flex items-center gap-2 ${settings.showSearch === false ? 'hidden' : ''}`}>
           <label
             className={`flex-1 h-11 px-3.5 rounded-full border flex items-center gap-2.5 backdrop-blur-xl transition focus-within:ring-2 ${
               isLight ? 'bg-white/70 border-slate-900/10' : 'bg-white/[0.06] border-white/10'
@@ -622,7 +637,7 @@ export default function App() {
                     <div className={`${glassClass} relative h-full flex items-center gap-3 p-3 text-left`} style={surfaceStyle}>
                       {removeBadge}
                       <span className="relative shrink-0">
-                        <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size="xl" />
+                        <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size={homeIconSize} />
                         {problem && <StoppedDot isLight={isLight} title={problem} warn={down} />}
                       </span>
                       <span className="min-w-0 flex-1">
@@ -642,18 +657,20 @@ export default function App() {
                   ) : (
                     <div className="flex flex-col items-center gap-1.5">
                       <span className="relative">
-                        <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size="xl" />
+                        <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size={homeIconSize} />
                         {removeBadge}
                         {problem && <StoppedDot isLight={isLight} title={problem} warn={down} />}
                       </span>
-                      <span
-                        className={`text-[12.5px] leading-[1.2] font-medium text-center -mx-1.5 w-[calc(100%+12px)] line-clamp-2 break-words ${
-                          stopped ? muted : ''
-                        }`}
-                        style={!isLight ? { textShadow: '0 1px 6px rgba(0,0,0,0.45)' } : undefined}
-                      >
-                        {app.name}
-                      </span>
+                      {showLabels && (
+                        <span
+                          className={`text-[12.5px] leading-[1.2] font-medium text-center -mx-1.5 w-[calc(100%+12px)] line-clamp-2 break-words ${
+                            stopped ? muted : ''
+                          }`}
+                          style={!isLight ? { textShadow: '0 1px 6px rgba(0,0,0,0.45)' } : undefined}
+                        >
+                          {app.name}
+                        </span>
+                      )}
                       {isOpen && (
                         <span className="w-1 h-1 rounded-full -mt-0.5" style={{ backgroundColor: settings.accent }} aria-hidden />
                       )}
@@ -704,12 +721,12 @@ export default function App() {
             >
               {wide ? (
                 <div className={`${glassClass} flex items-center gap-3 p-3`} style={surfaceStyle}>
-                  <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size="xl" />
+                  <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size={homeIconSize} />
                   <span className="text-[15px] font-semibold truncate">{app.name}</span>
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-1.5">
-                  <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size="xl" />
+                  <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size={homeIconSize} />
                   <span className="text-[12.5px] font-medium text-center line-clamp-2">{app.name}</span>
                 </div>
               )}

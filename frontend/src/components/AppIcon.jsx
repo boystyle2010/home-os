@@ -54,8 +54,10 @@ export default function AppIcon({
     md: 'w-12 h-12',
     lg: 'w-14 h-14',
     xl: 'w-[60px] h-[60px] sm:w-16 sm:h-16',
+    'home-s': 'w-[50px] h-[50px] sm:w-[54px] sm:h-[54px]',
+    'home-l': 'w-[70px] h-[70px] sm:w-[76px] sm:h-[76px]',
   }[size] || 'w-12 h-12';
-  const glyphSize = { xs: 15, sm: 18, md: 22, lg: 26, xl: 27 }[size] || 22;
+  const glyphSize = { xs: 15, sm: 18, md: 22, lg: 26, xl: 27, 'home-s': 23, 'home-l': 31 }[size] || 22;
 
   // 0. Real logo on a neutral tile (falls back to the glyph if it can't load)
   if (src && broken !== src) {

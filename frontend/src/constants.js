@@ -19,6 +19,18 @@ export const DEFAULT_SETTINGS = {
   mobileCols: 4,
   desktopCols: 6,
   routeOverride: 'auto', // 'auto' | 'lan' | 'tunnel'
+  weatherEnabled: true,
+  weatherUnit: 'c', // 'c' | 'f'
+  weatherCity: null, // { name, lat, lon } — null = device location
+  iconSize: 'm', // 's' | 'm' | 'l'
+  showLabels: true,
+  showClock: true,
+  showHealth: true,
+  showSearch: true,
+  motionEnabled: true,
+  defaultOpenMode: 'proxy', // for newly added apps
+  customWallpaper: null, // 'img:wp-….jpg' when wallpaper === 'custom'
+  wallpaperDim: 30, // % darkening (or lightening in light theme) of a photo wallpaper
 };
 
 export const ACCENT_PRESETS = [
@@ -122,7 +134,7 @@ export const WALLPAPERS = [
 
 export function baseColor(settings) {
   if (settings.themeMode === 'amoled') return '#000000';
-  const wp = WALLPAPERS.find((w) => w.id === settings.wallpaper) || WALLPAPERS[0];
+  const wp = WALLPAPERS.find((w) => w.id === settings.wallpaper) || WALLPAPERS[0]; // 'custom' → Aurora base
   return settings.themeMode === 'light' ? wp.lightBase : wp.darkBase;
 }
 
@@ -133,3 +145,17 @@ export const PWA_ICONS = [
   { id: 'frost', name: 'Frost', src: '/icons/homeos-frost.svg' },
 ];
 
+
+// Background for the photo wallpaper: the photo, dimmed, with its top edge fading
+// into the base colour so the opaque iOS status bar still blends in.
+export function photoWallpaper(settings, base) {
+  const src = `/api/icons/file/${encodeURIComponent(settings.customWallpaper.slice(4))}`;
+  const dim = Math.max(0, Math.min(80, settings.wallpaperDim ?? 30)) / 100;
+  const veil = settings.themeMode === 'light' ? `rgba(255,255,255,${dim})` : `rgba(0,0,0,${dim})`;
+  return [
+    `linear-gradient(to bottom, ${base} 0%, transparent 16%)`,
+    `linear-gradient(${veil}, ${veil})`,
+    `url("${src}") center / cover no-repeat`,
+    base,
+  ].join(', ');
+}

@@ -41,7 +41,7 @@ const (
 
 var (
 	slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,80}$`)
-	fileRe = regexp.MustCompile(`^(up|fav)-[a-f0-9]{16}\.(png|jpg|webp|gif|ico)$`)
+	fileRe = regexp.MustCompile(`^(up|fav|wp)-[a-f0-9]{16}\.(png|jpg|webp|gif|ico)$`)
 	linkRe = regexp.MustCompile(`(?is)<link\b[^>]*>`)
 	relRe  = regexp.MustCompile(`(?i)\brel\s*=\s*["']?([^"'>]+)`)
 	hrefRe = regexp.MustCompile(`(?i)\bhref\s*=\s*["']?([^"'\s>]+)`)
@@ -267,6 +267,24 @@ func (s *Store) SaveUpload(body io.Reader) (string, error) {
 		return "", errors.New("image is larger than 1 MB")
 	}
 	return s.saveImage("up", data)
+}
+
+// SaveWallpaper stores a wallpaper photo (JPEG, PNG or WebP, up to 8 MB).
+func (s *Store) SaveWallpaper(body io.Reader) (string, error) {
+	const limit = 8 << 20
+	data, err := io.ReadAll(io.LimitReader(body, limit+1))
+	if err != nil {
+		return "", err
+	}
+	if len(data) > limit {
+		return "", errors.New("image is larger than 8 MB")
+	}
+	switch imageExt(data) {
+	case "jpg", "png", "webp":
+	default:
+		return "", errors.New("use a JPEG, PNG or WebP photo")
+	}
+	return s.saveImage("wp", data)
 }
 
 // FetchFavicon finds the best icon of the web app at appURL and caches it.
