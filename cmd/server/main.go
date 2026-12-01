@@ -380,6 +380,13 @@ func main() {
 			return
 		}
 		app.ID = r.PathValue("id")
+		// The client's sortOrder may be stale (e.g. after a drag-and-drop);
+		// position is only changed through /api/apps/reorder.
+		if existing, err := db.GetApp(database, app.ID); err == nil && existing != nil {
+			app.SortOrder = existing.SortOrder
+		} else if apps, err := db.ListApps(database); err == nil {
+			app.SortOrder = len(apps) // label-enabled app saved for the first time: append
+		}
 		if err := db.UpsertApp(database, app); err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return

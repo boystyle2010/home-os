@@ -44,15 +44,20 @@ It is a single ~11 MB Go binary with the React UI embedded, stores everything in
 
 <img src="docs/screenshots/desktop.png" width="820" alt="Home OS on a desktop browser" />
 
+<img src="docs/screenshots/history.png" width="820" alt="24-hour server history charts" />
+
 </div>
 
 ## ✨ Features
 
 **Home screen**
-- iOS-style icon grid (3–5 columns on phones, 5–8 on desktop) with full app names, wide 2×1 tiles, a red badge for stopped containers and a dot for apps open in the background.
+- iOS-style icon grid (3–5 columns on phones, 5–8 on desktop) with full app names, wide 2×1 tiles, a red badge for stopped containers, an amber badge for apps that stop responding and a dot for apps open in the background.
+- **Real app logos** from the [dashboard-icons](https://github.com/homarr-labs/dashboard-icons) library (picked automatically for known containers, cached on your server), the app's own favicon, or an uploaded image.
+- Optional **folders** that collect apps sharing a group, iOS-style.
+- **24-hour history** of CPU, RAM, SSD and temperature — tap the health card.
 - Big clock (Minimal, Bold, Analog, Flip or Compact), 12/24 h, optional seconds, three date formats and keyless weather from [Open-Meteo](https://open-meteo.com/).
 - Live server health: CPU, RAM, disk and CPU temperature, coloured green → amber → red by load. Read straight from `/proc` and `/sys` — no agent needed.
-- Instant search, edit mode (long-press any icon) to reorder, resize and remove apps.
+- Instant search; edit mode (long-press any icon) to **drag to reorder**, and tap an icon to edit its name, address, icon, tile size or remove it.
 
 **Apps**
 - **Docker auto-discovery** of containers with a published web port, with smart name, icon and group guesses.
@@ -60,8 +65,16 @@ It is a single ~11 MB Go binary with the React UI embedded, stores everything in
 - **In-app proxy**: open any web UI inside Home OS at `/proxy/{id}/`, keep several apps running in the background and switch between them.
 - **Smart routing**: detects whether you are at home (LAN) or outside (Cloudflare Tunnel) and opens each app with the right address; can be pinned manually.
 
+**Server tools**
+- **Health checks**: every app's address is probed each minute; latency shows on wide tiles and in the edit sheet.
+- **Push notifications through [Bark](https://github.com/Finb/Bark)** when a container stops, an app stops responding, the disk fills up or the CPU runs hot (with a *Send test* button).
+- **Wake-on-LAN** devices you can wake from Settings.
+- LAN IP and the AppManager Pro address can be set **in Settings** — no container recreate needed.
+
 **Personalisation & security**
-- Dark, Light and AMOLED themes, accent colours (presets or any hex), corner styles, icon styles (iOS, Tinted, Solid, Mono), glass blur/opacity, wallpapers and four Home OS app icons.
+- Dark, Light and AMOLED themes, accent colours (presets or any hex), corner styles, icon styles (iOS, Tinted, Solid, Mono), glass blur/opacity, four wallpapers **or your own photo** (with dimming) and four Home OS app icons.
+- Home screen options: icon size, app names on/off, show/hide the clock, health card and search, motion effects, and the **navigation bar** — the classic dock (default) or a collapsed floating button, on the left, centre or right.
+- Weather for your device location or a **chosen city**, in °C or °F.
 - Settings are a **draft with live preview**: every changed section is marked, a save bar lists each change as *before → after* with **Undo** and **Save**, and closing with unsaved changes asks first.
 - Optional **PIN lock** (4–6 digits, salted hash, HMAC-signed `HttpOnly` session cookie) protecting every API and proxied app; **Cloudflare Access** sessions are recognised.
 - **Backup & restore** of apps and settings as a JSON file.
@@ -139,6 +152,7 @@ In CasaOS use **Update** on the app, or AppManager Pro. Your apps and settings l
 | `HOMEOS_LAN_IP` | `127.0.0.1` | LAN IP of the server. Discovered containers get `http://<HOMEOS_LAN_IP>:<published port>` as their URL. **Set this.** |
 | `HOMEOS_DATA_DIR` | `/data` | Where the SQLite database (`homeos.db`) is stored. |
 | `HOMEOS_DOCKER_SOCKET` | `/var/run/docker.sock` | Docker Engine socket used for discovery and live status. |
+| `HOMEOS_ICON_CDN` | jsDelivr mirror of dashboard-icons | Base URL of the icon library (needs `tree.json` and `png/<name>.png`). Change it only to use your own mirror. |
 | `HOMEOS_CF_ACCESS_TEAM_DOMAIN` | *(empty)* | Cloudflare Access team domain, e.g. `myteam.cloudflareaccess.com`. When set, a **signed** Access token from that team skips the PIN. Empty = Access sign-in off. |
 | `HOMEOS_CF_ACCESS_AUD` | *(empty)* | Optional Application Audience (AUD) tag. Restricts accepted tokens to the Home OS Access application (recommended). |
 | `TZ` | `UTC` | Timezone of the container. |
@@ -187,6 +201,7 @@ services:
 - **Add apps:** tap **Discover** (the badge shows how many new containers were found) and **Pin to Home**, or switch to **Add custom app** for anything that is not a container (router, NAS, printer…).
 - **Open apps:** tap an icon. **Home** returns to the home screen while the app keeps running; **Running** lists open apps; the toolbar can reload the app, open its original URL in a new tab, or close it.
 - **Edit the layout:** long-press any icon (or tap ✏️). Use ← → to reorder, ⤢ for a wide tile, × to remove, then **Done**.
+- **Server settings** (*Settings → Network & addresses / Notifications / Wake-on-LAN*) are saved as soon as you tap *Save* on that card: the LAN IP (overrides `HOMEOS_LAN_IP`), the AppManager Pro address, Bark notifications and Wake-on-LAN devices.
 - **Settings:** changes preview immediately. Tap the save bar to see the list of changes, then **Save** — or **Undo**. Your PIN is the exception: it is stored as soon as you tap *Update PIN*.
 - **LAN / Cloudflare:** the pill in the top bar shows the detected route. Tap it to cycle *Auto → LAN → Cloudflare*.
 
@@ -239,6 +254,13 @@ All endpoints except health and auth require a session when a PIN is set.
 | `DELETE` | `/api/apps/{id}` | Remove an app from Home |
 | `GET` / `PUT` | `/api/settings` | UI settings (JSON) |
 | `GET` | `/api/docker/discovered` | Unpinned containers with a web port |
+| `GET` | `/api/apps/health` | Latest health check per app (status, latency, error) |
+| `GET` | `/api/system/history?hours=1..24` | Per-minute CPU / RAM / disk / temperature samples |
+| `GET` / `PUT` | `/api/server/config` | Server settings: LAN IP, AppManager URL, Bark, Wake-on-LAN devices |
+| `POST` | `/api/notify/test` | Send a test Bark notification |
+| `POST` | `/api/wol/{id}` | Wake a saved device |
+| `GET` | `/api/icons/search?q=` | Search the icon library |
+| `POST` | `/api/icons/favicon` · `/api/icons/upload` · `/api/wallpaper` | Fetch an app's favicon, upload an icon, upload a wallpaper photo |
 | `GET` | `/api/backup/export` | Download a JSON backup |
 | `POST` | `/api/backup/import` | Restore a JSON backup |
 | `ANY` | `/proxy/{id}/…` | In-app reverse proxy (HTTP + WebSocket) |
@@ -272,6 +294,10 @@ internal/system/     CPU / RAM / disk / temperature
 frontend/            React 19 + Vite + Tailwind CSS 4 PWA
 web/                 go:embed of the built UI
 ```
+
+### Roadmap
+
+Planned features are tracked in [`ROADMAP.md`](ROADMAP.md).
 
 ### Releases
 
@@ -313,9 +339,27 @@ Make sure `/var/run/docker.sock` is mounted and that the container is running (*
 </details>
 
 <details>
-<summary><b>Weather shows the wrong place</b></summary>
+<summary><b>Weather shows the wrong place, or no weather</b></summary>
 
-Weather uses your browser's location. Allow location access for Home OS; otherwise a default location is used.
+Weather uses your device location. If location access is off, pick a city in *Settings → Clock & Date → Weather*.
+</details>
+
+<details>
+<summary><b>The icon library says it isn't available</b></summary>
+
+Home OS downloads the icon list and logos from `cdn.jsdelivr.net` once and caches them in `/data/icons`. The server needs Internet access the first time; afterwards icons work offline. Some brands (e.g. Home Assistant, Immich) are not in the library — use *Use app icon* or *Upload image*.
+</details>
+
+<details>
+<summary><b>Wake-on-LAN doesn't wake the device</b></summary>
+
+Enable Wake-on-LAN in the device's BIOS / network settings. In Docker's default bridge network, set the device's broadcast address to your LAN's (e.g. `192.168.1.255`); if that still doesn't reach it, run Home OS with `network_mode: host`.
+</details>
+
+<details>
+<summary><b>No Bark notifications</b></summary>
+
+Use *Send test* in *Settings → Notifications*. Check the device key from the Bark app and that the server can reach your Bark server (`api.day.app` or your own).
 </details>
 
 ## 🇻🇳 Tiếng Việt
@@ -340,6 +384,8 @@ Mở **`http://<ip-máy-chủ>:8084`**.
 - Cập nhật: `docker compose pull && docker compose up -d`, sau đó tải lại PWA một lần.
 - Thêm vào màn hình chính iPhone: mở bằng Safari → **Chia sẻ** → **Thêm vào MH chính**.
 - Cài đặt có xem trước: chọn xong bấm **Lưu** ở thanh dưới cùng; mã PIN thì lưu ngay khi bấm *Cập nhật mã PIN*.
+- IP LAN, địa chỉ AppManager Pro, thông báo Bark và Wake-on-LAN chỉnh trong *Cài đặt → Máy chủ*, không cần tạo lại container.
+- Icon thật cho app: bấm ✏️ → chạm vào app → tìm trong thư viện, *Lấy từ app* hoặc *Tải ảnh lên*.
 - Dùng nhãn `homeos.*` (bảng [Docker labels](#%EF%B8%8F-docker-labels)) để app tự hiện trên Home mà không cần ghim.
 
 ---

@@ -5,13 +5,31 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-01
 
 ### Security
 - **PIN bypass with a forged header (fixed):** Home OS trusted the `Cf-Access-Authenticated-User-Email` header, so anyone who could reach it directly (e.g. on the LAN) could skip the PIN by sending that header. Cloudflare Access sign-in now requires a valid **signed** Access JWT (`Cf-Access-Jwt-Assertion` header or `CF_Authorization` cookie): RS256 signature checked against the team's published keys, issuer, expiry and optional audience. Configure it with `HOMEOS_CF_ACCESS_TEAM_DOMAIN` (and optionally `HOMEOS_CF_ACCESS_AUD`); without it, Access sign-in is off and the PIN always applies.
 
+### Added
+- **Real app icons:** logos from the dashboard-icons library (picked automatically for known containers, downloaded once and cached in `/data/icons`), the app's own favicon, or an uploaded image (PNG/JPEG/WebP/GIF/ICO, no SVG). New icon picker in the Edit app sheet.
+- **App health checks:** every app's address is probed each minute (two failures in a row before an app counts as down). Amber badge for apps that stop responding, latency on wide tiles and in the edit sheet.
+- **Bark notifications** when a pinned container stops or starts again, an app stops responding or recovers, the disk passes a threshold or the CPU gets hot (re-armed once it is 5 below). Settings → Notifications, with *Send test*.
+- **24-hour history** of CPU, RAM, SSD and temperature (one sample per minute, kept in memory): small multiples with crosshair, 1 h / 6 h / 24 h. Tap the server health card.
+- **Wake-on-LAN** devices in Settings.
+- **Server settings in the UI:** LAN IP (overrides `HOMEOS_LAN_IP`, applied without recreating the container) and AppManager Pro address (*AppManager* link in the edit sheet).
+- **Weather settings:** choose a city (Open-Meteo geocoding), °C/°F, show/hide. Without a city or location permission no weather is shown (no more fallback to a fixed city).
+- **Home screen options:** icon size, app names, show/hide clock / health / search, motion effects, default open mode for new apps, and **folders** for apps that share a group.
+- **Photo wallpaper** upload with dimming; its top edge still blends into the status bar.
+- **Navigation bar settings:** the classic dock (*Always shown*, default) or a *Collapsed* floating button that fans out upwards; left, centre or right. Follows the UI corner style; clears the Dynamic Island and home indicator, and moves into the side gutter on wide screens.
+- `ROADMAP.md` (next: widget editing and more widgets).
+
 ### Changed
 - **Status bar blends into the page (like AppManager Pro):** every wallpaper now has a flat base colour. The top of the wallpaper is exactly that colour (glows start lower), and the iOS status bar (`theme-color`), Settings, the app viewer and the PWA splash use it too, so the opaque status bar no longer shows a seam. Wallpaper glows were reshaped to match.
+- **Landscape layout:** safe areas for the Dynamic Island on the left/right, weather placed right next to the clock with a divider, compact health card, smaller clock and dock on short screens.
+
+### Fixed
+- Saving an app from the edit sheet no longer resets its position after it was dragged.
+- Keyboard focus outline no longer draws inside text fields.
 
 ## [0.5.2] - 2026-12-01
 
