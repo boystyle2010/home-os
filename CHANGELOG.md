@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.5.0] - 2026-12-01
 
+### Settings
+- **Save button with live preview:** Settings changes are now a draft. The screen previews them immediately (language, theme, accent, clock, grid), marks changed sections, and shows a save bar with the number of changes, a before → after list, **Undo** and **Save**. Closing with unsaved changes asks to save, discard or keep editing; failed saves are reported instead of silently ignored.
+- **Language:** Replaced the instant toggle row with a proper language page (radio list) whose change is previewed and saved like any other setting.
+- Theme is now a Dark / Light / AMOLED segmented control; routing, about and backup texts are localized.
+
 ### Fixed
 - **Embedded apps opened as a blank screen (e.g. AppManager Pro):** When an app navigated with an absolute path (`location.href = '/login'`), the iframe left `/proxy/{id}/` and its assets were answered by Home OS. Such navigations are now redirected back under the app's prefix, and the Home OS service worker no longer answers iframe navigations with its own cached shell.
 - **Proxy hardening:** Runtime shim is served as a same-origin script (works with strict CSPs) and also covers `Request` objects, `EventSource`, `sendBeacon`, `window.open`, `history`, links and forms; embedded apps can no longer register a service worker over Home OS. `Origin`/`Referer`, absolute upstream URLs, `Location` and `Set-Cookie` are rewritten, and the Home OS session cookie is no longer forwarded to apps.

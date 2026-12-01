@@ -59,7 +59,10 @@ function migrateSettings(saved) {
 }
 
 export default function App() {
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [savedSettings, setSettings] = useState(DEFAULT_SETTINGS);
+  // While Settings is open, the whole UI previews the unsaved draft.
+  const [draftSettings, setDraftSettings] = useState(null);
+  const settings = draftSettings || savedSettings;
   const [apps, setApps] = useState([]);
   const [appsLoaded, setAppsLoaded] = useState(false);
   const [discovered, setDiscovered] = useState([]);
@@ -179,6 +182,22 @@ export default function App() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(next),
     }).catch(() => {});
+  };
+
+  // Used by the Settings screen: persists and reports whether it worked.
+  const commitSettings = async (next) => {
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(next),
+      });
+      if (!res.ok) return false;
+      setSettings(next);
+      return true;
+    } catch {
+      return false;
+    }
   };
 
   const pinApp = async (app) => {
@@ -738,17 +757,20 @@ export default function App() {
 
       {showSettings && (
         <SettingsView
-          settings={settings}
-          onChange={saveSettings}
-          onClose={() => setShowSettings(false)}
-          t={t}
+          settings={savedSettings}
+          onSave={commitSettings}
+          onDraftChange={setDraftSettings}
+          onClose={() => {
+            setDraftSettings(null);
+            setShowSettings(false);
+          }}
           health={health}
           network={network}
-          isLight={isLight}
           authStatus={authStatus}
           onRefreshAll={loadAll}
           onLock={async () => {
             await fetch('/api/auth/logout', { method: 'POST' });
+            setDraftSettings(null);
             setShowSettings(false);
             loadAll();
           }}
