@@ -27,9 +27,27 @@ export const ACCENT_PRESETS = [
 ];
 
 export const UI_STYLES = {
-  rounded: { label: 'Rounded', radius: 22 },
-  soft: { label: 'Soft', radius: 13 },
-  crisp: { label: 'Crisp', radius: 4 },
+  rounded: {
+    label: 'Rounded',
+    radius: 26,
+    navRadius: 9999,
+    pillRadius: 9999,
+    sampleRadius: 9999,
+  },
+  soft: {
+    label: 'Soft',
+    radius: 14,
+    navRadius: 18,
+    pillRadius: 12,
+    sampleRadius: 7,
+  },
+  crisp: {
+    label: 'Crisp',
+    radius: 4,
+    navRadius: 6,
+    pillRadius: 4,
+    sampleRadius: 2,
+  },
 };
 
 export const WALLPAPERS = [
