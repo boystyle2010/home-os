@@ -5,7 +5,7 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.2] - 2026-12-01
 
 ### Fixed
 - **Blurred top bar in the iPhone PWA:** Home OS used a translucent status bar, so iOS blurred titles under the Dynamic Island. It now uses an opaque status bar like AppManager Pro (`black`, or `default` for the light theme). Remove and re-add the home-screen app once for iOS to pick it up.
