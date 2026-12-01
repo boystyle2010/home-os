@@ -20,6 +20,12 @@ services:
       # (http://<HOMEOS_LAN_IP>:<published-port>), so set it to your server's real IP.
       - HOMEOS_LAN_IP=192.168.68.101
       - HOMEOS_DATA_DIR=/data
+      # Cloudflare Access: opening Home OS through your Cloudflare domain skips the PIN,
+      # but only with a token signed by this team. Leave empty to turn it off.
+      - HOMEOS_CF_ACCESS_TEAM_DOMAIN=boystyle2010.cloudflareaccess.com
+      # Optional, recommended: Application Audience (AUD) tag of the Home OS app in
+      # Zero Trust → Access → Applications → Home OS → Overview.
+      - HOMEOS_CF_ACCESS_AUD=
     volumes:
       # SQLite database: pinned apps, settings, PIN.
       - /DATA/AppData/home-os/data:/data
@@ -38,6 +44,14 @@ services:
           description:
             en_us: LAN IP address of this server, used to open discovered apps
             vi_vn: Địa chỉ IP LAN của máy chủ, dùng để mở các app được phát hiện
+        - container: HOMEOS_CF_ACCESS_TEAM_DOMAIN
+          description:
+            en_us: Cloudflare Access team domain (e.g. myteam.cloudflareaccess.com); empty disables Access sign-in
+            vi_vn: Team domain Cloudflare Access (vd. myteam.cloudflareaccess.com); để trống để tắt
+        - container: HOMEOS_CF_ACCESS_AUD
+          description:
+            en_us: Optional Application Audience (AUD) tag of the Home OS Access app
+            vi_vn: Tuỳ chọn - mã Application Audience (AUD) của app Home OS trên Cloudflare Access
         - container: HOMEOS_DATA_DIR
           description:
             en_us: Data directory inside the container (keep /data)

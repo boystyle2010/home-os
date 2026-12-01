@@ -139,6 +139,8 @@ In CasaOS use **Update** on the app, or AppManager Pro. Your apps and settings l
 | `HOMEOS_LAN_IP` | `127.0.0.1` | LAN IP of the server. Discovered containers get `http://<HOMEOS_LAN_IP>:<published port>` as their URL. **Set this.** |
 | `HOMEOS_DATA_DIR` | `/data` | Where the SQLite database (`homeos.db`) is stored. |
 | `HOMEOS_DOCKER_SOCKET` | `/var/run/docker.sock` | Docker Engine socket used for discovery and live status. |
+| `HOMEOS_CF_ACCESS_TEAM_DOMAIN` | *(empty)* | Cloudflare Access team domain, e.g. `myteam.cloudflareaccess.com`. When set, a **signed** Access token from that team skips the PIN. Empty = Access sign-in off. |
+| `HOMEOS_CF_ACCESS_AUD` | *(empty)* | Optional Application Audience (AUD) tag. Restricts accepted tokens to the Home OS Access application (recommended). |
 | `TZ` | `UTC` | Timezone of the container. |
 
 ### Ports & volumes
@@ -194,7 +196,16 @@ Open Home OS in Safari → **Share** → **Add to Home Screen**. It runs full-sc
 
 ### Cloudflare Tunnel & Access
 
-Point a Cloudflare Tunnel hostname at `http://<server-ip>:8084`. Home OS compares the visitor's `CF-Connecting-IP` with the server's public IP to tell "at home through the tunnel" from "away", and uses each app's `homeos.url.tunnel` when you are away. If the hostname is protected by **Cloudflare Access**, signed-in users skip the PIN screen.
+Point a Cloudflare Tunnel hostname at `http://<server-ip>:8084`. Home OS compares the visitor's `CF-Connecting-IP` with the server's public IP to tell "at home through the tunnel" from "away", and uses each app's `homeos.url.tunnel` when you are away. Opening Home OS through the tunnel also gives you **HTTPS**, which avoids iOS Safari's "This Connection Is Not Secure" page for the home-screen app.
+
+**Cloudflare Access (skip the PIN):** protect the hostname with an Access application, then set
+
+```yaml
+- HOMEOS_CF_ACCESS_TEAM_DOMAIN=myteam.cloudflareaccess.com
+- HOMEOS_CF_ACCESS_AUD=<Application Audience tag>   # Zero Trust → Access → Applications → your app → Overview
+```
+
+Home OS verifies the RS256 signature of the `Cf-Access-Jwt-Assertion` header (or `CF_Authorization` cookie) against `https://<team>/cdn-cgi/access/certs`, plus the issuer, expiry and — when set — the audience. The unsigned `Cf-Access-Authenticated-User-Email` header is **never** trusted, so nobody on your LAN can skip the PIN by forging it. The server needs outbound HTTPS to `<team>.cloudflareaccess.com` to download the signing keys; if it can't, the PIN is required.
 
 ## 🔀 How the in-app proxy works
 

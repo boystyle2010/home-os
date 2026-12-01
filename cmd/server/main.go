@@ -29,7 +29,15 @@ func main() {
 	}
 	defer database.Close()
 
-	authMgr, err := auth.NewManager(database)
+	cfAccess := auth.NewCFAccess(cfg.CFAccessTeam, cfg.CFAccessAUD)
+	if cfAccess != nil {
+		aud := "any application (set HOMEOS_CF_ACCESS_AUD to restrict)"
+		if cfAccess.HasAudience() {
+			aud = "one application (AUD set)"
+		}
+		log.Printf("Cloudflare Access sign-in enabled for %s, %s", cfAccess.TeamDomain(), aud)
+	}
+	authMgr, err := auth.NewManager(database, cfAccess)
 	if err != nil {
 		log.Fatalf("auth init failed: %v", err)
 	}

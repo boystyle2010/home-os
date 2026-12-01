@@ -676,8 +676,13 @@ export default function SettingsView({
             <div className="space-y-4">
               <p className={`text-[13px] px-1 ${muted}`}>{t.securityNote}</p>
               <div className={`liquid-glass border p-4 text-[14px] ${cardBg}`}>
-                <div className="font-medium">{authStatus?.ssoEmail ? t.ssoActive : t.ssoInactive}</div>
+                <div className="font-medium">
+                  {authStatus?.ssoEmail ? t.ssoActive : authStatus?.ssoTeam ? t.ssoInactive : t.ssoOff}
+                </div>
                 {authStatus?.ssoEmail && <div className={`mt-0.5 ${muted}`}>{authStatus.ssoEmail}</div>}
+                <div className={`mt-1 text-[13px] ${muted}`}>
+                  {authStatus?.ssoTeam ? t.ssoTrusts.replace('{team}', authStatus.ssoTeam) : t.ssoOffHelp}
+                </div>
               </div>
 
               <div className={`liquid-glass border p-4 space-y-3 ${cardBg}`}>

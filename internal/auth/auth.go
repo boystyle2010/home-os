@@ -27,14 +27,18 @@ type Status struct {
 	PinEnabled    bool   `json:"pinEnabled"`
 	Authenticated bool   `json:"authenticated"`
 	SSOEmail      string `json:"ssoEmail,omitempty"`
+	// SSOTeam is the Cloudflare Access team domain Home OS trusts ("" = SSO off).
+	SSOTeam string `json:"ssoTeam,omitempty"`
 }
 
 type Manager struct {
 	conn   *sql.DB
 	secret []byte
+	cf     *CFAccess // nil when Cloudflare Access sign-in is not configured
 }
 
-func NewManager(conn *sql.DB) (*Manager, error) {
+// NewManager creates the auth manager. cf may be nil to disable Cloudflare Access.
+func NewManager(conn *sql.DB, cf *CFAccess) (*Manager, error) {
 	hexSecret, err := db.GetKV(conn, sessionSecretKey)
 	if err != nil {
 		return nil, err
@@ -53,7 +57,7 @@ func NewManager(conn *sql.DB) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Manager{conn: conn, secret: secretBytes}, nil
+	return &Manager{conn: conn, secret: secretBytes, cf: cf}, nil
 }
 
 func (m *Manager) PinEnabled() bool {
@@ -61,19 +65,42 @@ func (m *Manager) PinEnabled() bool {
 	return err == nil && h != ""
 }
 
+// ssoIdentity returns the identity from a valid, signed Cloudflare Access token.
+// Unsigned headers such as Cf-Access-Authenticated-User-Email are ignored.
+func (m *Manager) ssoIdentity(r *http.Request) string {
+	if m.cf == nil {
+		return ""
+	}
+	tok := TokenFromRequest(r)
+	if tok == "" {
+		return ""
+	}
+	id, err := m.cf.Verify(tok)
+	if err != nil {
+		return ""
+	}
+	return id
+}
+
 func (m *Manager) Status(r *http.Request) Status {
-	ssoEmail := strings.TrimSpace(r.Header.Get("Cf-Access-Authenticated-User-Email"))
+	team := ""
+	if m.cf != nil {
+		team = m.cf.TeamDomain()
+	}
+	ssoEmail := m.ssoIdentity(r)
 	enabled := m.PinEnabled()
 	if !enabled || ssoEmail != "" {
 		return Status{
 			PinEnabled:    enabled,
 			Authenticated: true,
 			SSOEmail:      ssoEmail,
+			SSOTeam:       team,
 		}
 	}
 	return Status{
 		PinEnabled:    true,
 		Authenticated: m.validSessionCookie(r),
+		SSOTeam:       team,
 	}
 }
 

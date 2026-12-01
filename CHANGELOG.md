@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **PIN bypass with a forged header (fixed):** Home OS trusted the `Cf-Access-Authenticated-User-Email` header, so anyone who could reach it directly (e.g. on the LAN) could skip the PIN by sending that header. Cloudflare Access sign-in now requires a valid **signed** Access JWT (`Cf-Access-Jwt-Assertion` header or `CF_Authorization` cookie): RS256 signature checked against the team's published keys, issuer, expiry and optional audience. Configure it with `HOMEOS_CF_ACCESS_TEAM_DOMAIN` (and optionally `HOMEOS_CF_ACCESS_AUD`); without it, Access sign-in is off and the PIN always applies.
+
 ### Changed
 - **Status bar blends into the page (like AppManager Pro):** every wallpaper now has a flat base colour. The top of the wallpaper is exactly that colour (glows start lower), and the iOS status bar (`theme-color`), Settings, the app viewer and the PWA splash use it too, so the opaque status bar no longer shows a seam. Wallpaper glows were reshaped to match.
 
