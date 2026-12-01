@@ -21,6 +21,7 @@ import { translations } from './i18n';
 import AppIcon from './components/AppIcon';
 import ClockWidget from './components/ClockWidget';
 import DiscoveryModal from './components/DiscoveryModal';
+import LockScreen from './components/LockScreen';
 import SettingsView from './components/SettingsView';
 
 export default function App() {
@@ -29,6 +30,7 @@ export default function App() {
   const [discovered, setDiscovered] = useState([]);
   const [network, setNetwork] = useState({ mode: 'lan' });
   const [health, setHealth] = useState(null);
+  const [authStatus, setAuthStatus] = useState({ pinEnabled: false, authenticated: true });
 
   const [search, setSearch] = useState('');
   const [editMode, setEditMode] = useState(false);
@@ -70,6 +72,13 @@ export default function App() {
 
   const loadAll = async () => {
     try {
+      const authRes = await fetch('/api/auth/status');
+      if (authRes.ok) {
+        const status = await authRes.json();
+        setAuthStatus(status);
+        if (!status.authenticated) return;
+      }
+
       const [hRes, nRes, aRes, sRes, dRes] = await Promise.all([
         fetch('/api/health'),
         fetch('/api/network'),
@@ -189,7 +198,16 @@ export default function App() {
     borderColor: isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.12)',
   };
 
-  const activeApp = openApps.find((a) => a.id === activeAppId);
+  if (!authStatus.authenticated) {
+    return (
+      <LockScreen
+        onUnlock={loadAll}
+        accent={settings.accent}
+        appIcon={settings.appIcon}
+        t={t}
+      />
+    );
+  }
 
   return (
     <div
@@ -574,6 +592,13 @@ export default function App() {
           health={health}
           network={network}
           isLight={isLight}
+          authStatus={authStatus}
+          onRefreshAll={loadAll}
+          onLock={async () => {
+            await fetch('/api/auth/logout', { method: 'POST' });
+            setShowSettings(false);
+            loadAll();
+          }}
         />
       )}
 
