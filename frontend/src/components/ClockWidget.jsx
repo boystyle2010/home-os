@@ -151,7 +151,7 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
 
   if (settings.clockStyle === 'compact') {
     return (
-      <section className="pt-1 self-center" aria-label="Clock">
+      <section data-clock className="pt-1 self-center" aria-label="Clock">
         <div className={`flex items-center gap-3 ${wide ? 'justify-start gap-5' : 'justify-between'}`}>
           <div className="font-display text-3xl font-semibold tracking-tight shrink-0">
             {hh}
@@ -170,7 +170,7 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
     const minDeg = now.getMinutes() * 6 + now.getSeconds() * 0.1;
     const hourDeg = (rawHours % 12) * 30 + now.getMinutes() * 0.5;
     return (
-      <section className="flex items-center gap-5 pt-1" aria-label="Clock">
+      <section data-clock className="flex items-center gap-5 pt-1" aria-label="Clock">
         <svg viewBox="0 0 100 100" className="w-[108px] h-[108px] shrink-0" aria-hidden>
           <circle cx="50" cy="50" r="47" fill={isLight ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.06)'} stroke="currentColor" strokeOpacity="0.15" strokeWidth="1.5" />
           {Array.from({ length: 12 }).map((_, i) => (
@@ -286,7 +286,7 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
   if (wide) {
     // Wide screens: date above, weather beside the clock behind a divider.
     return (
-      <section className="@container pt-1 space-y-1" aria-label="Clock">
+      <section data-clock className="@container pt-1 space-y-1" aria-label="Clock">
         <div className="text-[15px] font-medium opacity-80 truncate">{dateText}</div>
         <div className="flex items-end justify-start gap-6">
           {clockFace}
@@ -300,7 +300,7 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
   //   date ················ condition · high/low
   //   12:34 ······················· ☀ 27°
   return (
-    <section className="@container pt-1" aria-label={wx ? `${dateText}, ${wx.label}, ${weather.temp}°` : dateText}>
+    <section data-clock className="@container pt-1" aria-label={wx ? `${dateText}, ${wx.label}, ${weather.temp}°` : dateText}>
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-[15px] font-medium opacity-80 truncate min-w-0">{dateText}</span>
         {wx && (
