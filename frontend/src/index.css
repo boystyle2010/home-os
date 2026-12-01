@@ -94,10 +94,13 @@ body {
     0 8px 18px -8px rgba(0, 0, 0, 0.55);
 }
 
-/* Visible keyboard focus everywhere */
-:where(button, a, input, select, textarea, [role="button"]):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
+/* Visible keyboard focus everywhere (in the base layer so utilities such as
+   outline-none on inputs inside styled fields can override it). */
+@layer base {
+  :where(button, a, input, select, textarea, [role="button"]):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
 }
 
 .no-scrollbar::-webkit-scrollbar { display: none; }

@@ -14,6 +14,7 @@ import (
 	"github.com/boystyle2010/home-os/internal/config"
 	"github.com/boystyle2010/home-os/internal/db"
 	"github.com/boystyle2010/home-os/internal/docker"
+	"github.com/boystyle2010/home-os/internal/icons"
 	"github.com/boystyle2010/home-os/internal/network"
 	"github.com/boystyle2010/home-os/internal/proxy"
 	"github.com/boystyle2010/home-os/internal/system"
@@ -43,6 +44,26 @@ func main() {
 	}
 
 	dockerClient := docker.NewClient(cfg.DockerSocket, cfg.LanIP)
+	iconStore, err := icons.NewStore(cfg.DataDir, os.Getenv("HOMEOS_ICON_CDN"))
+	if err != nil {
+		log.Fatalf("icon store init failed: %v", err)
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if err := iconStore.EnsureCatalog(ctx); err != nil {
+			log.Printf("icon catalogue: %v (real app icons stay unavailable until it can be downloaded)", err)
+		}
+	}()
+	// autoIcon swaps the guessed glyph for a real logo when the catalogue knows the app.
+	autoIcon := func(c *docker.ContainerInfo) {
+		if c.Labels["homeos.icon"] != "" {
+			return
+		}
+		if slug := iconStore.Guess(c.RawName, c.Image, c.Name); slug != "" {
+			c.Icon = "di:" + slug
+		}
+	}
 	netDetector := network.NewDetector()
 	sysCollector := system.NewCollector()
 	proxyHandler := proxy.NewHandler(func(appID string) (string, error) {
@@ -149,6 +170,11 @@ func main() {
 		}
 
 		containers, _ := dockerClient.ListContainers(r.Context())
+		guessedGlyph := make(map[string]string, len(containers))
+		for i := range containers {
+			guessedGlyph[containers[i].ID] = containers[i].Icon
+			autoIcon(&containers[i])
+		}
 
 		existingIDs := make(map[string]bool, len(savedApps))
 		for i := range savedApps {
@@ -166,6 +192,11 @@ func main() {
 			changed := false
 			if c.ID != app.ContainerID {
 				app.ContainerID = c.ID // container was recreated (e.g. updated)
+				changed = true
+			}
+			// Upgrade a still-default glyph to the app's real logo.
+			if strings.HasPrefix(c.Icon, "di:") && app.Icon == guessedGlyph[c.ID] {
+				app.Icon = c.Icon
 				changed = true
 			}
 			if next, ok := docker.RefreshedURL(app.LocalURL, *c); ok {
@@ -323,6 +354,9 @@ func main() {
 		}
 
 		discovered := make([]docker.ContainerInfo, 0)
+		for i := range containers {
+			autoIcon(&containers[i])
+		}
 		for _, c := range containers {
 			if !pinned[c.ID] {
 				// Pinned app whose container was recreated (new ID): match by name.
@@ -341,6 +375,48 @@ func main() {
 			}
 		}
 		writeJSON(w, http.StatusOK, discovered)
+	}))
+
+	// 6b. App icons
+	mux.HandleFunc("GET /api/icons/search", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		defer cancel()
+		err := iconStore.EnsureCatalog(ctx)
+		writeJSON(w, http.StatusOK, map[string]any{
+			"available": err == nil,
+			"results":   iconStore.Search(r.URL.Query().Get("q"), 48),
+		})
+	}))
+	mux.HandleFunc("GET /api/icons/di/{file}", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		iconStore.ServeDashboardIcon(w, r, r.PathValue("file"))
+	}))
+	mux.HandleFunc("GET /api/icons/file/{name}", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		iconStore.ServeFile(w, r, r.PathValue("name"))
+	}))
+	mux.HandleFunc("POST /api/icons/upload", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		ref, err := iconStore.SaveUpload(r.Body)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"icon": ref})
+	}))
+	mux.HandleFunc("POST /api/icons/favicon", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			URL string `json:"url"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid json")
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		defer cancel()
+		ref, err := iconStore.FetchFavicon(ctx, body.URL)
+		if err != nil {
+			writeError(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"icon": ref})
 	}))
 
 	// 7. In-App Reverse Proxy (Protected)

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import AppIcon from './AppIcon';
+import IconPicker from './IconPicker';
 
-const ICONS = ['home', 'shield', 'camera', 'hard-drive', 'globe', 'play', 'activity', 'cpu', 'server', 'box'];
 
 export default function EditAppSheet({ app, onSave, onRemove, onClose, settings, t, isLight }) {
   const [form, setForm] = useState({
@@ -125,27 +125,15 @@ export default function EditAppSheet({ app, onSave, onRemove, onClose, settings,
           isLight={isLight}
           muted={muted}
         />
-        <div>
-          <span className={`block text-[13px] mb-1.5 ${muted}`}>{t.icon}</span>
-          <div className="grid grid-cols-5 gap-2">
-            {ICONS.map((ic) => (
-              <button
-                type="button"
-                key={ic}
-                onClick={() => setForm((f) => ({ ...f, icon: ic }))}
-                aria-pressed={form.icon === ic}
-                aria-label={ic}
-                className="flex items-center justify-center p-1.5 rounded-2xl border"
-                style={{
-                  borderColor: form.icon === ic ? settings.accent : 'transparent',
-                  boxShadow: form.icon === ic ? `0 0 0 1px ${settings.accent}` : undefined,
-                }}
-              >
-                <AppIcon name={ic} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size="sm" />
-              </button>
-            ))}
-          </div>
-        </div>
+        <IconPicker
+          value={form.icon}
+          onChange={(icon) => setForm((f) => ({ ...f, icon }))}
+          appName={app.name}
+          appUrl={form.localUrl}
+          settings={settings}
+          isLight={isLight}
+          t={t}
+        />
 
         {error && (
           <div className="text-[14px] font-medium" style={{ color: 'var(--bad)' }}>

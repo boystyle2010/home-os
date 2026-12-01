@@ -1,5 +1,12 @@
 export const translations = {
   vi: {
+    iconSearch: 'Tìm icon (vd. jellyfin, adguard)…',
+    iconLibraryOffline: 'Chưa tải được thư viện icon — máy chủ cần truy cập Internet (cdn.jsdelivr.net).',
+    iconNoMatch: 'Không có icon khớp trong thư viện.',
+    iconFromApp: 'Lấy từ app',
+    iconUpload: 'Tải ảnh lên',
+    iconFromAppFailed: 'Không tìm thấy icon trên app này.',
+    iconUploadFailed: 'Ảnh không hợp lệ (PNG, JPEG, WebP, GIF hoặc ICO, tối đa 1 MB).',
     settingsSubtitle: 'Tuỳ chỉnh Home OS theo cách của bạn',
     back: 'Quay lại',
     sourceCode: 'Mã nguồn',
@@ -164,6 +171,13 @@ export const translations = {
     backupSuccess: 'Đã khôi phục cấu hình thành công!',
   },
   en: {
+    iconSearch: 'Search icons (e.g. jellyfin, adguard)…',
+    iconLibraryOffline: "The icon library isn't available yet — the server needs Internet access (cdn.jsdelivr.net).",
+    iconNoMatch: 'No matching icon in the library.',
+    iconFromApp: 'Use app icon',
+    iconUpload: 'Upload image',
+    iconFromAppFailed: "Couldn't find an icon on this app.",
+    iconUploadFailed: 'Invalid image (PNG, JPEG, WebP, GIF or ICO, up to 1 MB).',
     settingsSubtitle: 'Make Home OS work your way',
     back: 'Back',
     sourceCode: 'Source code',

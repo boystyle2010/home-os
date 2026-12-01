@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Activity,
   Box,
@@ -24,6 +25,17 @@ const ICON_MAP = {
   box: { Icon: Box, grad: 'from-pink-400 to-rose-600', color: '#ec4899' },
 };
 
+// Real logos: "di:<slug>" (dashboard-icons, cached by Home OS) or "img:<file>"
+// (favicon / upload). Everything else is a built-in glyph name.
+export function iconSrc(name) {
+  if (typeof name !== 'string') return null;
+  if (name.startsWith('di:')) return `/api/icons/di/${encodeURIComponent(name.slice(3))}.png`;
+  if (name.startsWith('img:')) return `/api/icons/file/${encodeURIComponent(name.slice(4))}`;
+  return null;
+}
+
+export const GLYPHS = Object.keys(ICON_MAP);
+
 export default function AppIcon({
   name = 'box',
   style = 'ios',
@@ -31,6 +43,8 @@ export default function AppIcon({
   size = 'md',
   isLight = false,
 }) {
+  const [broken, setBroken] = useState(null);
+  const src = iconSrc(name);
   const entry = ICON_MAP[name] || ICON_MAP.box;
   const Icon = entry.Icon;
 
@@ -42,6 +56,31 @@ export default function AppIcon({
     xl: 'w-[60px] h-[60px] sm:w-16 sm:h-16',
   }[size] || 'w-12 h-12';
   const glyphSize = { xs: 15, sm: 18, md: 22, lg: 26, xl: 27 }[size] || 22;
+
+  // 0. Real logo on a neutral tile (falls back to the glyph if it can't load)
+  if (src && broken !== src) {
+    const tile =
+      style === 'tinted'
+        ? { backgroundColor: `${accent}26`, borderColor: `${accent}55` }
+        : style === 'solid'
+        ? { backgroundColor: accent, borderColor: 'transparent' }
+        : isLight
+        ? { background: 'linear-gradient(180deg,#ffffff,#eef1f6)', borderColor: 'rgba(15,23,42,0.08)' }
+        : { background: 'linear-gradient(180deg,#2a3043,#1a1f2e)', borderColor: 'rgba(255,255,255,0.10)' };
+    return (
+      <div className={`${boxSize} ios-squircle border flex items-center justify-center shrink-0 overflow-hidden`} style={tile}>
+        <img
+          src={src}
+          alt=""
+          draggable={false}
+          loading="lazy"
+          onError={() => setBroken(src)}
+          className="w-[72%] h-[72%] object-contain"
+          style={style === 'mono' ? { filter: 'grayscale(1) contrast(1.1)' } : undefined}
+        />
+      </div>
+    );
+  }
 
   // 1. iOS Native Squircle (Gradient chiều sâu + viền sáng chuẩn Apple)
   if (style === 'ios') {
