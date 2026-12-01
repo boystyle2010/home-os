@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#090c16" />
+    <meta name="theme-color" content="#0a0f1c" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="apple-mobile-web-app-title" content="Home OS" />
@@ -21,7 +21,8 @@
         if (window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) d.classList.add('pwa');
         try {
           var theme = localStorage.getItem('homeos_theme');
-          var bg = theme === 'light' ? '#f4f6fb' : theme === 'amoled' ? '#000000' : '#090c16';
+          var bg = localStorage.getItem('homeos_base') || (theme === 'light' ? '#eef2f8' : theme === 'amoled' ? '#000000' : '#0a0f1c');
+          d.style.setProperty('--base', bg);
           d.style.background = bg;
           document.querySelector('meta[name="theme-color"]').setAttribute('content', bg);
           if (theme === 'light') document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').setAttribute('content', 'default');

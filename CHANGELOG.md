@@ -5,6 +5,11 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Status bar blends into the page (like AppManager Pro):** every wallpaper now has a flat base colour. The top of the wallpaper is exactly that colour (glows start lower), and the iOS status bar (`theme-color`), Settings, the app viewer and the PWA splash use it too, so the opaque status bar no longer shows a seam. Wallpaper glows were reshaped to match.
+
 ## [0.5.2] - 2026-12-01
 
 ### Fixed

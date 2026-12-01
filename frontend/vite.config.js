@@ -27,8 +27,8 @@ export default defineConfig({
         name: 'Home OS',
         short_name: 'Home OS',
         description: 'A home screen for your self-hosted Docker apps',
-        theme_color: '#070b14',
-        background_color: '#070b14',
+        theme_color: '#0a0f1c',
+        background_color: '#0a0f1c',
         display: 'standalone',
         viewport_fit: 'cover',
         icons: [

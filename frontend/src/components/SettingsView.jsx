@@ -195,7 +195,7 @@ export default function SettingsView({
   return (
     <div
       className={`fixed inset-0 z-50 flex flex-col animate-sheet ${
-        isLight ? 'bg-[#f2f4f9] text-slate-900' : 'bg-[#0d1120] text-slate-100'
+        isLight ? 'bg-[var(--base)] text-slate-900' : 'bg-[var(--base)] text-slate-100'
       }`}
       role="dialog"
       aria-label={t.settings}
@@ -402,7 +402,7 @@ export default function SettingsView({
                           className="w-8 h-8 rounded-full flex items-center justify-center text-white"
                           style={{
                             backgroundColor: c.hex,
-                            boxShadow: active ? `0 0 0 2px ${isLight ? '#fff' : '#0d1120'}, 0 0 0 4px ${c.hex}` : undefined,
+                            boxShadow: active ? `0 0 0 2px var(--base), 0 0 0 4px ${c.hex}` : undefined,
                           }}
                         >
                           {active && <Check size={16} strokeWidth={3} />}

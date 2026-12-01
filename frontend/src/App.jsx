@@ -14,7 +14,7 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
-import { DEFAULT_SETTINGS, LAYOUT_VERSION, UI_STYLES, WALLPAPERS } from './constants';
+import { DEFAULT_SETTINGS, LAYOUT_VERSION, UI_STYLES, WALLPAPERS, baseColor } from './constants';
 import { translations } from './i18n';
 import AppIcon from './components/AppIcon';
 import ClockWidget from './components/ClockWidget';
@@ -110,11 +110,13 @@ export default function App() {
     root.lang = settings.lang === 'en' ? 'en' : 'vi';
     root.style.colorScheme = isLight ? 'light' : 'dark';
 
-    const bg = isLight ? '#f4f6fb' : settings.themeMode === 'amoled' ? '#000000' : '#090c16';
+    const bg = baseColor(settings);
+    root.style.setProperty('--base', bg);
     document.body.style.background = bg;
     document.documentElement.style.background = bg;
     try {
       localStorage.setItem('homeos_theme', settings.themeMode);
+      localStorage.setItem('homeos_base', bg);
     } catch {
       // storage unavailable (private mode)
     }
@@ -420,7 +422,7 @@ export default function App() {
       <header
         className={`sticky top-0 z-30 px-4 border-b transition-[background-color,border-color,backdrop-filter] duration-200 ${
           scrolled
-            ? `backdrop-blur-2xl backdrop-saturate-150 ${isLight ? 'bg-white/75 border-slate-900/8' : 'bg-[#0b0f1c]/75 border-white/[0.07]'}`
+            ? `backdrop-blur-2xl backdrop-saturate-150 ${isLight ? 'bg-[color-mix(in_srgb,var(--base)_82%,transparent)] border-slate-900/8' : 'bg-[color-mix(in_srgb,var(--base)_80%,transparent)] border-white/[0.07]'}`
             : 'border-transparent'
         }`}
         style={{ paddingTop: 'var(--bar-top)', paddingBottom: 10 }}
@@ -825,11 +827,11 @@ export default function App() {
         return (
           <div
             key={app.id}
-            className={`fixed inset-0 z-40 flex-col bg-[#0b0e18] text-slate-100 ${isVisible ? 'flex animate-app-open' : 'hidden'}`}
+            className={`fixed inset-0 z-40 flex-col bg-[var(--base)] text-slate-100 ${isVisible ? 'flex animate-app-open' : 'hidden'}`}
             aria-hidden={!isVisible}
           >
             <div
-              className="flex items-center gap-2 px-2 pb-2 bg-[#121625] border-b border-white/[0.07]"
+              className="flex items-center gap-2 px-2 pb-2 bg-[var(--base)] border-b border-white/[0.08]"
               style={{ paddingTop: 'calc(var(--bar-top) - 4px)' }}
             >
               <button
@@ -863,10 +865,10 @@ export default function App() {
                 title={app.name}
                 onLoad={() => setLoadingApps((prev) => ({ ...prev, [app.id]: false }))}
                 allow="clipboard-read; clipboard-write; fullscreen; autoplay"
-                className="absolute inset-0 w-full h-full border-0 bg-[#0b0e18]"
+                className="absolute inset-0 w-full h-full border-0 bg-[var(--base)]"
               />
               {loading && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[#0b0e18]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[var(--base)]">
                   <div className="animate-soft-pulse">
                     <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} size="xl" />
                   </div>

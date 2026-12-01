@@ -53,32 +53,78 @@ export const UI_STYLES = {
   },
 };
 
+// Every wallpaper has a flat "base" colour. The top of the wallpaper is exactly that
+// colour (glows start lower down), and the iOS status bar (theme-color), Settings
+// and the app viewer use it too, so the opaque status bar blends into the page
+// the way it does in AppManager Pro.
+const glow = (shape, at, rgba) => `radial-gradient(${shape} at ${at}, ${rgba} 0%, transparent 72%)`;
+
 export const WALLPAPERS = [
   {
     id: 'aurora',
     name: 'Aurora',
-    dark: 'radial-gradient(circle at 15% 15%, rgba(14,165,233,0.28), transparent 45%), radial-gradient(circle at 85% 20%, rgba(217,70,239,0.24), transparent 45%), linear-gradient(160deg, #070b14 0%, #0f172a 55%, #090d16 100%)',
-    light: 'radial-gradient(circle at 15% 15%, rgba(56,189,248,0.28), transparent 50%), radial-gradient(circle at 85% 20%, rgba(236,72,153,0.22), transparent 50%), linear-gradient(160deg, #f8fafc 0%, #e2e8f0 100%)',
+    darkBase: '#0a0f1c',
+    lightBase: '#eef2f8',
+    dark: [
+      glow('ellipse 75% 42%', '10% 38%', 'rgba(14,165,233,0.24)'),
+      glow('ellipse 70% 42%', '90% 50%', 'rgba(192,38,211,0.20)'),
+      glow('ellipse 65% 38%', '50% 88%', 'rgba(79,70,229,0.18)'),
+      '#0a0f1c',
+    ].join(', '),
+    light: [
+      glow('ellipse 75% 42%', '10% 38%', 'rgba(56,189,248,0.26)'),
+      glow('ellipse 70% 42%', '90% 50%', 'rgba(236,72,153,0.18)'),
+      glow('ellipse 65% 38%', '50% 88%', 'rgba(129,140,248,0.18)'),
+      '#eef2f8',
+    ].join(', '),
   },
   {
     id: 'midnight',
     name: 'Midnight',
-    dark: 'radial-gradient(circle at 50% 0%, rgba(99,102,241,0.3), transparent 55%), linear-gradient(180deg, #060913 0%, #0b1120 100%)',
-    light: 'radial-gradient(circle at 50% 0%, rgba(99,102,241,0.2), transparent 55%), linear-gradient(180deg, #f1f5f9 0%, #e0e7ff 100%)',
+    darkBase: '#080b17',
+    lightBase: '#eef1fb',
+    dark: [
+      glow('ellipse 90% 45%', '50% 45%', 'rgba(99,102,241,0.28)'),
+      glow('ellipse 60% 35%', '85% 90%', 'rgba(56,189,248,0.12)'),
+      '#080b17',
+    ].join(', '),
+    light: [glow('ellipse 90% 45%', '50% 45%', 'rgba(99,102,241,0.20)'), '#eef1fb'].join(', '),
   },
   {
     id: 'sunset',
     name: 'Sunset',
-    dark: 'radial-gradient(circle at 20% 20%, rgba(244,63,94,0.28), transparent 48%), radial-gradient(circle at 80% 75%, rgba(245,158,11,0.2), transparent 50%), linear-gradient(155deg, #120914 0%, #1c1020 100%)',
-    light: 'radial-gradient(circle at 20% 20%, rgba(251,113,133,0.28), transparent 50%), linear-gradient(155deg, #fff1f2 0%, #fef3c7 100%)',
+    darkBase: '#130a15',
+    lightBase: '#fdf1f2',
+    dark: [
+      glow('ellipse 75% 42%', '15% 40%', 'rgba(244,63,94,0.26)'),
+      glow('ellipse 70% 40%', '85% 78%', 'rgba(245,158,11,0.18)'),
+      '#130a15',
+    ].join(', '),
+    light: [
+      glow('ellipse 75% 42%', '15% 40%', 'rgba(251,113,133,0.26)'),
+      glow('ellipse 70% 40%', '85% 78%', 'rgba(251,191,36,0.20)'),
+      '#fdf1f2',
+    ].join(', '),
   },
   {
     id: 'emerald',
     name: 'Forest',
-    dark: 'radial-gradient(circle at 80% 15%, rgba(16,185,129,0.26), transparent 45%), linear-gradient(160deg, #061210 0%, #0a1917 100%)',
-    light: 'radial-gradient(circle at 80% 15%, rgba(52,211,153,0.25), transparent 50%), linear-gradient(160deg, #ecfdf5 0%, #e2e8f0 100%)',
+    darkBase: '#07110f',
+    lightBase: '#ecf7f2',
+    dark: [
+      glow('ellipse 75% 42%', '85% 40%', 'rgba(16,185,129,0.24)'),
+      glow('ellipse 65% 38%', '15% 82%', 'rgba(20,184,166,0.14)'),
+      '#07110f',
+    ].join(', '),
+    light: [glow('ellipse 75% 42%', '85% 40%', 'rgba(52,211,153,0.24)'), '#ecf7f2'].join(', '),
   },
 ];
+
+export function baseColor(settings) {
+  if (settings.themeMode === 'amoled') return '#000000';
+  const wp = WALLPAPERS.find((w) => w.id === settings.wallpaper) || WALLPAPERS[0];
+  return settings.themeMode === 'light' ? wp.lightBase : wp.darkBase;
+}
 
 export const PWA_ICONS = [
   { id: 'aurora', name: 'Aurora', src: '/icons/homeos-aurora.svg' },
