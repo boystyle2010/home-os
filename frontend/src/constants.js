@@ -47,7 +47,11 @@ export const ACCENT_PRESETS = [
 export const UI_STYLES = {
   rounded: {
     label: 'Rounded',
-    radius: 26,
+    radius: 32,
+    controlRadius: 9999,
+    innerRadius: 9999,
+    sheetRadius: 34,
+    tileRadius: 22,
     navRadius: 9999,
     pillRadius: 9999,
     sampleRadius: 9999,
@@ -55,6 +59,10 @@ export const UI_STYLES = {
   soft: {
     label: 'Soft',
     radius: 14,
+    controlRadius: 12,
+    innerRadius: 9,
+    sheetRadius: 20,
+    tileRadius: 12,
     navRadius: 18,
     pillRadius: 12,
     sampleRadius: 7,
@@ -62,6 +70,10 @@ export const UI_STYLES = {
   crisp: {
     label: 'Crisp',
     radius: 4,
+    controlRadius: 4,
+    innerRadius: 3,
+    sheetRadius: 6,
+    tileRadius: 4,
     navRadius: 6,
     pillRadius: 4,
     sampleRadius: 2,

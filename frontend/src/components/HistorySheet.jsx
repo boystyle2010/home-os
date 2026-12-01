@@ -48,7 +48,7 @@ export default function HistorySheet({ onClose, accent, isLight, t, lang }) {
         role="dialog"
         aria-label={t.historyTitle}
         onClick={(e) => e.stopPropagation()}
-        className={`animate-sheet w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-[28px] border p-5 shadow-2xl ${
+        className={`animate-sheet w-full max-w-2xl max-h-[90dvh] overflow-y-auto r-sheet border p-5 shadow-2xl ${
           isLight ? 'bg-white text-slate-900 border-slate-900/10' : 'bg-[#151a2a] text-slate-100 border-white/10'
         }`}
         style={{ marginBottom: 'var(--safe-bottom)' }}
@@ -67,14 +67,14 @@ export default function HistorySheet({ onClose, accent, isLight, t, lang }) {
           </button>
         </div>
 
-        <div className={`mt-4 inline-flex p-1 rounded-full ${isLight ? 'bg-slate-900/[0.06]' : 'bg-white/[0.06]'}`} role="radiogroup" aria-label={t.historyRange}>
+        <div className={`mt-4 inline-flex p-1 r-control ${isLight ? 'bg-slate-900/[0.06]' : 'bg-white/[0.06]'}`} role="radiogroup" aria-label={t.historyRange}>
           {[1, 6, 24].map((h) => (
             <button
               key={h}
               role="radio"
               aria-checked={hours === h}
               onClick={() => setHours(h)}
-              className={`h-8 px-4 rounded-full text-[13px] font-medium ${hours === h ? 'text-white' : 'opacity-70'}`}
+              className={`h-8 px-4 r-inner text-[13px] font-medium ${hours === h ? 'text-white' : 'opacity-70'}`}
               style={hours === h ? { backgroundColor: accent } : undefined}
             >
               {h}h
@@ -139,7 +139,7 @@ function MetricChart({ metric, title, data, accent, isLight, muted, t, fmtTime }
   const fmt = (v) => `${metric.key === 'temp' ? Math.round(v) : v >= 10 ? Math.round(v) : v.toFixed(1)}${metric.unit}`;
 
   return (
-    <figure className={`rounded-2xl border p-3.5 ${isLight ? 'border-slate-900/8 bg-slate-900/[0.02]' : 'border-white/[0.07] bg-white/[0.03]'}`}>
+    <figure className={`r-tile border p-3.5 ${isLight ? 'border-slate-900/8 bg-slate-900/[0.02]' : 'border-white/[0.07] bg-white/[0.03]'}`}>
       <figcaption className="flex items-baseline justify-between gap-2">
         <span className="text-[14px] font-medium">{title}</span>
         <span className="font-display text-[20px] font-semibold tabular-nums">{fmt(h ? h[metric.key] : stats.now)}</span>

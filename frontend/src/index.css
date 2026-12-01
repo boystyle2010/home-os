@@ -10,6 +10,10 @@
   --radius-card: 26px;
   --radius-nav: 9999px;
   --radius-pill: 9999px;
+  --radius-control: 9999px; /* inputs, segmented controls, chips, buttons */
+  --radius-inner: 9999px;   /* items inside a control (segments) */
+  --radius-sheet: 32px;     /* modal sheets and panels */
+  --radius-tile: 22px;      /* swatches, list rows, small cards */
   --glass-blur: 24px;
   --glass-opacity: 0.1;
   --font-scale: 1;
@@ -122,6 +126,12 @@ body {
   .nav-lane-right { padding-right: calc(var(--safe-right) + 88px); }
   .nav-lane-left { padding-left: calc(var(--safe-left) + 88px); }
 }
+
+/* Corner-style radii (set from Settings → Appearance → Corner style). */
+.r-control { border-radius: var(--radius-control); }
+.r-inner { border-radius: var(--radius-inner); }
+.r-sheet { border-radius: var(--radius-sheet); }
+.r-tile { border-radius: var(--radius-tile); }
 
 @layer base {
   :where(button, a, input, select, textarea, [role="button"]):focus-visible {

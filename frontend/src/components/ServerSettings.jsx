@@ -42,11 +42,11 @@ function useStyles(isLight) {
     card: `liquid-glass border p-4 space-y-3 ${
       isLight ? 'bg-white border-slate-900/8 text-slate-900' : 'bg-white/[0.05] border-white/[0.07] text-slate-100'
     }`,
-    field: `w-full px-3.5 py-3 rounded-xl border outline-none text-[16px] ${
+    field: `w-full px-3.5 py-3 r-control border outline-none text-[16px] ${
       isLight ? 'bg-slate-900/[0.04] border-slate-900/10' : 'bg-white/[0.06] border-white/15'
     }`,
     muted: isLight ? 'text-slate-500' : 'text-slate-400',
-    ghost: `h-10 px-4 rounded-full text-[14px] font-medium border flex items-center gap-1.5 disabled:opacity-50 ${
+    ghost: `h-10 px-4 r-control text-[14px] font-medium border flex items-center gap-1.5 disabled:opacity-50 ${
       isLight ? 'bg-white border-slate-900/10' : 'bg-white/[0.06] border-white/12'
     }`,
   };
@@ -58,7 +58,7 @@ function SaveRow({ onSave, state, accent, t, extra }) {
       <button
         onClick={onSave}
         disabled={state.busy}
-        className="h-10 px-5 rounded-full text-[14px] font-semibold text-white disabled:opacity-60 flex items-center gap-1.5"
+        className="h-10 px-5 r-control text-[14px] font-semibold text-white disabled:opacity-60 flex items-center gap-1.5"
         style={{ backgroundColor: accent }}
       >
         {state.busy && <Loader2 size={15} className="animate-spin" />}

@@ -16,7 +16,7 @@ export default function IconPicker({ value, onChange, appName, appUrl, settings,
 
   const muted = isLight ? 'text-slate-500' : 'text-slate-400';
   const field = isLight ? 'bg-slate-900/[0.04] border-slate-900/10' : 'bg-white/[0.06] border-white/12';
-  const chip = `h-10 px-3.5 rounded-full border text-[14px] font-medium flex items-center gap-1.5 disabled:opacity-50 ${
+  const chip = `h-10 px-3.5 r-control border text-[14px] font-medium flex items-center gap-1.5 disabled:opacity-50 ${
     isLight ? 'bg-white border-slate-900/10' : 'bg-white/[0.06] border-white/12'
   }`;
 
@@ -87,7 +87,7 @@ export default function IconPicker({ value, onChange, appName, appUrl, settings,
       aria-pressed={value === icon}
       aria-label={label}
       title={label}
-      className="flex items-center justify-center p-1.5 rounded-2xl border"
+      className="flex items-center justify-center p-1.5 r-tile border"
       style={{
         borderColor: value === icon ? settings.accent : 'transparent',
         boxShadow: value === icon ? `0 0 0 1px ${settings.accent}` : undefined,
@@ -101,7 +101,7 @@ export default function IconPicker({ value, onChange, appName, appUrl, settings,
     <div className="space-y-2.5">
       <span className={`block text-[13px] ${muted}`}>{t.icon}</span>
 
-      <label className={`h-11 px-3.5 rounded-xl border flex items-center gap-2 focus-within:ring-2 ${field}`}
+      <label className={`h-11 px-3.5 r-control border flex items-center gap-2 focus-within:ring-2 ${field}`}
         style={{ '--tw-ring-color': settings.accent }}>
         {loading ? <Loader2 size={16} className={`animate-spin ${muted}`} /> : <Search size={16} className={muted} />}
         <input
@@ -129,7 +129,7 @@ export default function IconPicker({ value, onChange, appName, appUrl, settings,
                 aria-pressed={value === `di:${slug}`}
                 aria-label={slug}
                 title={slug}
-                className="flex items-center justify-center p-1.5 rounded-2xl border"
+                className="flex items-center justify-center p-1.5 r-tile border"
                 style={{
                   borderColor: value === `di:${slug}` ? settings.accent : 'transparent',
                   boxShadow: value === `di:${slug}` ? `0 0 0 1px ${settings.accent}` : undefined,

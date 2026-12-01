@@ -39,7 +39,7 @@ export default function DiscoveryModal({
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }} onClick={onClose}>
       <div className="contents" onClick={(e) => e.stopPropagation()}>
-      <div className={`animate-sheet border rounded-[28px] shadow-2xl w-full max-w-lg max-h-[85dvh] flex flex-col ${panelBg}`}>
+      <div className={`animate-sheet border r-sheet shadow-2xl w-full max-w-lg max-h-[85dvh] flex flex-col ${panelBg}`}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
           <div className="flex gap-2">
             <button
@@ -89,7 +89,7 @@ export default function DiscoveryModal({
               discovered.map((c) => (
                 <div
                   key={c.id}
-                  className="p-3 rounded-2xl border border-white/10 bg-white/5 flex items-center justify-between gap-3"
+                  className="p-3 r-tile border border-white/10 bg-white/5 flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <AppIcon
@@ -136,19 +136,19 @@ export default function DiscoveryModal({
                 placeholder={t.appName}
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white/8 border border-white/15 outline-none"
+                className="w-full px-3.5 py-2.5 r-control bg-white/8 border border-white/15 outline-none"
               />
               <div className="grid grid-cols-2 gap-2.5">
                 <input
                   placeholder={t.groupName}
                   value={form.groupName}
                   onChange={(e) => setForm({ ...form, groupName: e.target.value })}
-                  className="px-3.5 py-2.5 rounded-xl bg-white/8 border border-white/15 outline-none"
+                  className="px-3.5 py-2.5 r-control bg-white/8 border border-white/15 outline-none"
                 />
                 <select
                   value={form.icon}
                   onChange={(e) => setForm({ ...form, icon: e.target.value })}
-                  className="px-3 py-2.5 rounded-xl bg-slate-800 text-white border border-white/15 outline-none"
+                  className="px-3 py-2.5 r-control bg-slate-800 text-white border border-white/15 outline-none"
                 >
                   <option value="home">Home</option>
                   <option value="shield">Shield</option>
@@ -165,25 +165,25 @@ export default function DiscoveryModal({
                 placeholder={t.localUrl}
                 value={form.localUrl}
                 onChange={(e) => setForm({ ...form, localUrl: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white/8 border border-white/15 outline-none"
+                className="w-full px-3.5 py-2.5 r-control bg-white/8 border border-white/15 outline-none"
               />
               <input
                 placeholder={t.tunnelUrl}
                 value={form.tunnelUrl}
                 onChange={(e) => setForm({ ...form, tunnelUrl: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white/8 border border-white/15 outline-none"
+                className="w-full px-3.5 py-2.5 r-control bg-white/8 border border-white/15 outline-none"
               />
               <select
                 value={form.openMode}
                 onChange={(e) => setForm({ ...form, openMode: e.target.value })}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-800 text-white border border-white/15 outline-none"
+                className="w-full px-3 py-2.5 r-control bg-slate-800 text-white border border-white/15 outline-none"
               >
                 <option value="proxy">{t.inAppProxy}</option>
                 <option value="direct">{t.smartDirect}</option>
               </select>
               <button
                 type="submit"
-                className="w-full py-2.5 rounded-xl font-semibold text-white"
+                className="w-full py-2.5 r-control font-semibold text-white"
                 style={{ backgroundColor: settings.accent }}
               >
                 {t.saveApp}

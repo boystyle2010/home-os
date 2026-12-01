@@ -57,7 +57,7 @@ export default function WeatherSettings({ draft, update, t, isLight, accent, car
           </div>
           <div className="space-y-2">
             <span className={`block text-[13px] ${muted}`}>{t.weatherLocation}</span>
-            <div className={`flex items-center gap-2.5 rounded-xl px-3.5 py-3 ${isLight ? 'bg-slate-900/[0.04]' : 'bg-white/[0.05]'}`}>
+            <div className={`flex items-center gap-2.5 r-control px-3.5 py-3 ${isLight ? 'bg-slate-900/[0.04]' : 'bg-white/[0.05]'}`}>
               {draft.weatherCity ? <MapPin size={17} style={{ color: accent }} /> : <LocateFixed size={17} style={{ color: accent }} />}
               <span className="flex-1 min-w-0 text-[15px] truncate">{draft.weatherCity ? draft.weatherCity.name : t.weatherAuto}</span>
               {draft.weatherCity && (
@@ -66,7 +66,7 @@ export default function WeatherSettings({ draft, update, t, isLight, accent, car
                 </button>
               )}
             </div>
-            <label className={`h-11 px-3.5 rounded-xl border flex items-center gap-2 focus-within:ring-2 ${field}`} style={{ '--tw-ring-color': accent }}>
+            <label className={`h-11 px-3.5 r-control border flex items-center gap-2 focus-within:ring-2 ${field}`} style={{ '--tw-ring-color': accent }}>
               {loading ? <Loader2 size={16} className={`animate-spin ${muted}`} /> : <Search size={16} className={muted} />}
               <input
                 value={query}
@@ -78,7 +78,7 @@ export default function WeatherSettings({ draft, update, t, isLight, accent, car
               />
             </label>
             {results.length > 0 && (
-              <ul className={`rounded-xl border overflow-hidden divide-y ${isLight ? 'border-slate-900/10 divide-slate-900/8' : 'border-white/10 divide-white/8'}`}>
+              <ul className={`r-tile border overflow-hidden divide-y ${isLight ? 'border-slate-900/10 divide-slate-900/8' : 'border-white/10 divide-white/8'}`}>
                 {results.map((r) => (
                   <li key={r.id}>
                     <button

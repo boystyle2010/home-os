@@ -22,8 +22,34 @@ function weatherInfo(code, lang) {
   return { Icon: Cloud, kind: 'cloud', label: vi ? 'Nhiều mây' : 'Cloudy' };
 }
 
-// Weather from Open-Meteo (no key). Location: the city chosen in Settings, else
-// the device location; nothing is shown if neither is available.
+// Location from the device's time zone (e.g. "America/Denver" → Denver), used
+// when GPS isn't available — browsers only allow geolocation over HTTPS, so a
+// home-screen app opened via http://<lan-ip> never gets a position.
+async function timezoneLocation() {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  if (!tz.includes('/')) return null;
+  try {
+    const cached = JSON.parse(localStorage.getItem('homeos_tz_geo') || 'null');
+    if (cached && cached.tz === tz) return cached;
+  } catch {
+    // ignore unreadable cache
+  }
+  const city = tz.split('/').pop().replace(/_/g, ' ');
+  const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&format=json`);
+  const d = await r.json();
+  const hit = d?.results?.[0];
+  if (!hit) return null;
+  const loc = { tz, lat: hit.latitude, lon: hit.longitude, name: hit.name };
+  try {
+    localStorage.setItem('homeos_tz_geo', JSON.stringify(loc));
+  } catch {
+    // storage unavailable
+  }
+  return loc;
+}
+
+// Weather from Open-Meteo (no key). Location: the city chosen in Settings,
+// else the device location, else the device's time zone.
 function useWeather({ weatherEnabled = true, weatherUnit = 'c', weatherCity = null }) {
   const [weather, setWeather] = useState(null);
   const lat = weatherCity?.lat;
@@ -53,15 +79,23 @@ function useWeather({ weatherEnabled = true, weatherUnit = 'c', weatherCity = nu
         })
         .catch(() => {});
     };
+    const byTimezone = () =>
+      timezoneLocation()
+        .then((loc) => {
+          if (loc && !cancelled) fetchWeather(loc.lat, loc.lon);
+        })
+        .catch(() => {});
     const load = () => {
       if (lat != null && lon != null) {
         fetchWeather(lat, lon);
-      } else if (navigator.geolocation) {
+      } else if (window.isSecureContext && navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
           (pos) => fetchWeather(pos.coords.latitude, pos.coords.longitude),
-          () => !cancelled && setWeather(null),
+          byTimezone,
           { timeout: 5000, maximumAge: 30 * 60 * 1000 }
         );
+      } else {
+        byTimezone();
       }
     };
     load();

@@ -18,7 +18,7 @@ export default function EditAppSheet({ app, health, appManagerUrl, onSave, onRem
   const [saving, setSaving] = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const field = `w-full px-3.5 py-3 rounded-xl border outline-none text-[16px] ${
+  const field = `w-full px-3.5 py-3 r-control border outline-none text-[16px] ${
     isLight ? 'bg-slate-900/[0.04] border-slate-900/10' : 'bg-white/[0.06] border-white/12'
   }`;
   const muted = isLight ? 'text-slate-500' : 'text-slate-400';
@@ -47,7 +47,7 @@ export default function EditAppSheet({ app, health, appManagerUrl, onSave, onRem
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label={t.editApp}
-        className={`animate-sheet w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-[28px] border shadow-2xl p-5 space-y-3 ${
+        className={`animate-sheet w-full max-w-md max-h-[88dvh] overflow-y-auto r-sheet border shadow-2xl p-5 space-y-3 ${
           isLight ? 'bg-white text-slate-900 border-slate-900/10' : 'bg-[#151a2a] text-slate-100 border-white/10'
         }`}
       >
@@ -67,7 +67,7 @@ export default function EditAppSheet({ app, health, appManagerUrl, onSave, onRem
         </div>
 
         {(health || (appManagerUrl && app.containerId)) && (
-          <div className={`flex items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 ${isLight ? 'bg-slate-900/[0.04]' : 'bg-white/[0.05]'}`}>
+          <div className={`flex items-center justify-between gap-3 r-control px-3.5 py-2.5 ${isLight ? 'bg-slate-900/[0.04]' : 'bg-white/[0.05]'}`}>
             <span className="flex items-center gap-2 text-[14px] min-w-0">
               <span
                 className="w-2 h-2 rounded-full shrink-0"
@@ -178,7 +178,7 @@ export default function EditAppSheet({ app, health, appManagerUrl, onSave, onRem
         <button
           type="submit"
           disabled={saving}
-          className="w-full h-12 rounded-full font-semibold text-[16px] text-white disabled:opacity-60"
+          className="w-full h-12 r-control font-semibold text-[16px] text-white disabled:opacity-60"
           style={{ backgroundColor: settings.accent }}
         >
           {saving ? t.saving : t.saveApp}
@@ -190,7 +190,7 @@ export default function EditAppSheet({ app, health, appManagerUrl, onSave, onRem
               onRemove();
               onClose();
             }}
-            className="w-full h-11 rounded-full font-medium text-[15px]"
+            className="w-full h-11 r-control font-medium text-[15px]"
             style={{ color: 'var(--bad)' }}
           >
             {t.removeFromHome}
@@ -206,7 +206,7 @@ function Choice({ label, value, options, onChange, accent, isLight, muted }) {
     <div>
       <span className={`block text-[13px] mb-1.5 ${muted}`}>{label}</span>
       <div
-        className={`grid gap-1 p-1 rounded-2xl ${isLight ? 'bg-slate-900/[0.06]' : 'bg-white/[0.06]'}`}
+        className={`grid gap-1 p-1 r-control ${isLight ? 'bg-slate-900/[0.06]' : 'bg-white/[0.06]'}`}
         style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
         role="radiogroup"
         aria-label={label}
@@ -218,7 +218,7 @@ function Choice({ label, value, options, onChange, accent, isLight, muted }) {
             role="radio"
             aria-checked={value === o.id}
             onClick={() => onChange(o.id)}
-            className={`h-10 rounded-xl text-[14px] font-medium truncate px-2 ${value === o.id ? 'text-white' : 'opacity-70'}`}
+            className={`h-10 r-inner text-[14px] font-medium truncate px-2 ${value === o.id ? 'text-white' : 'opacity-70'}`}
             style={value === o.id ? { backgroundColor: accent } : undefined}
           >
             {o.label}

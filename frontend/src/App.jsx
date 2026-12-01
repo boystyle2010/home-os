@@ -109,6 +109,10 @@ export default function App() {
     root.style.setProperty('--radius-card', `${styleCfg.radius}px`);
     root.style.setProperty('--radius-nav', `${styleCfg.navRadius}px`);
     root.style.setProperty('--radius-pill', `${styleCfg.pillRadius}px`);
+    root.style.setProperty('--radius-control', `${styleCfg.controlRadius}px`);
+    root.style.setProperty('--radius-inner', `${styleCfg.innerRadius}px`);
+    root.style.setProperty('--radius-sheet', `${styleCfg.sheetRadius}px`);
+    root.style.setProperty('--radius-tile', `${styleCfg.tileRadius}px`);
     root.style.setProperty('--glass-blur', `${settings.glassBlur}px`);
     root.style.setProperty('--glass-opacity', `${settings.glassOpacity / 100}`);
     root.style.setProperty('--font-scale', `${settings.fontScale}`);
@@ -555,7 +559,7 @@ export default function App() {
 
         <div className={`mt-6 flex items-center gap-2 ${settings.showSearch === false ? 'hidden' : ''}`}>
           <label
-            className={`flex-1 h-11 px-3.5 rounded-full border flex items-center gap-2.5 backdrop-blur-xl transition focus-within:ring-2 ${
+            className={`flex-1 h-11 px-3.5 r-control border flex items-center gap-2.5 backdrop-blur-xl transition focus-within:ring-2 ${
               isLight ? 'bg-white/70 border-slate-900/10' : 'bg-white/[0.06] border-white/10'
             }`}
             style={{ '--tw-ring-color': settings.accent }}
@@ -827,7 +831,7 @@ export default function App() {
             role="dialog"
             aria-label={t.running}
             onClick={(e) => e.stopPropagation()}
-            className={`animate-sheet w-full max-w-md rounded-[28px] border p-2 shadow-2xl ${
+            className={`animate-sheet w-full max-w-md r-sheet border p-2 shadow-2xl ${
               isLight ? 'bg-white/95 border-slate-900/10' : 'bg-[#151a2a]/95 border-white/10'
             }`}
             style={{ marginBottom: 'calc(var(--safe-bottom) + 84px)' }}
@@ -861,13 +865,13 @@ export default function App() {
             ) : (
               <ul className="py-1">
                 {openApps.map((app) => (
-                  <li key={app.id} className="flex items-center gap-1 rounded-2xl pr-1">
+                  <li key={app.id} className="flex items-center gap-1 r-tile pr-1">
                     <button
                       onClick={() => {
                         setActiveAppId(app.id);
                         setShowSwitcher(false);
                       }}
-                      className={`flex items-center gap-3 flex-1 min-w-0 text-left p-2 rounded-2xl ${
+                      className={`flex items-center gap-3 flex-1 min-w-0 text-left p-2 r-tile ${
                         isLight ? 'hover:bg-slate-900/5' : 'hover:bg-white/5'
                       }`}
                     >

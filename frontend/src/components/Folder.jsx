@@ -63,7 +63,7 @@ export function FolderSheet({ name, apps, settings, isLight, onLaunch, onClose, 
           </button>
         </div>
         <div
-          className="rounded-[36px] p-5 grid grid-cols-3 sm:grid-cols-4 gap-x-3 gap-y-5 backdrop-blur-2xl"
+          className="r-sheet p-5 grid grid-cols-3 sm:grid-cols-4 gap-x-3 gap-y-5 backdrop-blur-2xl"
           style={{
             background: isLight ? 'rgba(255,255,255,0.7)' : 'rgba(30,34,50,0.72)',
             boxShadow: '0 30px 60px -20px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.12)',

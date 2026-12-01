@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   Bug,
@@ -148,6 +148,11 @@ export default function SettingsView({
   const [draft, setDraft] = useState(settings);
   const server = useServerConfig();
   const [page, setPage] = useState('root');
+  const scrollRef = useRef(null);
+  // Every page starts at the top (the scroll container is shared between pages).
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [page]);
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
@@ -270,7 +275,7 @@ export default function SettingsView({
       )}
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto">
         <div className="px-4 py-5 max-w-xl w-full mx-auto space-y-6 pb-40">
           {page === 'root' && (
             <>
@@ -562,7 +567,7 @@ export default function SettingsView({
                       className="flex flex-col items-center gap-1.5"
                     >
                       <div
-                        className="w-full h-14 rounded-xl border"
+                        className="w-full h-14 r-tile border"
                         style={{
                           background: isLight ? wp.light : wp.dark,
                           borderColor: isLight ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.12)',
@@ -864,7 +869,7 @@ export default function SettingsView({
                     placeholder={t.currentPin}
                     value={currentPin}
                     onChange={(e) => setCurrentPin(e.target.value)}
-                    className={`w-full px-3.5 py-3 rounded-xl border outline-none text-[16px] ${field}`}
+                    className={`w-full px-3.5 py-3 r-control border outline-none text-[16px] ${field}`}
                   />
                 )}
                 <input
@@ -874,7 +879,7 @@ export default function SettingsView({
                   placeholder={t.newPin}
                   value={newPin}
                   onChange={(e) => setNewPin(e.target.value)}
-                  className={`w-full px-3.5 py-3 rounded-xl border outline-none text-[16px] ${field}`}
+                  className={`w-full px-3.5 py-3 r-control border outline-none text-[16px] ${field}`}
                 />
                 <button
                   onClick={async () => {
@@ -892,7 +897,7 @@ export default function SettingsView({
                       setStatusMsg(t.wrongPin);
                     }
                   }}
-                  className="w-full py-3 rounded-xl font-semibold text-white text-[15px]"
+                  className="w-full py-3 r-control font-semibold text-white text-[15px]"
                   style={{ backgroundColor: accent }}
                 >
                   {t.savePin}
@@ -903,7 +908,7 @@ export default function SettingsView({
               {authStatus?.pinEnabled && (
                 <button
                   onClick={onLock}
-                  className="w-full py-3 rounded-2xl border text-[14px] font-semibold flex items-center justify-center gap-2"
+                  className="w-full py-3 r-control border text-[14px] font-semibold flex items-center justify-center gap-2"
                   style={{ color: 'var(--bad)', borderColor: 'color-mix(in srgb, var(--bad) 40%, transparent)' }}
                 >
                   <Lock size={15} />
@@ -918,7 +923,7 @@ export default function SettingsView({
               <a
                 href="/api/backup/export"
                 download="home-os-backup.json"
-                className="w-full py-3.5 rounded-2xl font-semibold text-[15px] text-white flex items-center justify-center gap-2"
+                className="w-full py-3.5 r-control font-semibold text-[15px] text-white flex items-center justify-center gap-2"
                 style={{ backgroundColor: accent }}
               >
                 <Download size={16} />
@@ -966,7 +971,7 @@ export default function SettingsView({
           style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}
         >
           <div
-            className={`pointer-events-auto animate-sheet max-w-xl mx-auto rounded-[24px] border shadow-2xl ${
+            className={`pointer-events-auto animate-sheet max-w-xl mx-auto r-sheet border shadow-2xl ${
               isLight ? 'bg-white border-slate-900/10' : 'bg-[#1a1f31] border-white/10'
             }`}
             role="region"
@@ -1051,7 +1056,7 @@ export default function SettingsView({
           <div
             role="alertdialog"
             aria-label={t.unsavedTitle}
-            className={`animate-sheet w-full max-w-sm rounded-[24px] border p-5 shadow-2xl ${
+            className={`animate-sheet w-full max-w-sm r-sheet border p-5 shadow-2xl ${
               isLight ? 'bg-white border-slate-900/10' : 'bg-[#1a1f31] border-white/10'
             }`}
             style={{ marginBottom: 'calc(var(--safe-bottom) + 8px)' }}
@@ -1242,7 +1247,7 @@ function AboutPage({ t, health, isLight, accent, appIcon, network, cardBg, rowDi
       </div>
       {(lanMismatch || lanUnset) && (
         <div
-          className="rounded-2xl border px-4 py-3 text-[14px] leading-relaxed"
+          className="r-tile border px-4 py-3 text-[14px] leading-relaxed"
           style={{ borderColor: 'rgba(245,181,70,.45)', background: 'rgba(245,181,70,.1)' }}
         >
           <div className="font-semibold text-amber-400">{t.lanWarnTitle}</div>
@@ -1311,7 +1316,7 @@ function PreviewCard({ t, cardBg, children }) {
 function Segmented({ value, onChange, options, accent, isLight }) {
   return (
     <div
-      className={`grid gap-1 p-1 rounded-2xl ${isLight ? 'bg-slate-900/[0.06]' : 'bg-white/[0.06]'}`}
+      className={`grid gap-1 p-1 r-control ${isLight ? 'bg-slate-900/[0.06]' : 'bg-white/[0.06]'}`}
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
       role="radiogroup"
     >
@@ -1323,7 +1328,7 @@ function Segmented({ value, onChange, options, accent, isLight }) {
             role="radio"
             aria-checked={active}
             onClick={() => onChange(o.id)}
-            className={`h-10 rounded-xl text-[14px] font-medium transition ${
+            className={`h-10 r-inner text-[14px] font-medium transition ${
               active ? 'text-white shadow-sm' : 'opacity-70 hover:opacity-100'
             }`}
             style={active ? { backgroundColor: accent } : undefined}
@@ -1362,7 +1367,7 @@ function Slider({ label, value, unit, min, max, onChange, accent, muted }) {
 function GridPreview({ cols, accent, isLight }) {
   return (
     <div
-      className={`grid gap-1.5 p-3 rounded-2xl ${isLight ? 'bg-slate-900/[0.04]' : 'bg-white/[0.04]'}`}
+      className={`grid gap-1.5 p-3 r-tile ${isLight ? 'bg-slate-900/[0.04]' : 'bg-white/[0.04]'}`}
       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
       aria-hidden
     >
@@ -1483,7 +1488,7 @@ function PhotoWallpaper({ draft, update, t, isLight, accent, muted, selectedStyl
         <button
           onClick={() => (draft.customWallpaper ? update({ wallpaper: 'custom' }) : null)}
           aria-pressed={!!active}
-          className="w-[72px] h-14 rounded-xl border shrink-0 bg-cover bg-center"
+          className="w-[72px] h-14 r-tile border shrink-0 bg-cover bg-center"
           style={{
             backgroundImage: src ? `url("${src}")` : undefined,
             background: src ? undefined : isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.06)',
