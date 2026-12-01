@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The dock stays on top of Running, Discover and Settings,** with the open tab lit as glass. Tapping another tab switches straight to it; leaving Settings with unsaved changes still asks first.
 - **Glass selection everywhere:** the selected option of segmented controls (theme, open mode, history range, Discover tabs) is a lit glass pill instead of a solid colour fill; glass surfaces and the dock are a little clearer and brighter.
 - **More glass:** the system widget, search field, folders and app-logo tiles are frosted glass with a sheen, rim light and edge shading.
+- **Blurrier glass, like iOS Control Center:** the default glass blur goes from 22 to 40 px (the slider now goes to 64; a blur you chose yourself is kept), pills and tiles blur 32 px, and glass edges catch light along the top-left and bottom-right rims.
 - **Light mode glass** no longer looks flat white: surfaces are more see-through with a defined edge and depth, and selected pills are tinted with the accent colour.
 - **Phone weather layout:** the date sits on its own line; beside the clock a right-aligned column shows the temperature, city, condition with high/low, and humidity with feels-like.
 - **Discover sheet:** a title row plus a compact *Containers / Manual* switch with a count badge. Labels no longer wrap, and the sheet keeps the same height so nothing jumps when switching tabs.

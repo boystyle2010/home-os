@@ -1,4 +1,4 @@
-export const LAYOUT_VERSION = 2;
+export const LAYOUT_VERSION = 3;
 
 export const DEFAULT_SETTINGS = {
   layoutVersion: LAYOUT_VERSION,
@@ -8,7 +8,7 @@ export const DEFAULT_SETTINGS = {
   fontScale: 1,
   uiStyle: 'rounded', // 'rounded' (22px) | 'soft' (14px) | 'crisp' (4px)
   iconStyle: 'ios', // 'ios' | 'tinted' | 'solid' | 'mono'
-  glassBlur: 22,
+  glassBlur: 40,
   glassOpacity: 10,
   wallpaper: 'aurora',
   appIcon: 'aurora', // colour

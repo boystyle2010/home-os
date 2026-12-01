@@ -552,7 +552,7 @@ export default function SettingsView({
                     value={draft.glassBlur}
                     unit="px"
                     min={0}
-                    max={36}
+                    max={64}
                     accent={accent}
                     onChange={(v) => update({ glassBlur: v })}
                     muted={muted}

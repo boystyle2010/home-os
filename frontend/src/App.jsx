@@ -48,15 +48,19 @@ function hostOf(url) {
   }
 }
 
-// Older saved layouts used 2 wide cards per row; the home screen is now an icon grid.
+// v1: older saved layouts used 2 wide cards per row; the home screen is now an icon grid.
+// v2 → v3: the glass got blurrier (iOS Control Center style); the old default
+// blur of 22 px moves to the new default, a value someone picked is kept.
 function migrateSettings(saved) {
-  if (!saved || (saved.layoutVersion || 1) >= LAYOUT_VERSION) return saved;
-  return {
-    ...saved,
-    layoutVersion: LAYOUT_VERSION,
-    mobileCols: Math.max(4, saved.mobileCols || 4),
-    desktopCols: Math.max(6, saved.desktopCols || 6),
-  };
+  const version = saved?.layoutVersion || 1;
+  if (!saved || version >= LAYOUT_VERSION) return saved;
+  const next = { ...saved, layoutVersion: LAYOUT_VERSION };
+  if (version < 2) {
+    next.mobileCols = Math.max(4, saved.mobileCols || 4);
+    next.desktopCols = Math.max(6, saved.desktopCols || 6);
+  }
+  if (saved.glassBlur == null || saved.glassBlur === 22) next.glassBlur = DEFAULT_SETTINGS.glassBlur;
+  return next;
 }
 
 export default function App() {
