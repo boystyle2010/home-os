@@ -247,11 +247,9 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
     ? 'text-[80px] @max-[350px]:text-[66px] @min-[520px]:text-[112px] [@media(max-height:500px)]:text-[64px]'
     : 'text-[104px] @max-[350px]:text-[86px] @min-[520px]:text-[128px] [@media(max-height:500px)]:text-[84px]';
 
-  return (
-    <section className="@container pt-1 space-y-1" aria-label="Clock">
-      <div className="text-[15px] font-medium opacity-80 truncate">{dateText}</div>
-      <div className={`flex items-end gap-3 ${wide ? 'justify-start gap-6' : 'justify-between'}`}>
-        {settings.clockStyle === 'flip' ? (
+  const hiLo = weather?.hi != null ? `${vi ? 'C' : 'H'} ${weather.hi}° · ${vi ? 'T' : 'L'} ${weather.lo}°` : '';
+  const clockFace = (
+    settings.clockStyle === 'flip' ? (
           <div
             className={`flex items-center gap-1.5 font-display leading-none font-semibold tabular-nums pt-2 min-w-0 ${
               crowded ? 'text-[44px] @max-[350px]:text-[38px]' : 'text-[60px] @max-[350px]:text-[50px]'
@@ -282,8 +280,54 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
               </span>
             )}
           </div>
+        )
+  );
+
+  if (wide) {
+    // Wide screens: date above, weather beside the clock behind a divider.
+    return (
+      <section className="@container pt-1 space-y-1" aria-label="Clock">
+        <div className="text-[15px] font-medium opacity-80 truncate">{dateText}</div>
+        <div className="flex items-end justify-start gap-6">
+          {clockFace}
+          {weatherBlock}
+        </div>
+      </section>
+    );
+  }
+
+  // Phones: two aligned rows, so long and short date formats line up the same way:
+  //   date ················ condition · high/low
+  //   12:34 ······················· ☀ 27°
+  return (
+    <section className="@container pt-1" aria-label={wx ? `${dateText}, ${wx.label}, ${weather.temp}°` : dateText}>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-[15px] font-medium opacity-80 truncate min-w-0">{dateText}</span>
+        {wx && (
+          <span className="text-[13px] font-medium opacity-65 whitespace-nowrap shrink-0 tabular-nums">
+            <span className="@max-[380px]:hidden">{wx.label}</span>
+            {hiLo && <span className="@max-[380px]:hidden"> · </span>}
+            {hiLo}
+          </span>
         )}
-        {weatherBlock}
+      </div>
+      <div className="mt-1 flex items-end justify-between gap-3">
+        {clockFace}
+        {wx && (
+          <div className="flex items-center gap-1.5 shrink-0 pb-[0.35rem]" aria-hidden>
+            <wx.Icon
+              strokeWidth={1.8}
+              className={`wx-anim wx-${wx.kind} opacity-90 shrink-0 ${crowded ? 'w-[22px] h-[22px]' : 'w-7 h-7 @max-[350px]:w-6 @max-[350px]:h-6'}`}
+            />
+            <span
+              className={`font-display leading-none font-medium tabular-nums tracking-tight ${
+                crowded ? 'text-[30px]' : 'text-[42px] @max-[350px]:text-[34px]'
+              }`}
+            >
+              {weather.temp}°
+            </span>
+          </div>
+        )}
       </div>
     </section>
   );
