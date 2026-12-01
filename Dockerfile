@@ -1,13 +1,15 @@
-# Stage 1: Build Frontend (Node Alpine mới nhất)
-FROM node:alpine AS ui-builder
+# Stage 1: Build Frontend trên kiến trúc gốc của Runner
+FROM --platform=$BUILDPLATFORM node:alpine AS ui-builder
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm install
 COPY frontend/ ./
 RUN npm run build
 
-# Stage 2: Build Backend Go (Go Alpine mới nhất, Pure Go không cần CGO)
-FROM golang:alpine AS go-builder
+# Stage 2: Cross-compile Backend Go thuần (không qua QEMU)
+FROM --platform=$BUILDPLATFORM golang:alpine AS go-builder
+ARG TARGETOS=linux
+ARG TARGETARCH
 ARG VERSION=dev
 ARG COMMIT=none
 ARG BUILD_DATE=unknown
@@ -19,12 +21,12 @@ COPY internal/ ./internal/
 COPY web/ ./web/
 COPY --from=ui-builder /app/web/dist ./web/dist
 RUN go mod tidy && \
-    CGO_ENABLED=0 GOOS=linux go build \
+    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build \
     -trimpath \
     -ldflags="-s -w -X github.com/boystyle2010/home-os/internal/config.Version=${VERSION} -X github.com/boystyle2010/home-os/internal/config.Commit=${COMMIT} -X github.com/boystyle2010/home-os/internal/config.BuildDate=${BUILD_DATE}" \
     -o /home-os ./cmd/server
 
-# Stage 3: Runtime siêu nhẹ (Alpine mới nhất)
+# Stage 3: Runtime siêu nhẹ theo đúng kiến trúc đích (amd64 / arm64)
 FROM alpine:latest
 RUN apk add --no-cache ca-certificates tzdata
 WORKDIR /app
