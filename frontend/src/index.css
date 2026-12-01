@@ -2,7 +2,9 @@
 
 :root {
   --accent: #ec4899;
-  --radius-card: 22px;
+  --radius-card: 26px;
+  --radius-nav: 9999px;
+  --radius-pill: 9999px;
   --glass-blur: 24px;
   --glass-opacity: 0.1;
   --font-scale: 1;
