@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/boystyle2010/home-os/internal/auth"
 	"github.com/boystyle2010/home-os/internal/config"
 	"github.com/boystyle2010/home-os/internal/db"
 	"github.com/boystyle2010/home-os/internal/docker"
@@ -25,6 +26,11 @@ func main() {
 	}
 	defer database.Close()
 
+	authMgr, err := auth.NewManager(database)
+	if err != nil {
+		log.Fatalf("auth init failed: %v", err)
+	}
+
 	dockerClient := docker.NewClient(cfg.DockerSocket, cfg.LanIP)
 	netDetector := network.NewDetector()
 	proxyHandler := proxy.NewHandler(func(appID string) (string, error) {
@@ -37,7 +43,7 @@ func main() {
 
 	mux := http.NewServeMux()
 
-	// 1. Health & System Info
+	// 1. Public Health & Auth Endpoints
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"status":          "ok",
@@ -49,13 +55,61 @@ func main() {
 		})
 	})
 
-	// 2. Smart Network Detection (LAN vs Cloudflare Tunnel)
-	mux.HandleFunc("GET /api/network", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, netDetector.Detect(r))
+	mux.HandleFunc("GET /api/auth/status", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, authMgr.Status(r))
 	})
 
-	// 3. List Apps (kết hợp DB + Docker Labels + trạng thái container live)
-	mux.HandleFunc("GET /api/apps", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/auth/login", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			PIN string `json:"pin"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid json")
+			return
+		}
+		if !authMgr.VerifyPIN(body.PIN) {
+			writeError(w, http.StatusUnauthorized, "invalid pin")
+			return
+		}
+		authMgr.IssueSessionCookie(w, r)
+		writeJSON(w, http.StatusOK, authMgr.Status(r))
+	})
+
+	mux.HandleFunc("POST /api/auth/logout", func(w http.ResponseWriter, r *http.Request) {
+		authMgr.ClearSessionCookie(w)
+		writeJSON(w, http.StatusOK, map[string]string{"status": "locked"})
+	})
+
+	mux.HandleFunc("PUT /api/auth/pin", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			CurrentPIN string `json:"currentPin"`
+			NewPIN     string `json:"newPin"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid json")
+			return
+		}
+		if authMgr.PinEnabled() && !authMgr.VerifyPIN(body.CurrentPIN) {
+			writeError(w, http.StatusUnauthorized, "current pin incorrect")
+			return
+		}
+		if err := authMgr.SetPIN(body.NewPIN); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if strings.TrimSpace(body.NewPIN) != "" {
+			authMgr.IssueSessionCookie(w, r)
+		}
+		writeJSON(w, http.StatusOK, authMgr.Status(r))
+	}))
+
+	// 2. Smart Network Detection
+	mux.HandleFunc("GET /api/network", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, netDetector.Detect(r))
+	}))
+
+	// 3. Apps CRUD & Reorder
+	mux.HandleFunc("GET /api/apps", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		savedApps, err := db.ListApps(database)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
@@ -78,7 +132,6 @@ func main() {
 			}
 		}
 
-		// Tự động gộp các container có gắn label homeos.enable=true
 		for _, c := range containers {
 			if c.AutoEnabled && !existingIDs[c.ID] {
 				savedApps = append(savedApps, db.App{
@@ -98,10 +151,9 @@ func main() {
 		}
 
 		writeJSON(w, http.StatusOK, savedApps)
-	})
+	}))
 
-	// 4. Add / Update / Delete App
-	mux.HandleFunc("POST /api/apps", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/apps", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		var app db.App
 		if err := json.NewDecoder(r.Body).Decode(&app); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid json payload")
@@ -116,32 +168,9 @@ func main() {
 			return
 		}
 		writeJSON(w, http.StatusCreated, app)
-	})
+	}))
 
-	mux.HandleFunc("PUT /api/apps/{id}", func(w http.ResponseWriter, r *http.Request) {
-		var app db.App
-		if err := json.NewDecoder(r.Body).Decode(&app); err != nil {
-			writeError(w, http.StatusBadRequest, "invalid json payload")
-			return
-		}
-		app.ID = r.PathValue("id")
-		if err := db.UpsertApp(database, app); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		writeJSON(w, http.StatusOK, app)
-	})
-
-	mux.HandleFunc("DELETE /api/apps/{id}", func(w http.ResponseWriter, r *http.Request) {
-		if err := db.DeleteApp(database, r.PathValue("id")); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-	})
-
-		// 4b. Reorder Apps (Edit Mode)
-	mux.HandleFunc("PUT /api/apps/reorder", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("PUT /api/apps/reorder", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		var payload struct {
 			IDs []string `json:"ids"`
 		}
@@ -154,10 +183,32 @@ func main() {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
-	})
+	}))
 
-	    // 4c. UI Settings (GET / PUT)
-	mux.HandleFunc("GET /api/settings", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("PUT /api/apps/{id}", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		var app db.App
+		if err := json.NewDecoder(r.Body).Decode(&app); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid json payload")
+			return
+		}
+		app.ID = r.PathValue("id")
+		if err := db.UpsertApp(database, app); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, app)
+	}))
+
+	mux.HandleFunc("DELETE /api/apps/{id}", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		if err := db.DeleteApp(database, r.PathValue("id")); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+
+	// 4. UI Settings
+	mux.HandleFunc("GET /api/settings", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		raw, err := db.GetSettingsJSON(database)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
@@ -166,9 +217,9 @@ func main() {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(raw))
-	})
+	}))
 
-	mux.HandleFunc("PUT /api/settings", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("PUT /api/settings", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		var raw json.RawMessage
 		if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid settings json")
@@ -181,10 +232,34 @@ func main() {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(raw)
-	})
+	}))
 
-	// 5. Docker Auto-Discovery (các container có mở cổng chưa ghim lên Dashboard)
-	mux.HandleFunc("GET /api/docker/discovered", func(w http.ResponseWriter, r *http.Request) {
+	// 5. Backup & Restore JSON
+	mux.HandleFunc("GET /api/backup/export", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		payload, err := db.ExportBackup(database, config.Version)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		w.Header().Set("Content-Disposition", `attachment; filename="home-os-backup.json"`)
+		writeJSON(w, http.StatusOK, payload)
+	}))
+
+	mux.HandleFunc("POST /api/backup/import", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		var payload db.BackupPayload
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid backup json")
+			return
+		}
+		if err := db.ImportBackup(database, payload); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"status": "restored"})
+	}))
+
+	// 6. Docker Auto-Discovery
+	mux.HandleFunc("GET /api/docker/discovered", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		containers, err := dockerClient.ListContainers(r.Context())
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
@@ -210,17 +285,17 @@ func main() {
 			}
 		}
 		writeJSON(w, http.StatusOK, discovered)
-	})
+	}))
 
-	// 6. In-App Reverse Proxy (/proxy/{id}/...)
-	mux.HandleFunc("/proxy/{id}", func(w http.ResponseWriter, r *http.Request) {
+	// 7. In-App Reverse Proxy (Protected)
+	mux.HandleFunc("/proxy/{id}", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/proxy/"+r.PathValue("id")+"/", http.StatusMovedPermanently)
-	})
-	mux.HandleFunc("/proxy/{id}/", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.HandleFunc("/proxy/{id}/", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		proxyHandler.ServeApp(w, r, r.PathValue("id"))
-	})
+	}))
 
-	// 7. Serve Embedded React SPA
+	// 8. Serve Embedded React SPA
 	distFS, err := fs.Sub(web.DistFS, "dist")
 	if err != nil {
 		log.Fatalf("embed dist fs failed: %v", err)
