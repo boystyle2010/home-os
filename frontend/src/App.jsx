@@ -52,8 +52,11 @@ export default function App() {
 
   useEffect(() => {
     const root = document.documentElement;
+    const styleCfg = UI_STYLES[settings.uiStyle] || UI_STYLES.rounded;
     root.style.setProperty('--accent', settings.accent);
-    root.style.setProperty('--radius-card', `${UI_STYLES[settings.uiStyle]?.radius ?? 22}px`);
+    root.style.setProperty('--radius-card', `${styleCfg.radius}px`);
+    root.style.setProperty('--radius-nav', `${styleCfg.navRadius}px`);
+    root.style.setProperty('--radius-pill', `${styleCfg.pillRadius}px`);
     root.style.setProperty('--glass-blur', `${settings.glassBlur}px`);
     root.style.setProperty('--glass-opacity', `${settings.glassOpacity / 100}`);
     root.style.setProperty('--font-scale', `${settings.fontScale}`);
@@ -225,7 +228,7 @@ export default function App() {
       }`}
       style={{ background: currentWallpaper }}
     >
-      {/* TOP NAVIGATION BAR (Nút 40x40px chuẩn chạm Apple HIG) */}
+      {/* TOP NAVIGATION BAR */}
       <header
         className="sticky top-0 z-30 border-b backdrop-blur-2xl px-4 pb-3"
         style={{
@@ -430,14 +433,14 @@ export default function App() {
         )}
       </main>
 
-      {/* BOTTOM FLOATING NAVIGATION BAR (Bản lớn chuẩn Mobile PWA & Desktop) */}
+      {/* BOTTOM FLOATING NAVIGATION BAR */}
       <nav
         className="fixed bottom-0 inset-x-0 z-30 flex justify-center px-4 pointer-events-none"
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 14px)' }}
       >
         <div
           className={`pointer-events-auto ${glassClass} w-full max-w-md px-2.5 py-2 grid grid-cols-4 gap-1.5 shadow-2xl`}
-          style={surfaceStyle}
+          style={{ ...surfaceStyle, borderRadius: 'var(--radius-nav)' }}
         >
           <DockBtn
             icon={<Home size={21} />}
@@ -602,10 +605,13 @@ function DockBtn({ icon, label, active, accent, onClick }) {
   return (
     <button
       onClick={onClick}
-      className={`py-2 px-1 rounded-2xl flex flex-col items-center justify-center gap-1 transition-all ${
+      className={`py-2 px-1 flex flex-col items-center justify-center gap-1 transition-all ${
         active ? 'text-white shadow-md' : 'opacity-70 hover:opacity-100'
       }`}
-      style={active ? { backgroundColor: accent } : undefined}
+      style={{
+        borderRadius: 'var(--radius-pill)',
+        ...(active ? { backgroundColor: accent } : {}),
+      }}
     >
       {icon}
       <span className="text-[10px] font-semibold leading-none truncate max-w-full">{label}</span>
