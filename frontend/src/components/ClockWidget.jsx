@@ -34,7 +34,10 @@ async function timezoneLocation() {
   } catch {
     // ignore unreadable cache
   }
-  const city = tz.split('/').pop().replace(/_/g, ' ');
+  // Some engines report legacy zone names; map them to today's city names.
+  const legacy = { Saigon: 'Ho Chi Minh City', Calcutta: 'Kolkata', Katmandu: 'Kathmandu', Rangoon: 'Yangon', Kiev: 'Kyiv', Ulan_Bator: 'Ulaanbaatar' };
+  const last = tz.split('/').pop();
+  const city = (legacy[last] || last).replace(/_/g, ' ');
   const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&format=json`);
   const d = await r.json();
   const hit = d?.results?.[0];
@@ -148,9 +151,9 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
 
   if (settings.clockStyle === 'compact') {
     return (
-      <section className="pt-1" aria-label="Clock">
-        <div className="flex items-baseline justify-between gap-3">
-          <div className="font-display text-3xl font-semibold tracking-tight">
+      <section className="pt-1 self-center" aria-label="Clock">
+        <div className={`flex items-center gap-3 ${wide ? 'justify-start gap-5' : 'justify-between'}`}>
+          <div className="font-display text-3xl font-semibold tracking-tight shrink-0">
             {hh}
             {colon()}
             {mm}
@@ -187,7 +190,19 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
             {mm}
             {ampm && <span className="text-base font-sans font-medium ml-1.5 opacity-60">{ampm}</span>}
           </div>
-          {metaLine}
+          <div className="text-[15px] font-medium opacity-80">{dateText}</div>
+          {wx && (
+            <div className="flex items-center gap-1.5 text-[14px] font-medium opacity-75" title={wx.label}>
+              <wx.Icon size={16} strokeWidth={2} className={`wx-anim wx-${wx.kind}`} aria-hidden />
+              <span className="tabular-nums">{weather.temp}°</span>
+              <span className="opacity-80">{wx.label}</span>
+              {weather.hi != null && (
+                <span className="opacity-60 tabular-nums">
+                  · {settings.lang === 'vi' ? 'C' : 'H'} {weather.hi}° {settings.lang === 'vi' ? 'T' : 'L'} {weather.lo}°
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </section>
     );
@@ -259,11 +274,12 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
             {hh}
             {colon('opacity-45')}
             {mm}
-            {settings.showSeconds && (
-              <span className="text-[0.36em] tracking-normal font-normal opacity-50 ml-1.5 align-top">{ss}</span>
-            )}
-            {ampm && (
-              <span className="text-[0.2em] font-sans font-semibold tracking-normal ml-1.5 opacity-60">{ampm}</span>
+            {(settings.showSeconds || ampm) && (
+              // Seconds over AM/PM in one small column, top-aligned with the digits.
+              <span className="inline-flex flex-col items-start align-top ml-[0.08em] mt-[0.08em] tracking-normal leading-[1.05]">
+                {settings.showSeconds && <span className="text-[0.34em] font-normal opacity-55 tabular-nums">{ss}</span>}
+                {ampm && <span className="text-[0.17em] font-sans font-semibold opacity-60 mt-[0.15em]">{ampm}</span>}
+              </span>
             )}
           </div>
         )}
