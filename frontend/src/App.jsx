@@ -14,7 +14,7 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
-import { DEFAULT_SETTINGS, LAYOUT_VERSION, UI_STYLES, WALLPAPERS, baseColor, photoWallpaper } from './constants';
+import { DEFAULT_SETTINGS, LAYOUT_VERSION, UI_STYLES, WALLPAPERS, appIconUrl, baseColor, photoWallpaper, touchIconUrl } from './constants';
 import { translations } from './i18n';
 import AppIcon from './components/AppIcon';
 import ClockWidget from './components/ClockWidget';
@@ -135,12 +135,7 @@ export default function App() {
     // "Add to Home Screen" on iOS uses this PNG; follow the chosen Home OS icon.
     const touch = document.querySelector('link[rel="apple-touch-icon"]');
     if (touch) {
-      touch.setAttribute(
-        'href',
-        settings.appIcon && settings.appIcon !== 'aurora'
-          ? `/icons/apple-touch-icon-${settings.appIcon}.png`
-          : '/icons/apple-touch-icon.png'
-      );
+      touch.setAttribute('href', touchIconUrl(settings));
     }
   }, [settings, isLight]);
 
@@ -459,7 +454,7 @@ export default function App() {
   };
 
   if (!authStatus.authenticated) {
-    return <LockScreen onUnlock={loadAll} accent={settings.accent} appIcon={settings.appIcon} t={t} />;
+    return <LockScreen onUnlock={loadAll} accent={settings.accent} iconSrc={appIconUrl(settings)} t={t} />;
   }
 
   const cols = isDesktop ? settings.desktopCols : settings.mobileCols;
@@ -486,7 +481,7 @@ export default function App() {
       >
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <img src={`/icons/homeos-${settings.appIcon}.svg`} alt="" className="w-8 h-8 rounded-[9px] shadow-md" />
+            <img src={appIconUrl(settings)} alt="" className="w-8 h-8 rounded-[9px] shadow-md" />
             <span className="font-semibold text-[17px] tracking-tight truncate">Home OS</span>
           </div>
 

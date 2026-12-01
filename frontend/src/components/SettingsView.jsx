@@ -24,7 +24,7 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
-import { ACCENT_PRESETS, PWA_ICONS, UI_STYLES, WALLPAPERS } from '../constants';
+import { ACCENT_PRESETS, APP_ICON_COLORS, APP_ICON_SHAPES, UI_STYLES, WALLPAPERS, appIconUrl } from '../constants';
 import { translations } from '../i18n';
 import AppIcon from './AppIcon';
 import { NavPreview } from './QuickNav';
@@ -53,7 +53,7 @@ const LANGUAGES = [
 
 // Which settings keys live on which sub-page (used for "changed" markers).
 const PAGE_KEYS = {
-  appearance: ['accent', 'fontScale', 'uiStyle', 'iconStyle', 'glassBlur', 'glassOpacity', 'wallpaper', 'appIcon', 'customWallpaper', 'wallpaperDim'],
+  appearance: ['accent', 'fontScale', 'uiStyle', 'iconStyle', 'glassBlur', 'glassOpacity', 'wallpaper', 'appIcon', 'appIconShape', 'customWallpaper', 'wallpaperDim'],
   clock: ['clockStyle', 'use24h', 'showSeconds', 'dateFormat', 'weatherEnabled', 'weatherUnit', 'weatherCity'],
   layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode', 'navStyle', 'navPosition'],
   language: ['lang'],
@@ -84,7 +84,9 @@ function describe(key, value, t) {
     case 'wallpaper':
       return [t.wallpaper, value === 'custom' ? t.photoWallpaper : WALLPAPERS.find((w) => w.id === value)?.name || value];
     case 'appIcon':
-      return [t.appIcon, PWA_ICONS.find((i) => i.id === value)?.name || value];
+      return [t.appIconColor, APP_ICON_COLORS.find((i) => i.id === value)?.name || value];
+    case 'appIconShape':
+      return [t.appIconShape, t[`iconShape_${value}`] || value];
     case 'clockStyle':
       return [t.clockStyle, named(CLOCK_STYLES, value)];
     case 'use24h':
@@ -581,20 +583,34 @@ export default function SettingsView({
                 <PhotoWallpaper draft={draft} update={update} t={t} isLight={isLight} accent={accent} muted={muted} cardBg={cardBg} selectedStyle={selectedStyle} />
               </Section>
 
-              <Section title={t.appIcon} changed={isChanged('appIcon')} t={t} accent={accent}>
-                <div className="grid grid-cols-4 gap-2.5">
-                  {PWA_ICONS.map((ic) => (
-                    <button
-                      key={ic.id}
-                      onClick={() => update({ appIcon: ic.id })}
-                      aria-pressed={draft.appIcon === ic.id}
-                      className={`liquid-glass border p-2.5 flex flex-col items-center gap-1.5 ${cardBg}`}
-                      style={selectedStyle(draft.appIcon === ic.id)}
-                    >
-                      <img src={ic.src} alt="" className="w-11 h-11 rounded-xl" />
-                      <span className="text-[12px]">{ic.name}</span>
-                    </button>
-                  ))}
+              <Section title={t.appIcon} changed={isChanged('appIcon') || isChanged('appIconShape')} t={t} accent={accent}>
+                <div className={`liquid-glass border p-4 space-y-4 ${cardBg}`}>
+                  <div className="flex items-center gap-4">
+                    <img src={appIconUrl(draft)} alt="" className="w-[68px] h-[68px] rounded-[22.5%] shadow-lg shrink-0" />
+                    <div className="grid grid-cols-4 gap-2.5 flex-1 min-w-0 max-w-[196px]" role="radiogroup" aria-label={t.appIconColor}>
+                      {APP_ICON_COLORS.map((c) => (
+                        <button
+                          key={c.id}
+                          role="radio"
+                          aria-checked={draft.appIcon === c.id}
+                          aria-label={c.name}
+                          title={c.name}
+                          onClick={() => update({ appIcon: c.id })}
+                          className="w-full max-w-10 aspect-square rounded-[24%] overflow-hidden"
+                          style={draft.appIcon === c.id ? { boxShadow: `0 0 0 2px var(--base), 0 0 0 4px ${accent}` } : undefined}
+                        >
+                          <img src={appIconUrl(draft, undefined, c.id)} alt="" className="w-full h-full" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <Segmented
+                    value={APP_ICON_SHAPES.includes(draft.appIconShape) ? draft.appIconShape : 'grid'}
+                    onChange={(v) => update({ appIconShape: v })}
+                    options={APP_ICON_SHAPES.map((id) => ({ id, label: t[`iconShape_${id}`] }))}
+                    accent={accent}
+                    isLight={isLight}
+                  />
                 </div>
               </Section>
             </>
@@ -960,7 +976,7 @@ export default function SettingsView({
             </div>
           )}
 
-          {page === 'about' && <AboutPage t={t} health={health} isLight={isLight} accent={accent} appIcon={draft.appIcon} network={network} cardBg={cardBg} rowDivider={rowDivider} muted={muted} />}
+          {page === 'about' && <AboutPage t={t} health={health} isLight={isLight} accent={accent} iconSrc={appIconUrl(draft)} network={network} cardBg={cardBg} rowDivider={rowDivider} muted={muted} />}
         </div>
       </div>
 
@@ -1129,7 +1145,7 @@ const newerThan = (a, b) => {
   return false;
 };
 
-function AboutPage({ t, health, isLight, accent, appIcon, network, cardBg, rowDivider, muted }) {
+function AboutPage({ t, health, isLight, accent, iconSrc, network, cardBg, rowDivider, muted }) {
   const [latest, setLatest] = useState(null); // { tag, url } | 'error' | null
   const [checking, setChecking] = useState(false);
   const version = health?.version || 'dev';
@@ -1183,7 +1199,7 @@ function AboutPage({ t, health, isLight, accent, appIcon, network, cardBg, rowDi
   return (
     <>
       <div className={`liquid-glass border px-5 py-7 text-center ${cardBg}`}>
-        <img src={`/icons/homeos-${appIcon}.svg`} alt="" className="w-[88px] h-[88px] mx-auto rounded-[22px] shadow-xl" />
+        <img src={iconSrc} alt="" className="w-[88px] h-[88px] mx-auto rounded-[22.5%] shadow-xl" />
         <h3 className="mt-4 text-[26px] font-bold tracking-tight">Home OS</h3>
         <p className={`mt-1.5 text-[15px] leading-relaxed max-w-sm mx-auto ${muted}`}>{t.aboutDesc}</p>
 

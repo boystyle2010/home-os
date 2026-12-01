@@ -11,7 +11,8 @@ export const DEFAULT_SETTINGS = {
   glassBlur: 22,
   glassOpacity: 10,
   wallpaper: 'aurora',
-  appIcon: 'aurora',
+  appIcon: 'aurora', // colour
+  appIconShape: 'grid', // 'grid' | 'glow' | 'server'
   clockStyle: 'minimal', // 'minimal' | 'bold' | 'analog' | 'flip' | 'compact'
   use24h: true,
   showSeconds: false,
@@ -153,12 +154,20 @@ export function baseColor(settings) {
   return settings.themeMode === 'light' ? wp.lightBase : wp.darkBase;
 }
 
-export const PWA_ICONS = [
-  { id: 'aurora', name: 'Aurora', src: '/icons/homeos-aurora.svg' },
-  { id: 'obsidian', name: 'Obsidian', src: '/icons/homeos-obsidian.svg' },
-  { id: 'sunset', name: 'Sunset', src: '/icons/homeos-sunset.svg' },
-  { id: 'frost', name: 'Frost', src: '/icons/homeos-frost.svg' },
+// Home OS app icon = shape × colour (Settings → Appearance → Home OS icon).
+export const APP_ICON_SHAPES = ['grid', 'glow', 'server'];
+export const APP_ICON_COLORS = [
+  { id: 'aurora', name: 'Aurora' },
+  { id: 'obsidian', name: 'Obsidian' },
+  { id: 'sunset', name: 'Sunset' },
+  { id: 'frost', name: 'Frost' },
 ];
+const iconColor = (c) => (APP_ICON_COLORS.some((x) => x.id === c) ? c : 'aurora');
+const iconShape = (s) => (APP_ICON_SHAPES.includes(s) ? s : 'grid');
+export const appIconUrl = (settings, shape, color) =>
+  `/icons/homeos-${iconShape(shape ?? settings.appIconShape)}-${iconColor(color ?? settings.appIcon)}.svg`;
+export const touchIconUrl = (settings) =>
+  `/icons/apple-touch-icon-${iconShape(settings.appIconShape)}-${iconColor(settings.appIcon)}.png`;
 
 
 // Background for the photo wallpaper: the photo, dimmed, with its top edge fading

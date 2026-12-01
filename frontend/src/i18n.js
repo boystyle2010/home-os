@@ -2,6 +2,11 @@ export const translations = {
   vi: {
     savedShort: 'Đã lưu',
     navigation: 'Điều hướng',
+    appIconShape: 'Kiểu icon Home OS',
+    appIconColor: 'Màu icon Home OS',
+    iconShape_grid: 'Lưới',
+    iconShape_glow: 'Phát sáng',
+    iconShape_server: 'Máy chủ',
     historyTitle: 'Lịch sử máy chủ',
     historyOpen: 'Chạm để xem lịch sử 24 giờ',
     historySince: 'Có dữ liệu từ {time} (ghi mỗi phút từ khi Home OS khởi động)',
@@ -254,6 +259,11 @@ export const translations = {
   en: {
     savedShort: 'Saved',
     navigation: 'Navigation',
+    appIconShape: 'Home OS icon style',
+    appIconColor: 'Home OS icon colour',
+    iconShape_grid: 'Grid',
+    iconShape_glow: 'Glow',
+    iconShape_server: 'Server',
     historyTitle: 'Server history',
     historyOpen: 'Tap to see the last 24 hours',
     historySince: 'Data since {time} (one point per minute since Home OS started)',

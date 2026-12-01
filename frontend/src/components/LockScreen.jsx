@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Delete, Lock } from 'lucide-react';
 
-export default function LockScreen({ onUnlock, accent = '#ec4899', appIcon = 'aurora', t }) {
+export default function LockScreen({ onUnlock, accent = '#ec4899', iconSrc = '/icons/homeos-grid-aurora.svg', t }) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -40,7 +40,7 @@ export default function LockScreen({ onUnlock, accent = '#ec4899', appIcon = 'au
     <div className="min-h-dvh flex items-center justify-center p-6 bg-gradient-to-br from-slate-950 via-indigo-950/70 to-slate-950 text-white">
       <div className="liquid-glass border border-white/15 bg-white/6 p-7 w-full max-w-xs text-center space-y-5 shadow-2xl">
         <img
-          src={`/icons/homeos-${appIcon}.svg`}
+          src={iconSrc}
           alt="Home OS"
           className="w-16 h-16 mx-auto rounded-2xl shadow-lg"
         />

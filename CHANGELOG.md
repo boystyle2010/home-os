@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- **New app icon:** a roof over four app tiles — "the home screen for your home" — in four variants (Aurora, Obsidian, Sunset, Frost), with full-bleed iOS home-screen icons for every variant.
+- **New app icons — 3 styles × 4 colours:** *Grid* (a roof over four app tiles), *Glow* (a glowing house) and *Server* (a roof over server racks), each in Aurora, Obsidian, Sunset and Frost. Settings → Appearance shows one compact picker (preview, colour swatches, style switch) instead of a grid of tiles; the iPhone home-screen icon follows the choice.
 - **Rounded really is round:** segmented controls, inputs, chips, buttons, sheets and tiles follow the corner style through new radius tokens; in *Rounded* controls are pill-shaped like the search field and dock, cards use 32 px.
 - **Clock block on phones:** date ↔ high/low on the first row and time ↔ temperature on the second, aligned for every date format; seconds and AM/PM stacked next to the minutes; Analog shows date and weather on separate lines; Compact is one centred row on wide screens.
 

@@ -72,7 +72,7 @@ It is a single ~11 MB Go binary with the React UI embedded, stores everything in
 - LAN IP and the AppManager Pro address can be set **in Settings** — no container recreate needed.
 
 **Personalisation & security**
-- Dark, Light and AMOLED themes, accent colours (presets or any hex), corner styles, icon styles (iOS, Tinted, Solid, Mono), glass blur/opacity, four wallpapers **or your own photo** (with dimming) and four Home OS app icons.
+- Dark, Light and AMOLED themes, accent colours (presets or any hex), corner styles, icon styles (iOS, Tinted, Solid, Mono), glass blur/opacity, four wallpapers **or your own photo** (with dimming) and 12 Home OS app icons (3 styles × 4 colours).
 - Home screen options: icon size, app names on/off, show/hide the clock, health card and search, motion effects, and the **navigation bar** — the classic dock (default) or a collapsed floating button, on the left, centre or right.
 - Weather for your device location or a **chosen city**, in °C or °F.
 - Settings are a **draft with live preview**: every changed section is marked, a save bar lists each change as *before → after* with **Undo** and **Save**, and closing with unsaved changes asks first.

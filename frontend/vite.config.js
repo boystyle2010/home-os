@@ -11,6 +11,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: [
         'icons/homeos-aurora.svg',
+        'icons/homeos-grid-aurora.svg',
         'icons/homeos-obsidian.svg',
         'icons/homeos-sunset.svg',
         'icons/homeos-frost.svg',
