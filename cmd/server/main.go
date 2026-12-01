@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"io/fs"
 	"log"
@@ -14,8 +15,8 @@ import (
 	"github.com/boystyle2010/home-os/internal/docker"
 	"github.com/boystyle2010/home-os/internal/network"
 	"github.com/boystyle2010/home-os/internal/proxy"
-	"github.com/boystyle2010/home-os/web"
 	"github.com/boystyle2010/home-os/internal/system"
+	"github.com/boystyle2010/home-os/web"
 )
 
 func main() {
@@ -37,10 +38,25 @@ func main() {
 	sysCollector := system.NewCollector()
 	proxyHandler := proxy.NewHandler(func(appID string) (string, error) {
 		app, err := db.GetApp(database, appID)
-		if err != nil || app == nil {
+		if err != nil {
 			return "", err
 		}
-		return app.LocalURL, nil
+		if app != nil {
+			return app.LocalURL, nil
+		}
+		// Apps auto-enabled through `homeos.enable=true` labels are not stored in SQLite.
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		containers, err := dockerClient.ListContainers(ctx)
+		if err != nil {
+			return "", err
+		}
+		for _, c := range containers {
+			if c.ID == appID {
+				return c.LocalURL, nil
+			}
+		}
+		return "", nil
 	})
 
 	mux := http.NewServeMux()
@@ -323,14 +339,14 @@ func main() {
 		fileServer.ServeHTTP(w, r)
 	})
 
-		rootHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Mọi request phát sinh từ bên trong iframe (/proxy/{id}/) sẽ được đẩy thẳng về container đó
+	rootHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Requests that "escape" an embedded app (/proxy/{id}/) – e.g. absolute
+		// asset paths built by JS or `location.href = '/login'` – are routed back
+		// to that app instead of hitting Home OS itself.
 		if !strings.HasPrefix(r.URL.Path, "/proxy/") {
-			if refAppID := proxy.AppIDFromReferer(r); refAppID != "" {
-				if authMgr.Status(r).Authenticated {
-					proxyHandler.ServeRawPath(w, r, refAppID)
-					return
-				}
+			if refAppID := proxy.AppIDFromReferer(r); refAppID != "" && authMgr.Status(r).Authenticated {
+				proxyHandler.HandleEscaped(w, r, refAppID)
+				return
 			}
 		}
 		mux.ServeHTTP(w, r)

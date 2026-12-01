@@ -16,7 +16,9 @@ export default defineConfig({
         'icons/homeos-frost.svg',
       ],
       workbox: {
-        navigateFallbackDenylist: [/^\/api\//, /^\/proxy\//],
+        importScripts: ['/sw-bypass.js'],
+        navigateFallbackDenylist: [/^\/api\//, /^\/proxy\//, /^\/__homeos__\//],
+        cleanupOutdatedCaches: true,
       },
       manifest: {
         name: 'Home OS',
