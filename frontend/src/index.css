@@ -69,7 +69,9 @@ body {
 
 .font-display {
   font-family: var(--font-display);
-  font-variation-settings: "wdth" 78;
+  /* Condensed width via font-stretch (maps to the wdth axis) so canvas text
+     metrics — used to align the clock — see the same glyphs. */
+  font-stretch: 75%;
   font-feature-settings: "tnum" 1, "ss01" 1;
 }
 

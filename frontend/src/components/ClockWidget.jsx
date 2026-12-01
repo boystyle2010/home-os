@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Sun } from 'lucide-react';
 
 function formatDate(now, format, lang) {
@@ -111,9 +111,30 @@ function useWeather({ weatherEnabled = true, weatherUnit = 'c', weatherCity = nu
   return weather;
 }
 
+// Horizontal distance from an element's box edge to the first ink pixel of its
+// first character (the glyph's left side bearing), measured with canvas in the
+// element's own font. Big display digits have a much larger bearing than the
+// small date text, so equal box edges look misaligned.
+let measureCtx = null;
+function inkOffset(el) {
+  if (!el) return 0;
+  const text = (el.textContent || '').trim();
+  if (!text) return 0;
+  const cs = getComputedStyle(el);
+  measureCtx = measureCtx || document.createElement('canvas').getContext('2d');
+  const stretch = { '50%': 'ultra-condensed', '62.5%': 'extra-condensed', '75%': 'condensed', '87.5%': 'semi-condensed' }[cs.fontStretch] || 'normal';
+  measureCtx.font = `${cs.fontStyle} ${cs.fontWeight} ${stretch} ${cs.fontSize} ${cs.fontFamily}`;
+  if ('fontStretch' in measureCtx) measureCtx.fontStretch = stretch;
+  const m = measureCtx.measureText(text[0]);
+  return -m.actualBoundingBoxLeft; // > 0: ink starts to the right of the box edge
+}
+
 export default function ClockWidget({ settings, isLight, wide = false }) {
   const [now, setNow] = useState(() => new Date());
   const weather = useWeather(settings);
+  const dateRef = useRef(null);
+  const faceRef = useRef(null);
+  const [inkShift, setInkShift] = useState(0);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000);
@@ -134,6 +155,24 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
   const ampm = settings.use24h ? '' : rawHours >= 12 ? 'PM' : 'AM';
   const dateText = formatDate(now, settings.dateFormat, settings.lang);
   const wx = weather ? weatherInfo(weather.code, settings.lang) : null;
+
+  // Align the ink of the big digits with the ink of the date line.
+  const firstDigit = hh[0];
+  useLayoutEffect(() => {
+    if (settings.clockStyle === 'flip' || settings.clockStyle === 'analog' || settings.clockStyle === 'compact') {
+      setInkShift(0);
+      return undefined;
+    }
+    let alive = true;
+    const measure = () => alive && setInkShift(Math.round((inkOffset(faceRef.current) - inkOffset(dateRef.current)) * 10) / 10);
+    measure();
+    document.fonts?.ready.then(measure);
+    window.addEventListener('resize', measure);
+    return () => {
+      alive = false;
+      window.removeEventListener('resize', measure);
+    };
+  }, [firstDigit, dateText, settings.clockStyle, settings.fontScale, wide, settings.showSeconds, ampm]);
 
   const metaLine = (
     <div className="flex items-center gap-2.5 text-[15px] font-medium opacity-80 min-w-0">
@@ -265,6 +304,8 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
           </div>
         ) : (
           <div
+            ref={faceRef}
+            style={inkShift ? { marginLeft: `${-inkShift}px` } : undefined}
             className={`font-display leading-[0.88] tracking-[-0.035em] tabular-nums whitespace-nowrap ${clockSize} ${
               settings.clockStyle === 'bold' ? 'font-extrabold' : 'font-light'
             }`}
@@ -287,7 +328,7 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
     // Wide screens: date above, weather beside the clock behind a divider.
     return (
       <section data-clock className="@container pt-1 space-y-1" aria-label="Clock">
-        <div className="text-[15px] font-medium opacity-80 truncate">{dateText}</div>
+        <div ref={dateRef} className="text-[15px] font-medium opacity-80 truncate">{dateText}</div>
         <div className="flex items-end justify-start gap-6">
           {clockFace}
           {weatherBlock}
@@ -302,7 +343,7 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
   return (
     <section data-clock className="@container pt-1" aria-label={wx ? `${dateText}, ${wx.label}, ${weather.temp}°` : dateText}>
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[15px] font-medium opacity-80 truncate min-w-0">{dateText}</span>
+        <span ref={dateRef} className="text-[15px] font-medium opacity-80 truncate min-w-0">{dateText}</span>
         {wx && (
           <span className="text-[13px] font-medium opacity-65 whitespace-nowrap shrink-0 tabular-nums">
             <span className="@max-[380px]:hidden">{wx.label}</span>
