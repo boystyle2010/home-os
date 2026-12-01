@@ -5,6 +5,17 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-11-30
+
+### Added
+- **Live Server Telemetry (`/api/system` & `SystemBento`):** Added a zero-dependency Linux metrics collector reading real-time CPU, RAM, Disk, and thermal sensor stats, rendered in a live Bento widget on the dashboard.
+- **Live Weather in Clock Widget:** Integrated keyless Open-Meteo weather readings directly into the Clock Bento card alongside time and date.
+
+### Fixed
+- **Blank Screen on Embedded SPA Apps:** Upgraded the Go reverse proxy with HTML root-path rewriting and Referer-aware asset/API forwarding so single-page apps (such as AppManager Pro) load scripts, styles, and backend API calls cleanly inside `/proxy/{id}/`.
+- **Liquid Glass & Mobile Ergonomics:** Restored multi-layer Liquid Glass rendering (`saturate(180%)` + specular top highlights), fixed the unstyled Clock card border, enlarged top-bar controls to `40x40px`, and upgraded the bottom Navigation Bar to a full-width mobile-friendly dock with visible labels.
+
+
 ## [0.4.0] - 2026-11-30
 
 ### Added
