@@ -13,13 +13,13 @@ function formatDate(now, format, lang) {
 // WMO weather codes → icon + label
 function weatherInfo(code, lang) {
   const vi = lang === 'vi';
-  if (code === 0) return { Icon: Sun, label: vi ? 'Trời quang' : 'Clear' };
-  if (code <= 3) return { Icon: CloudSun, label: vi ? 'Ít mây' : 'Partly cloudy' };
-  if (code === 45 || code === 48) return { Icon: CloudFog, label: vi ? 'Sương mù' : 'Fog' };
-  if (code >= 95) return { Icon: CloudLightning, label: vi ? 'Giông' : 'Thunderstorm' };
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { Icon: CloudSnow, label: vi ? 'Tuyết' : 'Snow' };
-  if (code >= 51) return { Icon: CloudRain, label: vi ? 'Có mưa' : 'Rain' };
-  return { Icon: Cloud, label: vi ? 'Nhiều mây' : 'Cloudy' };
+  if (code === 0) return { Icon: Sun, kind: 'sun', label: vi ? 'Trời quang' : 'Clear' };
+  if (code <= 3) return { Icon: CloudSun, kind: 'cloud', label: vi ? 'Ít mây' : 'Partly cloudy' };
+  if (code === 45 || code === 48) return { Icon: CloudFog, kind: 'cloud', label: vi ? 'Sương mù' : 'Fog' };
+  if (code >= 95) return { Icon: CloudLightning, kind: 'storm', label: vi ? 'Giông' : 'Thunderstorm' };
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { Icon: CloudSnow, kind: 'snow', label: vi ? 'Tuyết' : 'Snow' };
+  if (code >= 51) return { Icon: CloudRain, kind: 'rain', label: vi ? 'Có mưa' : 'Rain' };
+  return { Icon: Cloud, kind: 'cloud', label: vi ? 'Nhiều mây' : 'Cloudy' };
 }
 
 function useWeather() {
@@ -73,6 +73,12 @@ export default function ClockWidget({ settings, isLight }) {
   const hh = String(displayHours).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
   const ss = String(now.getSeconds()).padStart(2, '0');
+  // The colon dims on odd seconds; driven by the real clock so it never drifts.
+  const colon = (cls = '') => (
+    <span className={`clock-colon ${cls}`} data-off={now.getSeconds() % 2 === 1} aria-hidden>
+      :
+    </span>
+  );
   const ampm = settings.use24h ? '' : rawHours >= 12 ? 'PM' : 'AM';
   const dateText = formatDate(now, settings.dateFormat, settings.lang);
   const wx = weather ? weatherInfo(weather.code, settings.lang) : null;
@@ -83,7 +89,7 @@ export default function ClockWidget({ settings, isLight }) {
       {wx && (
         <span className="flex items-center gap-1.5 shrink-0" title={wx.label}>
           <span className="w-1 h-1 rounded-full bg-current opacity-50" aria-hidden />
-          <wx.Icon size={16} strokeWidth={2} aria-hidden />
+          <wx.Icon size={16} strokeWidth={2} className={`wx-anim wx-${wx.kind}`} aria-hidden />
           <span className="tabular-nums">{weather.temp}°</span>
           <span className="hidden sm:inline opacity-70">{wx.label}</span>
         </span>
@@ -96,7 +102,9 @@ export default function ClockWidget({ settings, isLight }) {
       <section className="pt-1" aria-label="Clock">
         <div className="flex items-baseline justify-between gap-3">
           <div className="font-display text-3xl font-semibold tracking-tight">
-            {hh}:{mm}
+            {hh}
+            {colon()}
+            {mm}
             {ampm && <span className="text-sm font-sans font-medium ml-1 opacity-60">{ampm}</span>}
           </div>
           {metaLine}
@@ -125,7 +133,9 @@ export default function ClockWidget({ settings, isLight }) {
         </svg>
         <div className="min-w-0 space-y-1">
           <div className="font-display text-5xl font-semibold tracking-tight leading-none">
-            {hh}:{mm}
+            {hh}
+            {colon()}
+            {mm}
             {ampm && <span className="text-base font-sans font-medium ml-1.5 opacity-60">{ampm}</span>}
           </div>
           {metaLine}
@@ -146,7 +156,7 @@ export default function ClockWidget({ settings, isLight }) {
       <div className="flex items-center justify-end gap-1.5">
         <wx.Icon
           strokeWidth={1.8}
-          className={`opacity-90 shrink-0 ${crowded ? 'w-[22px] h-[22px]' : 'w-[30px] h-[30px] @max-[350px]:w-6 @max-[350px]:h-6'}`}
+          className={`wx-anim wx-${wx.kind} opacity-90 shrink-0 ${crowded ? 'w-[22px] h-[22px]' : 'w-[30px] h-[30px] @max-[350px]:w-6 @max-[350px]:h-6'}`}
           aria-hidden
         />
         <span
@@ -183,7 +193,7 @@ export default function ClockWidget({ settings, isLight }) {
             }`}
           >
             <span className={`px-2.5 pt-2 pb-1.5 rounded-2xl ${tile}`}>{hh}</span>
-            <span className="opacity-40 text-[0.75em]">:</span>
+            {colon('opacity-40 text-[0.75em]')}
             <span className={`px-2.5 pt-2 pb-1.5 rounded-2xl ${tile}`}>{mm}</span>
             {settings.showSeconds && (
               <span className={`px-2 pt-1.5 pb-1 rounded-xl text-[0.5em] ml-0.5 ${tile}`}>{ss}</span>
@@ -197,7 +207,7 @@ export default function ClockWidget({ settings, isLight }) {
             }`}
           >
             {hh}
-            <span className="opacity-45">:</span>
+            {colon('opacity-45')}
             {mm}
             {settings.showSeconds && (
               <span className="text-[0.36em] tracking-normal font-normal opacity-50 ml-1.5 align-top">{ss}</span>

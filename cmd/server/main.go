@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -69,6 +70,8 @@ func main() {
 			"commit":          config.Commit,
 			"builtAt":         config.BuildDate,
 			"dockerAvailable": dockerClient.Available(),
+			"lanIp":           cfg.LanIP,
+			"lanIpConfigured": os.Getenv("HOMEOS_LAN_IP") != "",
 			"time":            time.Now().Format(time.RFC3339),
 		})
 	})
@@ -138,17 +141,32 @@ func main() {
 		}
 
 		containers, _ := dockerClient.ListContainers(r.Context())
-		stateByID := make(map[string]string, len(containers))
-		for _, c := range containers {
-			stateByID[c.ID] = c.State
-		}
 
 		existingIDs := make(map[string]bool, len(savedApps))
 		for i := range savedApps {
-			existingIDs[savedApps[i].ID] = true
-			if savedApps[i].ContainerID != "" {
-				if st, ok := stateByID[savedApps[i].ContainerID]; ok {
-					savedApps[i].State = st
+			app := &savedApps[i]
+			existingIDs[app.ID] = true
+			if app.ContainerID == "" {
+				continue
+			}
+			c := docker.FindContainer(containers, app.ContainerID, app.Name)
+			if c == nil {
+				continue
+			}
+			existingIDs[c.ID] = true
+			app.State = c.State
+			changed := false
+			if c.ID != app.ContainerID {
+				app.ContainerID = c.ID // container was recreated (e.g. updated)
+				changed = true
+			}
+			if next, ok := docker.RefreshedURL(app.LocalURL, *c); ok {
+				app.LocalURL = next // HOMEOS_LAN_IP changed since the app was pinned
+				changed = true
+			}
+			if changed {
+				if err := db.UpsertApp(database, *app); err != nil {
+					log.Printf("sync app %s: %v", app.ID, err)
 				}
 			}
 		}
@@ -298,6 +316,15 @@ func main() {
 
 		discovered := make([]docker.ContainerInfo, 0)
 		for _, c := range containers {
+			if !pinned[c.ID] {
+				// Pinned app whose container was recreated (new ID): match by name.
+				for _, a := range savedApps {
+					if a.ContainerID != "" && docker.FindContainer([]docker.ContainerInfo{c}, "", a.Name) != nil {
+						pinned[c.ID] = true
+						break
+					}
+				}
+			}
 			if pinned[c.ID] || c.AutoEnabled || c.Hidden {
 				continue
 			}

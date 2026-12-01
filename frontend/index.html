@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#090c16" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="apple-mobile-web-app-title" content="Home OS" />
     <link rel="icon" type="image/svg+xml" href="/icons/homeos-aurora.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/homeos-aurora-192.png" />
@@ -13,7 +13,9 @@
     <title>Home OS</title>
     <script>
       // Before first paint: mark home-screen launches and pick the iOS status-bar
-      // style from the last theme (iOS reads it only at launch).
+      // style from the last theme (iOS reads it only at launch). Like AppManager Pro
+      // the status bar is opaque ("black" / "default"), so nothing is drawn under
+      // the Dynamic Island, where iOS blurs page content.
       (function () {
         var d = document.documentElement;
         if (window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) d.classList.add('pwa');

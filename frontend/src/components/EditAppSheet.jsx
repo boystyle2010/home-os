@@ -1,0 +1,207 @@
+import { useState } from 'react';
+import { X } from 'lucide-react';
+import AppIcon from './AppIcon';
+
+const ICONS = ['home', 'shield', 'camera', 'hard-drive', 'globe', 'play', 'activity', 'cpu', 'server', 'box'];
+
+export default function EditAppSheet({ app, onSave, onRemove, onClose, settings, t, isLight }) {
+  const [form, setForm] = useState({
+    name: app.name || '',
+    groupName: app.groupName || '',
+    icon: app.icon || 'box',
+    localUrl: app.localUrl || '',
+    tunnelUrl: app.tunnelUrl || '',
+    openMode: app.openMode || 'proxy',
+    tileSize: app.tileSize === '2x1' ? '2x1' : '1x1',
+  });
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const field = `w-full px-3.5 py-3 rounded-xl border outline-none text-[16px] ${
+    isLight ? 'bg-slate-900/[0.04] border-slate-900/10' : 'bg-white/[0.06] border-white/12'
+  }`;
+  const muted = isLight ? 'text-slate-500' : 'text-slate-400';
+
+  const validUrl = (u) => !u || /^https?:\/\/[^\s/]+/i.test(u.trim());
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!form.name.trim()) return setError(t.nameRequired);
+    if (!validUrl(form.localUrl) || !validUrl(form.tunnelUrl)) return setError(t.urlInvalid);
+    setSaving(true);
+    const ok = await onSave({ ...app, ...form, localUrl: form.localUrl.trim(), tunnelUrl: form.tunnelUrl.trim() });
+    setSaving(false);
+    if (ok) onClose();
+    else setError(t.saveFailed);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-3"
+      style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}
+      onClick={onClose}
+    >
+      <form
+        onSubmit={submit}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label={t.editApp}
+        className={`animate-sheet w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-[28px] border shadow-2xl p-5 space-y-3 ${
+          isLight ? 'bg-white text-slate-900 border-slate-900/10' : 'bg-[#151a2a] text-slate-100 border-white/10'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <AppIcon name={form.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size="sm" />
+            <div className="text-[17px] font-semibold truncate">{t.editApp}</div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t.closeApp}
+            className={`w-9 h-9 rounded-full flex items-center justify-center ${isLight ? 'bg-slate-900/5' : 'bg-white/10'}`}
+          >
+            <X size={17} />
+          </button>
+        </div>
+
+        <label className="block">
+          <span className={`block text-[13px] mb-1 ${muted}`}>{t.appName}</span>
+          <input className={field} value={form.name} onChange={set('name')} />
+        </label>
+        <label className="block">
+          <span className={`block text-[13px] mb-1 ${muted}`}>{t.localUrl}</span>
+          <input
+            className={field}
+            value={form.localUrl}
+            onChange={set('localUrl')}
+            inputMode="url"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder={`http://${window.location.hostname}:8080`}
+          />
+          <span className={`block text-[12.5px] mt-1 ${muted}`}>{t.localUrlHelp}</span>
+        </label>
+        <label className="block">
+          <span className={`block text-[13px] mb-1 ${muted}`}>{t.tunnelUrl}</span>
+          <input
+            className={field}
+            value={form.tunnelUrl}
+            onChange={set('tunnelUrl')}
+            inputMode="url"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="https://app.example.com"
+          />
+        </label>
+        <label className="block">
+          <span className={`block text-[13px] mb-1 ${muted}`}>{t.groupName}</span>
+          <input className={field} value={form.groupName} onChange={set('groupName')} />
+        </label>
+        <Choice
+          label={t.openMode}
+          value={form.openMode}
+          options={[
+            { id: 'proxy', label: t.openInside },
+            { id: 'direct', label: t.openNewTab },
+          ]}
+          onChange={(v) => setForm((f) => ({ ...f, openMode: v }))}
+          accent={settings.accent}
+          isLight={isLight}
+          muted={muted}
+        />
+        <Choice
+          label={t.tileSize}
+          value={form.tileSize}
+          options={[
+            { id: '1x1', label: t.makeSmall },
+            { id: '2x1', label: t.makeWide },
+          ]}
+          onChange={(v) => setForm((f) => ({ ...f, tileSize: v }))}
+          accent={settings.accent}
+          isLight={isLight}
+          muted={muted}
+        />
+        <div>
+          <span className={`block text-[13px] mb-1.5 ${muted}`}>{t.icon}</span>
+          <div className="grid grid-cols-5 gap-2">
+            {ICONS.map((ic) => (
+              <button
+                type="button"
+                key={ic}
+                onClick={() => setForm((f) => ({ ...f, icon: ic }))}
+                aria-pressed={form.icon === ic}
+                aria-label={ic}
+                className="flex items-center justify-center p-1.5 rounded-2xl border"
+                style={{
+                  borderColor: form.icon === ic ? settings.accent : 'transparent',
+                  boxShadow: form.icon === ic ? `0 0 0 1px ${settings.accent}` : undefined,
+                }}
+              >
+                <AppIcon name={ic} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size="sm" />
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {error && (
+          <div className="text-[14px] font-medium" style={{ color: 'var(--bad)' }}>
+            {error}
+          </div>
+        )}
+        <button
+          type="submit"
+          disabled={saving}
+          className="w-full h-12 rounded-full font-semibold text-[16px] text-white disabled:opacity-60"
+          style={{ backgroundColor: settings.accent }}
+        >
+          {saving ? t.saving : t.saveApp}
+        </button>
+        {onRemove && (
+          <button
+            type="button"
+            onClick={() => {
+              onRemove();
+              onClose();
+            }}
+            className="w-full h-11 rounded-full font-medium text-[15px]"
+            style={{ color: 'var(--bad)' }}
+          >
+            {t.removeFromHome}
+          </button>
+        )}
+      </form>
+    </div>
+  );
+}
+
+function Choice({ label, value, options, onChange, accent, isLight, muted }) {
+  return (
+    <div>
+      <span className={`block text-[13px] mb-1.5 ${muted}`}>{label}</span>
+      <div
+        className={`grid gap-1 p-1 rounded-2xl ${isLight ? 'bg-slate-900/[0.06]' : 'bg-white/[0.06]'}`}
+        style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+        role="radiogroup"
+        aria-label={label}
+      >
+        {options.map((o) => (
+          <button
+            type="button"
+            key={o.id}
+            role="radio"
+            aria-checked={value === o.id}
+            onClick={() => onChange(o.id)}
+            className={`h-10 rounded-xl text-[14px] font-medium truncate px-2 ${value === o.id ? 'text-white' : 'opacity-70'}`}
+            style={value === o.id ? { backgroundColor: accent } : undefined}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

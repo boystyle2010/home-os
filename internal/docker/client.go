@@ -21,6 +21,7 @@ type Client struct {
 type ContainerInfo struct {
 	ID          string            `json:"id"`
 	Name        string            `json:"name"`
+	RawName     string            `json:"rawName"`
 	Image       string            `json:"image"`
 	State       string            `json:"state"`
 	Status      string            `json:"status"`
@@ -153,6 +154,7 @@ func (c *Client) ListContainers(ctx context.Context) ([]ContainerInfo, error) {
 		results = append(results, ContainerInfo{
 			ID:          shortID,
 			Name:        displayName,
+			RawName:     name,
 			Image:       item.Image,
 			State:       item.State,
 			Status:      item.Status,

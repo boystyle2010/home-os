@@ -1,14 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft,
-  ArrowRight,
   ChevronLeft,
   Cloud,
   ExternalLink,
   Home,
   Layers,
-  Maximize2,
-  Minimize2,
   Pencil,
   Plus,
   RefreshCw,
@@ -23,6 +19,7 @@ import { translations } from './i18n';
 import AppIcon from './components/AppIcon';
 import ClockWidget from './components/ClockWidget';
 import DiscoveryModal from './components/DiscoveryModal';
+import EditAppSheet from './components/EditAppSheet';
 import LockScreen from './components/LockScreen';
 import SettingsView from './components/SettingsView';
 import SystemBento from './components/SystemBento';
@@ -76,6 +73,7 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showDiscovery, setShowDiscovery] = useState(false);
   const [showSwitcher, setShowSwitcher] = useState(false);
+  const [editingApp, setEditingApp] = useState(null);
 
   const [openApps, setOpenApps] = useState([]);
   const [activeAppId, setActiveAppId] = useState(null);
@@ -240,38 +238,41 @@ export default function App() {
     loadAll();
   };
 
-  const toggleTileSize = async (app) => {
-    const nextSize = app.tileSize === '2x1' ? '1x1' : '2x1';
-    setApps((prev) => prev.map((a) => (a.id === app.id ? { ...a, tileSize: nextSize } : a)));
-    await fetch(`/api/apps/${app.id}`, {
+  const persistOrder = (list) =>
+    fetch('/api/apps/reorder', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...app, tileSize: nextSize }),
-    });
-    loadAll();
-  };
-
-  const moveApp = async (index, delta) => {
-    const target = index + delta;
-    if (target < 0 || target >= apps.length) return;
-    const next = [...apps];
-    const [moved] = next.splice(index, 1);
-    next.splice(target, 0, moved);
-    setApps(next);
-    await fetch('/api/apps/reorder', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids: next.map((a) => a.id) }),
-    });
-  };
+      body: JSON.stringify({ ids: list.map((a) => a.id) }),
+    }).catch(() => {});
 
   const resolveDirectURL = (app) => {
     if (effectiveMode === 'tunnel' && app.tunnelUrl) return app.tunnelUrl;
     return app.localUrl || app.tunnelUrl;
   };
 
+  const saveApp = async (app) => {
+    try {
+      const res = await fetch(`/api/apps/${encodeURIComponent(app.id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(app),
+      });
+      if (!res.ok) return false;
+      // Reopen with the new address if the app was running.
+      setOpenApps((prev) => prev.map((a) => (a.id === app.id ? { ...a, ...app } : a)));
+      setIframeKeys((k) => ({ ...k, [app.id]: (k[app.id] || 0) + 1 }));
+      loadAll();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const launchApp = (app) => {
-    if (editMode) return;
+    if (editMode) {
+      setEditingApp(app);
+      return;
+    }
     if (app.openMode === 'direct') {
       const url = resolveDirectURL(app);
       if (url) window.open(url, '_blank', 'noopener,noreferrer');
@@ -306,6 +307,76 @@ export default function App() {
   const cancelLongPress = () => {
     if (longPress.current !== 'fired') clearTimeout(longPress.current);
   };
+
+  // ── Drag to reorder (edit mode) ─────────────────────────────────────────
+  // A press that moves more than a few pixels lifts the icon; the grid reflows
+  // live under the finger and the new order is saved on release. A press that
+  // doesn't move is a tap and opens the edit sheet.
+  const [drag, setDrag] = useState(null); // { id, x, y, offX, offY, w }
+  const dragStart = useRef(null);
+  const suppressClick = useRef(false);
+  const appsRef = useRef(apps);
+  appsRef.current = apps;
+
+  const onTilePointerDown = (e, app) => {
+    if (!editMode || search || e.button > 0) return;
+    if (e.target.closest('[data-no-drag]')) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    dragStart.current = {
+      id: app.id,
+      sx: e.clientX,
+      sy: e.clientY,
+      offX: e.clientX - rect.left,
+      offY: e.clientY - rect.top,
+      w: rect.width,
+      moved: false,
+    };
+  };
+
+  useEffect(() => {
+    if (!editMode) return undefined;
+    const move = (e) => {
+      const st = dragStart.current;
+      if (!st) return;
+      if (!st.moved) {
+        if (Math.hypot(e.clientX - st.sx, e.clientY - st.sy) < 8) return;
+        st.moved = true;
+        if (navigator.vibrate) navigator.vibrate(8);
+      }
+      e.preventDefault();
+      setDrag({ id: st.id, x: e.clientX, y: e.clientY, offX: st.offX, offY: st.offY, w: st.w });
+      const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-app-id]');
+      const overId = over?.getAttribute('data-app-id');
+      if (!overId || overId === st.id) return;
+      setApps((prev) => {
+        const from = prev.findIndex((a) => a.id === st.id);
+        const to = prev.findIndex((a) => a.id === overId);
+        if (from < 0 || to < 0) return prev;
+        const next = [...prev];
+        const [m] = next.splice(from, 1);
+        next.splice(to, 0, m);
+        return next;
+      });
+    };
+    const up = () => {
+      const st = dragStart.current;
+      dragStart.current = null;
+      if (st?.moved) {
+        suppressClick.current = true;
+        setTimeout(() => (suppressClick.current = false), 50);
+        setDrag(null);
+        persistOrder(appsRef.current);
+      }
+    };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+  }, [editMode]);
 
   const filteredApps = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -468,59 +539,87 @@ export default function App() {
             style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
           >
             {filteredApps.map((app) => {
-              const idx = apps.findIndex((a) => a.id === app.id);
               const stopped = app.state === 'exited' || app.state === 'dead';
               const isOpen = openIds.has(app.id);
               const wide = app.tileSize === '2x1' && cols >= 2;
               const host = hostOf(app.localUrl || app.tunnelUrl);
+              const lifted = drag?.id === app.id;
+
+              const removeBadge = editMode && (
+                <button
+                  data-no-drag
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    removeApp(app.id);
+                  }}
+                  aria-label={`${t.remove} ${app.name}`}
+                  className="absolute -top-2 -left-2 z-10 w-[22px] h-[22px] rounded-full bg-slate-600/95 text-white flex items-center justify-center shadow-md ring-1 ring-white/25 backdrop-blur"
+                >
+                  <X size={12} strokeWidth={3.2} />
+                </button>
+              );
 
               return (
                 <div
                   key={app.id}
-                  className={`relative ${wide ? 'col-span-2' : ''} ${editMode ? 'animate-jiggle' : ''}`}
-                >
-                  <button
-                    onClick={() => (longPress.current === 'fired' ? (longPress.current = null) : launchApp(app))}
-                    onPointerDown={startLongPress}
-                    onPointerUp={cancelLongPress}
-                    onPointerLeave={cancelLongPress}
-                    onContextMenu={(e) => {
+                  data-app-id={app.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    if (suppressClick.current) return;
+                    if (longPress.current === 'fired') {
+                      longPress.current = null;
+                      return;
+                    }
+                    launchApp(app);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      setEditMode(true);
-                    }}
-                    aria-label={`${app.name}${stopped ? ` (${t.stopped})` : ''}`}
-                    className={`w-full select-none transition-transform duration-150 active:scale-[0.92] ${
-                      wide
-                        ? `${glassClass} h-full flex items-center gap-3 p-3 text-left`
-                        : 'flex flex-col items-center gap-1.5'
-                    }`}
-                    style={wide ? surfaceStyle : undefined}
-                  >
-                    <span className="relative">
-                      <AppIcon
-                        name={app.icon}
-                        style={settings.iconStyle}
-                        accent={settings.accent}
-                        isLight={isLight}
-                        size="xl"
-                      />
-                      {stopped && (
-                        <span
-                          className="absolute -top-1 -right-1 w-4 h-4 rounded-full border-2"
-                          style={{ backgroundColor: 'var(--bad)', borderColor: isLight ? '#fff' : '#0b0f1c' }}
-                          title={t.stopped}
-                        />
-                      )}
-                    </span>
-                    {wide ? (
+                      launchApp(app);
+                    }
+                  }}
+                  onPointerDown={(e) => {
+                    if (editMode) onTilePointerDown(e, app);
+                    else startLongPress();
+                  }}
+                  onPointerUp={cancelLongPress}
+                  onPointerLeave={cancelLongPress}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setEditMode(true);
+                  }}
+                  aria-label={`${app.name}${stopped ? ` (${t.stopped})` : ''}`}
+                  className={`relative select-none outline-none transition-[opacity,transform] duration-150 ${
+                    wide ? 'col-span-2' : ''
+                  } ${editMode && !lifted ? 'animate-jiggle' : ''} ${lifted ? 'opacity-25' : ''} ${
+                    editMode ? 'cursor-grab' : 'cursor-pointer active:scale-[0.92]'
+                  }`}
+                  style={editMode ? { touchAction: 'none', WebkitTouchCallout: 'none' } : { WebkitTouchCallout: 'none' }}
+                >
+                  {wide ? (
+                    <div className={`${glassClass} relative h-full flex items-center gap-3 p-3 text-left`} style={surfaceStyle}>
+                      {removeBadge}
+                      <span className="relative shrink-0">
+                        <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size="xl" />
+                        {stopped && <StoppedDot isLight={isLight} title={t.stopped} />}
+                      </span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-[15px] font-semibold truncate">{app.name}</span>
-                        <span className={`block text-[13px] truncate ${muted}`}>
-                          {stopped ? t.stopped : host || app.groupName}
-                        </span>
+                        <span className={`block text-[13px] truncate ${muted}`}>{stopped ? t.stopped : host || app.groupName}</span>
                         <span className={`block text-[12px] truncate ${muted} opacity-80`}>{app.groupName}</span>
                       </span>
-                    ) : (
+                      {isOpen && (
+                        <span className="absolute bottom-2 right-3 w-1.5 h-1.5 rounded-full" style={{ backgroundColor: settings.accent }} aria-hidden />
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center gap-1.5">
+                      <span className="relative">
+                        <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size="xl" />
+                        {removeBadge}
+                        {stopped && <StoppedDot isLight={isLight} title={t.stopped} />}
+                      </span>
                       <span
                         className={`text-[12.5px] leading-[1.2] font-medium text-center -mx-1.5 w-[calc(100%+12px)] line-clamp-2 break-words ${
                           stopped ? muted : ''
@@ -529,41 +628,10 @@ export default function App() {
                       >
                         {app.name}
                       </span>
-                    )}
-                    {isOpen && !wide && (
-                      <span
-                        className="w-1 h-1 rounded-full -mt-0.5"
-                        style={{ backgroundColor: settings.accent }}
-                        aria-hidden
-                      />
-                    )}
-                  </button>
-
-                  {editMode && (
-                    <>
-                      <button
-                        onClick={() => removeApp(app.id)}
-                        aria-label={`${t.remove} ${app.name}`}
-                        className={`absolute -top-2 ${wide ? '-left-2' : 'left-[calc(50%-38px)]'} w-6 h-6 rounded-full bg-slate-700/95 text-white flex items-center justify-center shadow-md ring-1 ring-white/20`}
-                      >
-                        <X size={13} strokeWidth={3} />
-                      </button>
-                      <div className="mt-1.5 flex items-center justify-center gap-1">
-                        <EditBtn onClick={() => moveApp(idx, -1)} label={t.moveLeft} disabled={idx === 0 || !!search}>
-                          <ArrowLeft size={13} />
-                        </EditBtn>
-                        <EditBtn onClick={() => toggleTileSize(app)} label={wide ? t.makeSmall : t.makeWide}>
-                          {wide ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-                        </EditBtn>
-                        <EditBtn
-                          onClick={() => moveApp(idx, 1)}
-                          label={t.moveRight}
-                          disabled={idx === apps.length - 1 || !!search}
-                        >
-                          <ArrowRight size={13} />
-                        </EditBtn>
-                      </div>
-                    </>
+                      {isOpen && (
+                        <span className="w-1 h-1 rounded-full -mt-0.5" style={{ backgroundColor: settings.accent }} aria-hidden />
+                      )}
+                    </div>
                   )}
                 </div>
               );
@@ -589,6 +657,39 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* Icon being dragged follows the finger */}
+      {drag &&
+        (() => {
+          const app = apps.find((a) => a.id === drag.id);
+          if (!app) return null;
+          const wide = app.tileSize === '2x1' && cols >= 2;
+          return (
+            <div
+              className="fixed z-50 pointer-events-none"
+              style={{
+                left: drag.x - drag.offX,
+                top: drag.y - drag.offY,
+                width: drag.w,
+                transform: 'scale(1.08)',
+                filter: 'drop-shadow(0 18px 28px rgba(0,0,0,0.45))',
+              }}
+              aria-hidden
+            >
+              {wide ? (
+                <div className={`${glassClass} flex items-center gap-3 p-3`} style={surfaceStyle}>
+                  <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size="xl" />
+                  <span className="text-[15px] font-semibold truncate">{app.name}</span>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-1.5">
+                  <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size="xl" />
+                  <span className="text-[12.5px] font-medium text-center line-clamp-2">{app.name}</span>
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
       {/* DOCK */}
       <nav
@@ -799,6 +900,18 @@ export default function App() {
         />
       )}
 
+      {editingApp && (
+        <EditAppSheet
+          app={editingApp}
+          onSave={saveApp}
+          onRemove={() => removeApp(editingApp.id)}
+          onClose={() => setEditingApp(null)}
+          settings={settings}
+          t={t}
+          isLight={isLight}
+        />
+      )}
+
       {showDiscovery && (
         <DiscoveryModal
           discovered={discovered}
@@ -814,17 +927,13 @@ export default function App() {
   );
 }
 
-function EditBtn({ onClick, label, disabled, children }) {
+function StoppedDot({ isLight, title }) {
   return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      title={label}
-      className="w-7 h-7 rounded-full bg-black/35 text-white backdrop-blur flex items-center justify-center disabled:opacity-30"
-    >
-      {children}
-    </button>
+    <span
+      className="absolute -top-1 -right-1 w-4 h-4 rounded-full border-2"
+      style={{ backgroundColor: 'var(--bad)', borderColor: isLight ? '#fff' : '#0b0f1c' }}
+      title={title}
+    />
   );
 }
 

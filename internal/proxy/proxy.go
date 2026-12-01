@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // HomeOSCookie is never forwarded to proxied apps (it would leak the Home OS session).
@@ -29,7 +31,11 @@ func NewHandler(lookupTarget func(appID string) (string, error)) *Handler {
 	return &Handler{
 		lookupTarget: lookupTarget,
 		transport: &http.Transport{
-			Proxy:               nil,
+			Proxy: nil,
+			// Fail fast when an app's address is wrong instead of leaving the
+			// viewer on "Opening…" for minutes.
+			DialContext:         (&net.Dialer{Timeout: 6 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+			TLSHandshakeTimeout: 8 * time.Second,
 			TLSClientConfig:     &tls.Config{InsecureSkipVerify: true},
 			MaxIdleConnsPerHost: 16,
 		},

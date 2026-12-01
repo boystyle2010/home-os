@@ -15,9 +15,9 @@
   --font-scale: 1;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  /* Top padding for bars: content sits just below the status bar / Dynamic Island.
-     In a home-screen PWA the status bar is transparent, so add up to 8px breathing
-     room under the island (same rule as AppManager Pro). */
+  /* Top padding for bars. The PWA uses an opaque status bar (like AppManager Pro),
+     so safe-area-inset-top is 0 there; in Safari tabs it is 0 too. On devices or
+     modes that do overlap, the safe area is still respected. */
   --bar-top: calc(var(--safe-top) + 10px);
 
   /* Status scale used by telemetry + container state */
@@ -34,12 +34,6 @@ html {
   background: #090c16;
 }
 
-html.pwa {
-  --bar-top: calc(var(--safe-top) + min(var(--safe-top), 8px));
-}
-@media (display-mode: standalone), (display-mode: fullscreen) {
-  :root { --bar-top: calc(var(--safe-top) + min(var(--safe-top), 8px)); }
-}
 
 /* Wallpaper layer: fixed and as tall as the *large* viewport so it also fills the
    area under the status bar, the Dynamic Island and Safari's collapsing toolbars. */
@@ -133,7 +127,35 @@ body {
 }
 .animate-soft-pulse { animation: soft-pulse 1.4s ease-in-out infinite; }
 
+/* Clock colon: dims on odd seconds (see ClockWidget) */
+.clock-colon { transition: opacity 0.45s ease; }
+.clock-colon[data-off="true"] { opacity: 0.12; }
+
+/* Weather icon motion — subtle and specific to the condition */
+.wx-anim { transform-box: fill-box; transform-origin: center; }
+.wx-sun { animation: wx-spin 28s linear infinite; }
+.wx-cloud { animation: wx-drift 6s ease-in-out infinite; }
+.wx-rain, .wx-snow { animation: wx-bob 2.6s ease-in-out infinite; }
+.wx-storm { animation: wx-flash 5s ease-in-out infinite; }
+@keyframes wx-spin { to { transform: rotate(360deg); } }
+@keyframes wx-drift {
+  0%, 100% { transform: translateX(-1.5px); }
+  50% { transform: translateX(1.5px); }
+}
+@keyframes wx-bob {
+  0%, 100% { transform: translateY(-1px); }
+  50% { transform: translateY(1.5px); }
+}
+@keyframes wx-flash {
+  0%, 86%, 100% { opacity: 1; filter: none; }
+  88% { opacity: 0.35; }
+  90% { opacity: 1; filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.9)); }
+  93% { opacity: 0.5; filter: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .clock-colon[data-off="true"] { opacity: revert-layer; }
+  .wx-anim { animation: none !important; }
   .animate-jiggle, .animate-sheet, .animate-app-open, .animate-soft-pulse { animation: none; }
   * { transition-duration: 0.01ms !important; }
 }

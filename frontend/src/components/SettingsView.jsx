@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Bug,
   Check,
+  Code2,
+  ExternalLink,
+  FileText,
+  Package,
+  RefreshCw,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -194,38 +200,36 @@ export default function SettingsView({
       role="dialog"
       aria-label={t.settings}
     >
-      {/* Header */}
-      <div
-        className={`flex items-center justify-between gap-2 px-3 pb-3 border-b ${
-          isLight ? 'border-slate-900/8' : 'border-white/[0.07]'
-        }`}
-        style={{ paddingTop: 'var(--bar-top)' }}
-      >
-        <div className="w-24">
-          {page !== 'root' && (
-            <button
-              onClick={() => setPage('root')}
-              className="h-9 pl-1 pr-2 rounded-full flex items-center text-[15px] font-medium"
-              style={{ color: accent }}
-            >
-              <ChevronLeft size={22} />
-              {t.settings}
-            </button>
-          )}
+      {/* Header — large left-aligned title on the main page (like AppManager Pro),
+          round back / close buttons with a centred title on sub-pages. */}
+      {page === 'root' ? (
+        <div className="px-4 pb-4" style={{ paddingTop: 'calc(var(--bar-top) + 6px)' }}>
+          <div className="max-w-xl mx-auto flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-[34px] leading-[1.1] font-bold tracking-tight">{t.settings}</h2>
+              <p className={`mt-1 text-[15px] ${muted}`}>{t.settingsSubtitle}</p>
+            </div>
+            <RoundButton onClick={requestClose} label={t.closeSettings} isLight={isLight}>
+              <X size={19} />
+            </RoundButton>
+          </div>
         </div>
-        <h2 className="text-[17px] font-semibold tracking-tight truncate">{titles[page]}</h2>
-        <div className="w-24 flex justify-end">
-          <button
-            onClick={requestClose}
-            aria-label={t.closeSettings}
-            className={`w-9 h-9 rounded-full flex items-center justify-center ${
-              isLight ? 'bg-slate-900/5 hover:bg-slate-900/10' : 'bg-white/10 hover:bg-white/20'
-            }`}
-          >
-            <X size={18} />
-          </button>
+      ) : (
+        <div
+          className={`px-4 pb-3 border-b ${isLight ? 'border-slate-900/8' : 'border-white/[0.07]'}`}
+          style={{ paddingTop: 'var(--bar-top)' }}
+        >
+          <div className="max-w-xl mx-auto grid grid-cols-[44px_1fr_44px] items-center gap-2">
+            <RoundButton onClick={() => setPage('root')} label={t.back} isLight={isLight}>
+              <ChevronLeft size={21} />
+            </RoundButton>
+            <h2 className="text-center text-[19px] font-semibold tracking-tight truncate">{titles[page]}</h2>
+            <RoundButton onClick={requestClose} label={t.closeSettings} isLight={isLight}>
+              <X size={19} />
+            </RoundButton>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Content */}
       <div className="flex-1 overflow-y-auto">
@@ -776,27 +780,7 @@ export default function SettingsView({
             </div>
           )}
 
-          {page === 'about' && (
-            <div className={`liquid-glass border p-6 text-center space-y-3 ${cardBg}`}>
-              <img src={`/icons/homeos-${draft.appIcon}.svg`} alt="" className="w-20 h-20 mx-auto rounded-2xl shadow-lg" />
-              <h3 className="text-xl font-bold">Home OS</h3>
-              <p className={`text-[14px] max-w-xs mx-auto ${muted}`}>{t.aboutDesc}</p>
-              <div className="flex justify-center gap-2 pt-1 text-[13px]">
-                <span className={`px-3 py-1 rounded-full ${isLight ? 'bg-slate-900/5' : 'bg-white/10'}`}>
-                  {health?.version || 'dev'}
-                </span>
-                <span
-                  className="px-3 py-1 rounded-full"
-                  style={{
-                    color: health?.dockerAvailable ? 'var(--ok)' : 'var(--bad)',
-                    background: health?.dockerAvailable ? 'rgba(61,220,151,0.12)' : 'rgba(255,107,107,0.12)',
-                  }}
-                >
-                  Docker: {health?.dockerAvailable ? t.connected : t.offline}
-                </span>
-              </div>
-            </div>
-          )}
+          {page === 'about' && <AboutPage t={t} health={health} isLight={isLight} accent={accent} appIcon={draft.appIcon} network={network} cardBg={cardBg} rowDivider={rowDivider} muted={muted} />}
         </div>
       </div>
 
@@ -934,6 +918,186 @@ export default function SettingsView({
         </div>
       )}
     </div>
+  );
+}
+
+const REPO = 'boystyle2010/home-os';
+
+function RoundButton({ onClick, label, isLight, children }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className={`w-11 h-11 shrink-0 rounded-full border flex items-center justify-center transition ${
+        isLight
+          ? 'bg-white border-slate-900/10 hover:bg-slate-50'
+          : 'bg-white/[0.06] border-white/12 hover:bg-white/10'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+const newerThan = (a, b) => {
+  const pa = String(a).replace(/^v/, '').split('.').map(Number);
+  const pb = String(b).replace(/^v/, '').split('.').map(Number);
+  for (let i = 0; i < 3; i += 1) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+  }
+  return false;
+};
+
+function AboutPage({ t, health, isLight, accent, appIcon, network, cardBg, rowDivider, muted }) {
+  const [latest, setLatest] = useState(null); // { tag, url } | 'error' | null
+  const [checking, setChecking] = useState(false);
+  const version = health?.version || 'dev';
+  const isRelease = /^v?\d+\.\d+\.\d+/.test(version);
+
+  const check = () => {
+    setChecking(true);
+    fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => setLatest({ tag: d.tag_name, url: d.html_url }))
+      .catch(() => setLatest('error'))
+      .finally(() => setChecking(false));
+  };
+  useEffect(check, []);
+
+  const hasUpdate = isRelease && latest && latest !== 'error' && newerThan(latest.tag, version);
+  const standalone =
+    typeof window !== 'undefined' &&
+    (window.navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches);
+  const statusBar =
+    document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.getAttribute('content') || '—';
+  const safeTopPx = (() => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;top:0;height:var(--safe-top);visibility:hidden';
+    document.body.appendChild(probe);
+    const h = probe.getBoundingClientRect().height;
+    probe.remove();
+    return `${Math.round(h)}px`;
+  })();
+  const build = health?.commit && health.commit !== 'none' ? health.commit.slice(0, 7) : '';
+
+  // Warn when the server builds app URLs from an address that is not the one
+  // the browser uses to reach Home OS (typical after changing networks).
+  const browserHost = typeof window !== 'undefined' ? window.location.hostname : '';
+  const ipLike = /^\d{1,3}(\.\d{1,3}){3}$/;
+  const lanMismatch =
+    health?.lanIp &&
+    network?.mode !== 'tunnel' &&
+    ipLike.test(browserHost) &&
+    browserHost !== health.lanIp;
+  const lanUnset = health && health.lanIpConfigured === false;
+
+  const mono = 'font-[ui-monospace,SFMono-Regular,Menlo,monospace]';
+  const links = [
+    { icon: <Code2 size={20} />, color: isLight ? '#0f172a' : '#e2e8f0', title: t.sourceCode, sub: `github.com/${REPO}`, href: `https://github.com/${REPO}` },
+    { icon: <FileText size={20} />, color: '#f5b546', title: t.releasesChangelog, sub: 'Releases · CHANGELOG.md', href: `https://github.com/${REPO}/releases` },
+    { icon: <Package size={20} />, color: '#818cf8', title: t.ghcrImage, sub: `ghcr.io/${REPO}`, href: `https://github.com/${REPO}/pkgs/container/home-os` },
+    { icon: <Bug size={20} />, color: '#fb7185', title: t.reportBug, sub: 'github.com/…/issues', href: `https://github.com/${REPO}/issues` },
+  ];
+
+  return (
+    <>
+      <div className={`liquid-glass border px-5 py-7 text-center ${cardBg}`}>
+        <img src={`/icons/homeos-${appIcon}.svg`} alt="" className="w-[88px] h-[88px] mx-auto rounded-[22px] shadow-xl" />
+        <h3 className="mt-4 text-[26px] font-bold tracking-tight">Home OS</h3>
+        <p className={`mt-1.5 text-[15px] leading-relaxed max-w-sm mx-auto ${muted}`}>{t.aboutDesc}</p>
+
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          <span
+            className={`px-3 py-1 rounded-lg border text-[14px] ${mono}`}
+            style={{ color: accent, borderColor: `${accent}55`, backgroundColor: `${accent}14` }}
+          >
+            {isRelease ? `v${version.replace(/^v/, '')}` : version}
+          </span>
+          {hasUpdate && (
+            <span className={`px-3 py-1 rounded-lg border text-[14px] text-amber-300 border-amber-400/50 bg-amber-400/10 ${mono}`}>
+              → v{latest.tag.replace(/^v/, '')}
+            </span>
+          )}
+        </div>
+        <div className={`mt-3 text-[13px] ${muted} ${mono}`}>ghcr.io/{REPO}:latest</div>
+        <div className={`mt-2 text-[12px] leading-relaxed opacity-60 ${mono}`}>
+          {standalone ? 'PWA' : 'Browser'} · bar {statusBar} · safe-area {safeTopPx} · {window.innerWidth}×{window.innerHeight}
+          {build && ` · build ${build}`}
+        </div>
+
+        <div className="mt-5">
+          {hasUpdate ? (
+            <a
+              href={latest.url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-12 px-7 rounded-full items-center font-semibold text-[16px] text-white shadow-lg"
+              style={{ background: 'linear-gradient(180deg,#f0a640,#d9771f)', boxShadow: '0 10px 24px -10px rgba(217,119,31,.7)' }}
+            >
+              {t.viewUpdate}
+            </a>
+          ) : (
+            <button
+              onClick={check}
+              disabled={checking}
+              className={`inline-flex h-11 px-5 rounded-full items-center gap-2 text-[15px] font-medium border ${
+                isLight ? 'bg-white border-slate-900/10' : 'bg-white/[0.06] border-white/12'
+              }`}
+            >
+              <RefreshCw size={16} className={checking ? 'animate-spin' : ''} />
+              {checking
+                ? t.checking
+                : latest === 'error'
+                ? t.checkFailed
+                : latest && !isRelease
+                ? t.latestRelease.replace('{v}', latest.tag.replace(/^v/, ''))
+                : latest
+                ? t.upToDate
+                : t.checkUpdates}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className={`liquid-glass border divide-y overflow-hidden text-[14px] ${cardBg} ${rowDivider}`}>
+        <InfoRow label="Docker" value={health?.dockerAvailable ? t.connected : t.offline} muted={muted} />
+        <InfoRow label={t.serverLanIp} value={health?.lanIp || '—'} muted={muted} />
+        <InfoRow label={t.openedVia} value={browserHost || '—'} muted={muted} />
+      </div>
+      {(lanMismatch || lanUnset) && (
+        <div
+          className="rounded-2xl border px-4 py-3 text-[14px] leading-relaxed"
+          style={{ borderColor: 'rgba(245,181,70,.45)', background: 'rgba(245,181,70,.1)' }}
+        >
+          <div className="font-semibold text-amber-400">{t.lanWarnTitle}</div>
+          <p className="mt-1 opacity-85">
+            {(lanUnset ? t.lanUnsetDesc : t.lanMismatchDesc)
+              .replace('{server}', health?.lanIp || '')
+              .replace('{browser}', browserHost)}
+          </p>
+        </div>
+      )}
+
+      <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`}>
+        {links.map((l) => (
+          <a
+            key={l.title}
+            href={l.href}
+            target="_blank"
+            rel="noreferrer"
+            className={`flex items-center gap-4 px-4 py-3.5 ${isLight ? 'hover:bg-slate-900/[0.03]' : 'hover:bg-white/5'}`}
+          >
+            <span style={{ color: l.color }} className="shrink-0">{l.icon}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[16px] font-medium">{l.title}</span>
+              <span className={`block text-[13px] truncate ${muted} ${mono}`}>{l.sub}</span>
+            </span>
+            <ExternalLink size={18} className="opacity-50 shrink-0" />
+          </a>
+        ))}
+      </div>
+    </>
   );
 }
 

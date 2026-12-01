@@ -5,6 +5,21 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **Blurred top bar in the iPhone PWA:** Home OS used a translucent status bar, so iOS blurred titles under the Dynamic Island. It now uses an opaque status bar like AppManager Pro (`black`, or `default` for the light theme). Remove and re-add the home-screen app once for iOS to pick it up.
+- **Apps opened an old IP address:** pinned apps kept the URL from the moment they were pinned. Container-linked apps now follow the current `HOMEOS_LAN_IP` (same port, IP-based URLs only; custom hostnames, ports and paths are kept), and are re-linked when their container is recreated with a new ID.
+- **Viewer stuck on "Opening…":** the proxy now gives up on unreachable addresses after a few seconds and shows the error page.
+
+### Changed
+- **Edit mode redesigned:** drag icons to reorder (no more arrow rows under each icon), tap an icon to edit it, × badge on the icon to remove it.
+- **Edit app sheet:** change an app's name, LAN / Cloudflare address, group, open mode, tile size and icon, or remove it from Home.
+- **Settings:** large left-aligned title with subtitle; sub-pages use round back / close buttons.
+- **About page** (like AppManager Pro): version and available update, image name, PWA / status-bar / safe-area diagnostics and build, the LAN IP the server uses with a warning when it differs from the address you opened, and links to source, releases, GHCR and issues.
+- **Clock & weather motion:** the clock colon pulses with the seconds; the weather icon moves subtly by condition (sun turns, clouds drift, rain and snow bob, lightning flashes). Both stop when *Reduce Motion* is on.
+- `/api/health` reports `lanIp` and whether `HOMEOS_LAN_IP` is set.
+
 ## [0.5.1] - 2026-12-01
 
 ### Changed
