@@ -294,7 +294,7 @@ export default function SettingsView({
               </div>
             </Section>
 
-            {/* UI Style (Rounded / Soft / Crisp) */}
+                        {/* UI Style (Rounded / Soft / Crisp) */}
             <Section title={t.uiStyle}>
               <div className="grid grid-cols-3 gap-2.5">
                 {Object.entries(UI_STYLES).map(([key, cfg]) => (
@@ -303,14 +303,14 @@ export default function SettingsView({
                     onClick={() => update({ uiStyle: key })}
                     className={`p-3 border flex flex-col items-center gap-2 transition ${cardBg}`}
                     style={{
-                      borderRadius: `${cfg.radius}px`,
+                      borderRadius: `${Math.min(cfg.radius, 22)}px`,
                       borderColor: settings.uiStyle === key ? settings.accent : undefined,
                     }}
                   >
                     <div
                       className="w-12 h-6"
                       style={{
-                        borderRadius: `${Math.min(cfg.radius, 12)}px`,
+                        borderRadius: `${cfg.sampleRadius}px`,
                         backgroundColor: settings.accent,
                       }}
                     />
