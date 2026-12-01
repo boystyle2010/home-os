@@ -3,11 +3,15 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Download,
   Globe,
   Info,
   LayoutGrid,
+  Lock,
   Moon,
   Palette,
+  ShieldCheck,
+  Upload,
   Wifi,
   X,
 } from 'lucide-react';
@@ -23,8 +27,14 @@ export default function SettingsView({
   health,
   network,
   isLight,
+  authStatus,
+  onLock,
+  onRefreshAll,
 }) {
   const [page, setPage] = useState('root');
+  const [currentPin, setCurrentPin] = useState('');
+  const [newPin, setNewPin] = useState('');
+  const [statusMsg, setStatusMsg] = useState('');
 
   const cardBg = isLight
     ? 'bg-white/75 border-slate-900/10 text-slate-900'
@@ -57,6 +67,8 @@ export default function SettingsView({
           {page === 'clock' && t.clockDate}
           {page === 'layout' && t.layout}
           {page === 'network' && t.routingMode}
+          {page === 'security' && t.securityPin}
+          {page === 'backup' && t.backupRestore}
           {page === 'about' && t.about}
         </h2>
         <button
@@ -155,6 +167,35 @@ export default function SettingsView({
               </div>
             </div>
 
+            {/* Nhóm SECURITY & BACKUP */}
+            <div className="space-y-2">
+              <div className="text-[11px] font-semibold tracking-wider opacity-55 px-2">
+                {t.securityBackup}
+              </div>
+              <div className={`liquid-glass border divide-y ${cardBg} ${rowDivider}`}>
+                <SettingsRow
+                  icon={<ShieldCheck size={18} />}
+                  iconColor="#ef4444"
+                  title={t.securityPin}
+                  subtitle={authStatus?.pinEnabled ? t.pinStatusOn : t.pinStatusOff}
+                  onClick={() => {
+                    setStatusMsg('');
+                    setPage('security');
+                  }}
+                />
+                <SettingsRow
+                  icon={<Download size={18} />}
+                  iconColor="#06b6d4"
+                  title={t.backupRestore}
+                  subtitle="JSON Export / Import"
+                  onClick={() => {
+                    setStatusMsg('');
+                    setPage('backup');
+                  }}
+                />
+              </div>
+            </div>
+
             {/* Nhóm OTHER */}
             <div className="space-y-2">
               <div className="text-[11px] font-semibold tracking-wider opacity-55 px-2">
@@ -173,7 +214,7 @@ export default function SettingsView({
           </>
         )}
 
-        {/* SUBPAGE: APPEARANCE (Có Live Preview ngay đầu trang) */}
+        {/* SUBPAGE: APPEARANCE */}
         {page === 'appearance' && (
           <div className="space-y-5">
             {/* Live Preview Card */}
@@ -518,6 +559,119 @@ export default function SettingsView({
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* SUBPAGE: SECURITY (PIN + CLOUDFLARE SSO) */}
+        {page === 'security' && (
+          <div className="space-y-4">
+            <div className={`liquid-glass border p-4 text-xs space-y-1.5 ${cardBg}`}>
+              <div className="font-semibold">
+                {authStatus?.ssoEmail ? t.ssoActive : t.ssoInactive}
+              </div>
+              {authStatus?.ssoEmail && (
+                <div className="font-mono opacity-75">{authStatus.ssoEmail}</div>
+              )}
+            </div>
+
+            <div className={`liquid-glass border p-4 space-y-3 text-xs ${cardBg}`}>
+              {authStatus?.pinEnabled && (
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder={t.currentPin}
+                  value={currentPin}
+                  onChange={(e) => setCurrentPin(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/8 border border-white/15 outline-none"
+                />
+              )}
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder={t.newPin}
+                value={newPin}
+                onChange={(e) => setNewPin(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white/8 border border-white/15 outline-none"
+              />
+              <button
+                onClick={async () => {
+                  const res = await fetch('/api/auth/pin', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ currentPin, newPin }),
+                  });
+                  if (res.ok) {
+                    setCurrentPin('');
+                    setNewPin('');
+                    setStatusMsg('OK');
+                    onRefreshAll();
+                  } else {
+                    setStatusMsg(t.wrongPin);
+                  }
+                }}
+                className="w-full py-2.5 rounded-xl font-semibold text-white"
+                style={{ backgroundColor: settings.accent }}
+              >
+                {t.savePin}
+              </button>
+              {statusMsg && <div className="text-center font-medium opacity-80">{statusMsg}</div>}
+            </div>
+
+            {authStatus?.pinEnabled && (
+              <button
+                onClick={onLock}
+                className="w-full py-3 rounded-2xl bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-semibold flex items-center justify-center gap-2"
+              >
+                <Lock size={14} />
+                {t.lockNow}
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* SUBPAGE: BACKUP & RESTORE */}
+        {page === 'backup' && (
+          <div className="space-y-4">
+            <a
+              href="/api/backup/export"
+              download="home-os-backup.json"
+              className="w-full py-3.5 rounded-2xl font-semibold text-xs text-white flex items-center justify-center gap-2"
+              style={{ backgroundColor: settings.accent }}
+            >
+              <Download size={15} />
+              {t.exportJson}
+            </a>
+
+            <label
+              className={`liquid-glass border p-4 flex items-center justify-center gap-2 text-xs font-semibold cursor-pointer ${cardBg}`}
+            >
+              <Upload size={15} />
+              <span>{t.importJson}</span>
+              <input
+                type="file"
+                accept="application/json"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const text = await file.text();
+                  const res = await fetch('/api/backup/import', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: text,
+                  });
+                  if (res.ok) {
+                    setStatusMsg(t.backupSuccess);
+                    onRefreshAll();
+                  } else {
+                    setStatusMsg('Invalid backup file');
+                  }
+                }}
+              />
+            </label>
+            {statusMsg && <div className="text-center text-xs text-emerald-400">{statusMsg}</div>}
           </div>
         )}
 
