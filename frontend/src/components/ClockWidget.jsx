@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Sun } from 'lucide-react';
+import { Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Droplets, MapPin, Sun } from 'lucide-react';
 
 function formatDate(now, format, lang) {
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
@@ -22,78 +22,116 @@ function weatherInfo(code, lang) {
   return { Icon: Cloud, kind: 'cloud', label: vi ? 'Nhiều mây' : 'Cloudy' };
 }
 
+function readCache(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key) || 'null');
+  } catch {
+    return null;
+  }
+}
+function writeCache(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // storage unavailable
+  }
+}
+
 // Location from the device's time zone (e.g. "America/Denver" → Denver), used
 // when GPS isn't available — browsers only allow geolocation over HTTPS, so a
 // home-screen app opened via http://<lan-ip> never gets a position.
-async function timezoneLocation() {
+async function timezoneLocation(lang) {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
   if (!tz.includes('/')) return null;
-  try {
-    const cached = JSON.parse(localStorage.getItem('homeos_tz_geo') || 'null');
-    if (cached && cached.tz === tz) return cached;
-  } catch {
-    // ignore unreadable cache
-  }
+  const cached = readCache('homeos_tz_geo');
+  if (cached && cached.tz === tz && cached.lang === lang) return cached;
   // Some engines report legacy zone names; map them to today's city names.
   const legacy = { Saigon: 'Ho Chi Minh City', Calcutta: 'Kolkata', Katmandu: 'Kathmandu', Rangoon: 'Yangon', Kiev: 'Kyiv', Ulan_Bator: 'Ulaanbaatar' };
   const last = tz.split('/').pop();
   const city = (legacy[last] || last).replace(/_/g, ' ');
-  const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&format=json`);
+  const r = await fetch(
+    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&format=json&language=${lang === 'vi' ? 'vi' : 'en'}`
+  );
   const d = await r.json();
   const hit = d?.results?.[0];
   if (!hit) return null;
-  const loc = { tz, lat: hit.latitude, lon: hit.longitude, name: hit.name };
-  try {
-    localStorage.setItem('homeos_tz_geo', JSON.stringify(loc));
-  } catch {
-    // storage unavailable
-  }
+  const loc = { tz, lang, lat: hit.latitude, lon: hit.longitude, name: hit.name };
+  writeCache('homeos_tz_geo', loc);
   return loc;
 }
 
+// City name for a GPS position (keyless reverse geocoding). Cached per ~1 km
+// cell so moving around the house never refetches.
+async function placeName(lat, lon, lang) {
+  const key = `${lat.toFixed(2)},${lon.toFixed(2)},${lang}`;
+  const cached = readCache('homeos_gps_place');
+  if (cached && cached.key === key) return cached.name;
+  const r = await fetch(
+    `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=${lang === 'vi' ? 'vi' : 'en'}`
+  );
+  const d = await r.json();
+  const name = d?.city || d?.locality || d?.principalSubdivision || '';
+  if (name) writeCache('homeos_gps_place', { key, name });
+  return name;
+}
+
+// "Hà Nội, Hanoi, Vietnam" (a city picked in Settings) → "Hà Nội".
+const shortPlace = (name) => (name || '').split(',')[0].trim();
+
 // Weather from Open-Meteo (no key). Location: the city chosen in Settings,
 // else the device location, else the device's time zone.
-function useWeather({ weatherEnabled = true, weatherUnit = 'c', weatherCity = null }) {
+function useWeather({ weatherEnabled = true, weatherUnit = 'c', weatherCity = null, lang = 'vi' }) {
   const [weather, setWeather] = useState(null);
   const lat = weatherCity?.lat;
   const lon = weatherCity?.lon;
+  const cityName = weatherCity?.name;
   useEffect(() => {
     if (!weatherEnabled) {
       setWeather(null);
       return undefined;
     }
     let cancelled = false;
-    const fetchWeather = (la, lo) => {
+    const fetchWeather = (la, lo, place) => {
       fetch(
-        `https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto&temperature_unit=${
+        `https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto&temperature_unit=${
           weatherUnit === 'f' ? 'fahrenheit' : 'celsius'
         }`
       )
         .then((r) => r.json())
-        .then((d) => {
-          if (!cancelled && d?.current) {
-            setWeather({
-              temp: Math.round(d.current.temperature_2m),
-              code: d.current.weather_code,
-              hi: d.daily?.temperature_2m_max?.[0] != null ? Math.round(d.daily.temperature_2m_max[0]) : null,
-              lo: d.daily?.temperature_2m_min?.[0] != null ? Math.round(d.daily.temperature_2m_min[0]) : null,
-            });
-          }
+        .then(async (d) => {
+          if (cancelled || !d?.current) return;
+          const round = (v) => (v != null ? Math.round(v) : null);
+          const base = {
+            temp: Math.round(d.current.temperature_2m),
+            code: d.current.weather_code,
+            feels: round(d.current.apparent_temperature),
+            humidity: round(d.current.relative_humidity_2m),
+            hi: round(d.daily?.temperature_2m_max?.[0]),
+            lo: round(d.daily?.temperature_2m_min?.[0]),
+          };
+          const name = typeof place === 'function' ? await place().catch(() => '') : place;
+          if (!cancelled) setWeather({ ...base, place: shortPlace(name) });
         })
         .catch(() => {});
     };
     const byTimezone = () =>
-      timezoneLocation()
+      timezoneLocation(lang)
         .then((loc) => {
-          if (loc && !cancelled) fetchWeather(loc.lat, loc.lon);
+          if (loc && !cancelled) fetchWeather(loc.lat, loc.lon, loc.name);
         })
         .catch(() => {});
     const load = () => {
       if (lat != null && lon != null) {
-        fetchWeather(lat, lon);
+        fetchWeather(lat, lon, cityName);
       } else if (window.isSecureContext && navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
-          (pos) => fetchWeather(pos.coords.latitude, pos.coords.longitude),
+          (pos) => {
+            const { latitude, longitude } = pos.coords;
+            // GPS city name, else the time-zone city as a rough label.
+            fetchWeather(latitude, longitude, () =>
+              placeName(latitude, longitude, lang).catch(() => '').then((n) => n || timezoneLocation(lang).then((l) => l?.name || ''))
+            );
+          },
           byTimezone,
           { timeout: 5000, maximumAge: 30 * 60 * 1000 }
         );
@@ -107,7 +145,7 @@ function useWeather({ weatherEnabled = true, weatherUnit = 'c', weatherCity = nu
       cancelled = true;
       clearInterval(timer);
     };
-  }, [weatherEnabled, weatherUnit, lat, lon]);
+  }, [weatherEnabled, weatherUnit, lat, lon, cityName, lang]);
   return weather;
 }
 
@@ -183,6 +221,7 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
           <wx.Icon size={16} strokeWidth={2} className={`wx-anim wx-${wx.kind}`} aria-hidden />
           <span className="tabular-nums">{weather.temp}°</span>
           <span className="hidden sm:inline opacity-70">{wx.label}</span>
+          {weather.place && <span className="hidden md:inline opacity-70">· {weather.place}</span>}
         </span>
       )}
     </div>
@@ -230,6 +269,12 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
             {ampm && <span className="text-base font-sans font-medium ml-1.5 opacity-60">{ampm}</span>}
           </div>
           <div className="text-[15px] font-medium opacity-80">{dateText}</div>
+          {weather?.place && (
+            <div className="flex items-center gap-1 text-[13px] font-medium opacity-65">
+              <MapPin size={13} aria-hidden />
+              {weather.place}
+            </div>
+          )}
           {wx && (
             <div className="flex items-center gap-1.5 text-[14px] font-medium opacity-75" title={wx.label}>
               <wx.Icon size={16} strokeWidth={2} className={`wx-anim wx-${wx.kind}`} aria-hidden />
@@ -253,9 +298,20 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
   // Seconds or AM/PM make the clock wider: shrink the clock and use a compact weather block.
   const crowded = settings.showSeconds || !!ampm;
 
+  // Feels-like (only when it differs) and humidity.
+  const feels = weather?.feels != null && weather.feels !== weather.temp ? `${vi ? 'Cảm giác' : 'Feels'} ${weather.feels}°` : '';
+  const humidity = weather?.humidity != null ? `${vi ? 'Độ ẩm' : 'Humidity'} ${weather.humidity}%` : '';
+  const extras = [feels, humidity].filter(Boolean);
+
   // Weather block that sits to the right of the clock.
   const weatherBlock = wx && (
-    <div className={`shrink-0 pb-1 min-w-0 ${wide ? 'text-left pl-6 border-l' : 'text-right'}`} style={wide ? { borderColor: isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.14)' } : undefined} aria-label={`${wx.label}, ${weather.temp}°`}>
+    <div className={`shrink-0 pb-1 min-w-0 ${wide ? 'text-left pl-6 border-l' : 'text-right'}`} style={wide ? { borderColor: isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.14)' } : undefined} aria-label={[weather.place, wx.label, `${weather.temp}°`].filter(Boolean).join(', ')}>
+      {weather.place && (
+        <div className={`mb-1.5 flex items-center gap-1 text-[13px] font-semibold opacity-80 max-w-[220px] ${wide ? 'justify-start' : 'justify-end'}`}>
+          <MapPin size={13} className="shrink-0" aria-hidden />
+          <span className="truncate">{weather.place}</span>
+        </div>
+      )}
       <div className={`flex items-center gap-1.5 ${wide ? 'justify-start' : 'justify-end'}`}>
         <wx.Icon
           strokeWidth={1.8}
@@ -278,6 +334,7 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
           {vi ? 'C' : 'H'} {weather.hi}° · {vi ? 'T' : 'L'} {weather.lo}°
         </div>
       )}
+      {extras.length > 0 && <div className="mt-0.5 text-[12.5px] opacity-55 tabular-nums whitespace-nowrap">{extras.join(' · ')}</div>}
     </div>
   );
 
@@ -337,18 +394,22 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
     );
   }
 
-  // Phones: two aligned rows, so long and short date formats line up the same way:
-  //   date ················ condition · high/low
+  // Phones: three aligned rows, so long and short date formats line up the same way:
+  //   date ······················ 📍 city
   //   12:34 ······················· ☀ 27°
+  //   condition · high/low · feels like · humidity
   return (
-    <section data-clock className="@container pt-1" aria-label={wx ? `${dateText}, ${wx.label}, ${weather.temp}°` : dateText}>
+    <section
+      data-clock
+      className="@container pt-1"
+      aria-label={wx ? [dateText, weather.place, wx.label, `${weather.temp}°`].filter(Boolean).join(', ') : dateText}
+    >
       <div className="flex items-baseline justify-between gap-3">
         <span ref={dateRef} className="text-[15px] font-medium opacity-80 truncate min-w-0">{dateText}</span>
-        {wx && (
-          <span className="text-[13px] font-medium opacity-65 whitespace-nowrap shrink-0 tabular-nums">
-            <span className="@max-[380px]:hidden">{wx.label}</span>
-            {hiLo && <span className="@max-[380px]:hidden"> · </span>}
-            {hiLo}
+        {weather?.place && (
+          <span data-wx-place className="flex items-center gap-1 text-[13px] font-semibold opacity-75 min-w-0 max-w-[45%] shrink-0 self-center">
+            <MapPin size={13} className="shrink-0" aria-hidden />
+            <span className="truncate">{weather.place}</span>
           </span>
         )}
       </div>
@@ -370,6 +431,26 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
           </div>
         )}
       </div>
+      {wx && (
+        <div data-wx-details className="mt-2 flex items-center gap-x-2 text-[13px] font-medium opacity-65 whitespace-nowrap overflow-hidden tabular-nums">
+          <span>{wx.label}</span>
+          {hiLo && <><Dot /><span>{hiLo}</span></>}
+          {feels && <span className="contents @max-[400px]:hidden"><Dot /><span>{feels}</span></span>}
+          {humidity && (
+            <>
+              <Dot />
+              <span className="flex items-center gap-0.5">
+                <Droplets size={12} aria-hidden />
+                {weather.humidity}%
+              </span>
+            </>
+          )}
+        </div>
+      )}
     </section>
   );
+}
+
+function Dot() {
+  return <span className="w-[3px] h-[3px] rounded-full bg-current opacity-60 shrink-0" aria-hidden />;
 }

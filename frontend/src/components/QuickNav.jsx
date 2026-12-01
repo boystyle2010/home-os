@@ -7,7 +7,7 @@ import { LayoutGrid, X } from 'lucide-react';
 // Either can sit on the left, in the centre or on the right. Positions clear
 // the home indicator and, in landscape, the Dynamic Island; on wide screens the
 // side positions move into the empty gutter next to the content.
-export default function QuickNav({ items, accent, isLight, label, mode = 'expanded', position = 'center', glassClass = '', surfaceStyle = {} }) {
+export default function QuickNav({ items, accent, isLight, label, mode = 'expanded', position = 'center', glassClass = '', surfaceStyle = {}, raised = false }) {
   const [open, setOpen] = useState(false);
   const total = items.reduce((n, it) => n + (it.badge || 0), 0);
   const pos = ['left', 'center', 'right'].includes(position) ? position : 'right';
@@ -42,7 +42,7 @@ export default function QuickNav({ items, accent, isLight, label, mode = 'expand
     return (
       <nav
         aria-label={label}
-        className={`fixed bottom-0 inset-x-0 z-30 flex ${justify} px-safe pointer-events-none`}
+        className={`fixed bottom-0 inset-x-0 ${raised ? 'z-[60]' : 'z-30'} flex ${justify} px-safe pointer-events-none`}
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}
       >
         <div
@@ -59,12 +59,9 @@ export default function QuickNav({ items, accent, isLight, label, mode = 'expand
               onClick={it.onClick}
               aria-current={it.active ? 'page' : undefined}
               className={`relative h-[54px] [@media(max-height:500px)]:h-11 flex flex-col items-center justify-center gap-1 transition-colors ${
-                it.active ? '' : isLight ? 'text-slate-500 hover:text-slate-800' : 'text-slate-400 hover:text-slate-100'
+                it.active ? (isLight ? 'glass-pill-light' : 'glass-pill') : isLight ? 'text-slate-500 hover:text-slate-800' : 'text-slate-400 hover:text-slate-100'
               }`}
-              style={{
-                borderRadius: 'var(--radius-pill)',
-                ...(it.active ? { color: accent, backgroundColor: isLight ? 'rgba(15,23,42,0.05)' : 'rgba(255,255,255,0.08)' } : {}),
-              }}
+              style={{ borderRadius: 'var(--radius-pill)', ...(it.active ? { color: accent } : {}) }}
             >
               <span className="relative">
                 {it.icon}
