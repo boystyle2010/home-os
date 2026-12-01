@@ -27,6 +27,7 @@ import {
 import { ACCENT_PRESETS, PWA_ICONS, UI_STYLES, WALLPAPERS } from '../constants';
 import { translations } from '../i18n';
 import AppIcon from './AppIcon';
+import { NavPreview } from './QuickNav';
 import { AppManagerCard, LanIpCard, NotificationsPage, WakeOnLanPage, useServerConfig } from './ServerSettings';
 import ClockWidget from './ClockWidget';
 import WeatherSettings from './WeatherSettings';
@@ -54,7 +55,7 @@ const LANGUAGES = [
 const PAGE_KEYS = {
   appearance: ['accent', 'fontScale', 'uiStyle', 'iconStyle', 'glassBlur', 'glassOpacity', 'wallpaper', 'appIcon', 'customWallpaper', 'wallpaperDim'],
   clock: ['clockStyle', 'use24h', 'showSeconds', 'dateFormat', 'weatherEnabled', 'weatherUnit', 'weatherCity'],
-  layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode'],
+  layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode', 'navStyle', 'navPosition'],
   language: ['lang'],
   network: ['routeOverride'],
 };
@@ -106,6 +107,10 @@ function describe(key, value, t) {
       return [t.showHealthLabel, onOff(value !== false)];
     case 'showSearch':
       return [t.showSearchLabel, onOff(value !== false)];
+    case 'navStyle':
+      return [t.navStyleLabel, value === 'expanded' ? t.navExpanded : t.navCollapsed];
+    case 'navPosition':
+      return [t.navPositionLabel, value === 'left' ? t.posLeft : value === 'center' ? t.posCenter : t.posRight];
     case 'groupFolders':
       return [t.groupFoldersLabel, onOff(value === true)];
     case 'motionEnabled':
@@ -714,6 +719,40 @@ export default function SettingsView({
                       onToggle={() => update({ [k]: draft[k] === false })} />
                   ))}
                 </div>
+              </Section>
+
+              <Section title={t.navBar} t={t} accent={accent} changed={isChanged('navStyle') || isChanged('navPosition')}>
+                <div className={`liquid-glass border p-4 space-y-4 ${cardBg}`}>
+                  <NavPreview mode={draft.navStyle || 'collapsed'} position={draft.navPosition || 'right'} accent={accent} isLight={isLight} />
+                  <div>
+                    <span className={`block text-[13px] mb-1.5 ${muted}`}>{t.navStyleLabel}</span>
+                    <Segmented
+                      value={draft.navStyle || 'collapsed'}
+                      onChange={(v) => update({ navStyle: v })}
+                      options={[
+                        { id: 'collapsed', label: t.navCollapsed },
+                        { id: 'expanded', label: t.navExpanded },
+                      ]}
+                      accent={accent}
+                      isLight={isLight}
+                    />
+                  </div>
+                  <div>
+                    <span className={`block text-[13px] mb-1.5 ${muted}`}>{t.navPositionLabel}</span>
+                    <Segmented
+                      value={draft.navPosition || 'right'}
+                      onChange={(v) => update({ navPosition: v })}
+                      options={[
+                        { id: 'left', label: t.posLeft },
+                        { id: 'center', label: t.posCenter },
+                        { id: 'right', label: t.posRight },
+                      ]}
+                      accent={accent}
+                      isLight={isLight}
+                    />
+                  </div>
+                </div>
+                <p className={`text-[13px] px-1 ${muted}`}>{t.navHelp}</p>
               </Section>
 
               <Section title={t.folders} t={t} accent={accent} changed={isChanged('groupFolders')}>

@@ -104,13 +104,16 @@ body {
   padding-right: calc(var(--safe-right) + var(--gutter, 20px));
 }
 
-/* Floating navigation: bottom-right, clear of the home indicator and the
-   Dynamic Island; on wide screens it moves into the gutter right of the
-   content column (max-w-5xl = 64rem) instead of covering app icons. */
-.quicknav-pos {
-  right: max(calc(var(--safe-right) + 16px), calc((100vw - 64rem) / 2 - 80px));
-  bottom: calc(var(--safe-bottom) + 18px);
-}
+/* Navigation placement (Settings → Home screen → Navigation bar). Bottom edge
+   clears the home indicator; sides clear the Dynamic Island in landscape. The
+   collapsed button moves into the empty gutter beside the content column
+   (max-w-5xl = 64rem) on wide screens instead of covering app icons. */
+.quicknav-pos { bottom: calc(var(--safe-bottom) + 18px); }
+.quicknav-right { right: max(calc(var(--safe-right) + 16px), calc((100vw - 64rem) / 2 - 80px)); }
+.quicknav-left { left: max(calc(var(--safe-left) + 16px), calc((100vw - 64rem) / 2 - 80px)); }
+.quicknav-center { left: 50%; transform: translateX(-50%); }
+.quicknav-bar.quicknav-right { right: calc(var(--safe-right) + 16px); }
+.quicknav-bar.quicknav-left { left: calc(var(--safe-left) + 16px); }
 @keyframes quicknav-in {
   from { opacity: 0; transform: translateY(10px) scale(0.96); }
   to { opacity: 1; transform: none; }
@@ -118,7 +121,8 @@ body {
 .quicknav-item { animation: quicknav-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 /* Landscape screens without a wide enough gutter: keep a lane free for the button. */
 @media (orientation: landscape) and (max-width: 1127px) {
-  .nav-lane { padding-right: calc(var(--safe-right) + 88px); }
+  .nav-lane-right { padding-right: calc(var(--safe-right) + 88px); }
+  .nav-lane-left { padding-left: calc(var(--safe-left) + 88px); }
 }
 
 @layer base {
