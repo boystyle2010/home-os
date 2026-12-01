@@ -325,7 +325,25 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           mux,
+		rootHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Mọi request phát sinh từ bên trong iframe (/proxy/{id}/) sẽ được đẩy thẳng về container đó
+		if !strings.HasPrefix(r.URL.Path, "/proxy/") {
+			if refAppID := proxy.AppIDFromReferer(r); refAppID != "" {
+				if authMgr.Status(r).Authenticated {
+					proxyHandler.ServeRawPath(w, r, refAppID)
+					return
+				}
+			}
+		}
+		mux.ServeHTTP(w, r)
+	})
+
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           rootHandler,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
