@@ -34,6 +34,7 @@ func main() {
 
 	dockerClient := docker.NewClient(cfg.DockerSocket, cfg.LanIP)
 	netDetector := network.NewDetector()
+	sysCollector := system.NewCollector()
 	proxyHandler := proxy.NewHandler(func(appID string) (string, error) {
 		app, err := db.GetApp(database, appID)
 		if err != nil || app == nil {
