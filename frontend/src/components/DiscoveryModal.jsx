@@ -16,14 +16,14 @@ export default function DiscoveryModal({
     name: '',
     groupName: 'Smart Home',
     icon: 'box',
-    localUrl: 'http://192.168.1.50:',
+    localUrl: `http://${window.location.hostname}:`,
     tunnelUrl: 'https://',
     openMode: 'proxy',
   });
 
   const panelBg = isLight
-    ? 'bg-white/90 text-slate-900 border-slate-900/10'
-    : 'bg-slate-900/90 text-slate-100 border-white/12';
+    ? 'bg-white text-slate-900 border-slate-900/10'
+    : 'bg-[#151a2a] text-slate-100 border-white/10';
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -37,13 +37,14 @@ export default function DiscoveryModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-md p-3">
-      <div className={`liquid-glass border w-full max-w-lg max-h-[85dvh] flex flex-col ${panelBg}`}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }} onClick={onClose}>
+      <div className="contents" onClick={(e) => e.stopPropagation()}>
+      <div className={`animate-sheet border rounded-[28px] shadow-2xl w-full max-w-lg max-h-[85dvh] flex flex-col ${panelBg}`}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
           <div className="flex gap-2">
             <button
               onClick={() => setTab('docker')}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold ${
+              className={`px-3.5 py-2 rounded-full text-[13px] font-semibold ${
                 tab === 'docker' ? 'text-white' : 'opacity-60'
               }`}
               style={tab === 'docker' ? { backgroundColor: settings.accent } : undefined}
@@ -52,7 +53,7 @@ export default function DiscoveryModal({
             </button>
             <button
               onClick={() => setTab('custom')}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold ${
+              className={`px-3.5 py-2 rounded-full text-[13px] font-semibold ${
                 tab === 'custom' ? 'text-white' : 'opacity-60'
               }`}
               style={tab === 'custom' ? { backgroundColor: settings.accent } : undefined}
@@ -82,7 +83,7 @@ export default function DiscoveryModal({
           {tab === 'docker' ? (
             discovered.length === 0 ? (
               <div className="py-10 text-center text-xs opacity-60">
-                No new containers with published ports found.
+                {t.noContainers}
               </div>
             ) : (
               discovered.map((c) => (
@@ -129,7 +130,7 @@ export default function DiscoveryModal({
               ))
             )
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+            <form onSubmit={handleSubmit} className="space-y-3 text-[16px] sm:text-sm">
               <input
                 required
                 placeholder={t.appName}
@@ -190,6 +191,7 @@ export default function DiscoveryModal({
             </form>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

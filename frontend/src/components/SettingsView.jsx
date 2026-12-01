@@ -37,18 +37,18 @@ export default function SettingsView({
   const [statusMsg, setStatusMsg] = useState('');
 
   const cardBg = isLight
-    ? 'bg-white/75 border-slate-900/10 text-slate-900'
-    : 'bg-white/6 border-white/10 text-slate-100';
+    ? 'bg-white border-slate-900/8 text-slate-900'
+    : 'bg-white/[0.05] border-white/[0.07] text-slate-100';
 
   const rowDivider = isLight ? 'divide-slate-900/8' : 'divide-white/8';
 
   const update = (patch) => onChange({ ...settings, ...patch });
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black/55 backdrop-blur-2xl">
+    <div className={`fixed inset-0 z-50 flex flex-col animate-sheet ${isLight ? 'bg-[#f2f4f9] text-slate-900' : 'bg-[#0d1120] text-slate-100'}`}>
       {/* Header chuẩn iOS */}
       <div
-        className="flex items-center justify-between px-4 pb-3 border-b border-white/10"
+        className={`flex items-center justify-between px-4 pb-3 border-b ${isLight ? 'border-slate-900/8' : 'border-white/[0.07]'}`}
         style={{ paddingTop: 'calc(var(--safe-top) + 12px)' }}
       >
         <div className="w-10">
@@ -61,7 +61,7 @@ export default function SettingsView({
             </button>
           )}
         </div>
-        <h2 className="text-base font-semibold tracking-tight">
+        <h2 className="text-[17px] font-semibold tracking-tight">
           {page === 'root' && t.settings}
           {page === 'appearance' && t.appearance}
           {page === 'clock' && t.clockDate}
@@ -114,7 +114,7 @@ export default function SettingsView({
 
             {/* Nhóm PERSONALIZATION */}
             <div className="space-y-2">
-              <div className="text-[11px] font-semibold tracking-wider opacity-55 px-2">
+              <div className="text-[13px] font-medium opacity-55 px-2">
                 {t.personalization}
               </div>
               <div className={`liquid-glass border divide-y ${cardBg} ${rowDivider}`}>
@@ -153,7 +153,7 @@ export default function SettingsView({
 
             {/* Nhóm NETWORK */}
             <div className="space-y-2">
-              <div className="text-[11px] font-semibold tracking-wider opacity-55 px-2">
+              <div className="text-[13px] font-medium opacity-55 px-2">
                 {t.networkRouting}
               </div>
               <div className={`liquid-glass border ${cardBg}`}>
@@ -169,7 +169,7 @@ export default function SettingsView({
 
             {/* Nhóm SECURITY & BACKUP */}
             <div className="space-y-2">
-              <div className="text-[11px] font-semibold tracking-wider opacity-55 px-2">
+              <div className="text-[13px] font-medium opacity-55 px-2">
                 {t.securityBackup}
               </div>
               <div className={`liquid-glass border divide-y ${cardBg} ${rowDivider}`}>
@@ -198,7 +198,7 @@ export default function SettingsView({
 
             {/* Nhóm OTHER */}
             <div className="space-y-2">
-              <div className="text-[11px] font-semibold tracking-wider opacity-55 px-2">
+              <div className="text-[13px] font-medium opacity-55 px-2">
                 {t.other}
               </div>
               <div className={`liquid-glass border ${cardBg}`}>
@@ -499,7 +499,7 @@ export default function SettingsView({
           <div className="space-y-5">
             <Section title={t.mobileCols}>
               <div className="grid grid-cols-3 gap-2.5">
-                {[2, 3, 4].map((n) => (
+                {[3, 4, 5].map((n) => (
                   <button
                     key={n}
                     onClick={() => update({ mobileCols: n })}
@@ -515,7 +515,7 @@ export default function SettingsView({
             </Section>
             <Section title={t.desktopCols}>
               <div className="grid grid-cols-3 gap-2.5">
-                {[4, 5, 6].map((n) => (
+                {[5, 6, 8].map((n) => (
                   <button
                     key={n}
                     onClick={() => update({ desktopCols: n })}
@@ -583,7 +583,7 @@ export default function SettingsView({
                   placeholder={t.currentPin}
                   value={currentPin}
                   onChange={(e) => setCurrentPin(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/8 border border-white/15 outline-none"
+                  className="w-full px-3.5 py-3 rounded-xl bg-white/8 border border-white/15 outline-none text-[16px]"
                 />
               )}
               <input
@@ -593,7 +593,7 @@ export default function SettingsView({
                 placeholder={t.newPin}
                 value={newPin}
                 onChange={(e) => setNewPin(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white/8 border border-white/15 outline-none"
+                className="w-full px-3.5 py-3 rounded-xl bg-white/8 border border-white/15 outline-none text-[16px]"
               />
               <button
                 onClick={async () => {
@@ -705,7 +705,7 @@ export default function SettingsView({
 function Section({ title, children }) {
   return (
     <div className="space-y-2">
-      <div className="text-[11px] font-semibold tracking-wider opacity-55 px-1">{title}</div>
+      <div className="text-[13px] font-medium opacity-55 px-1">{title}</div>
       {children}
     </div>
   );

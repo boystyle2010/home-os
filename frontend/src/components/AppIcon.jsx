@@ -34,9 +34,14 @@ export default function AppIcon({
   const entry = ICON_MAP[name] || ICON_MAP.box;
   const Icon = entry.Icon;
 
-  const boxSize =
-    size === 'sm' ? 'w-10 h-10' : size === 'lg' ? 'w-14 h-14' : 'w-12 h-12';
-  const glyphSize = size === 'sm' ? 18 : size === 'lg' ? 26 : 22;
+  const boxSize = {
+    xs: 'w-8 h-8',
+    sm: 'w-10 h-10',
+    md: 'w-12 h-12',
+    lg: 'w-14 h-14',
+    xl: 'w-[60px] h-[60px] sm:w-16 sm:h-16',
+  }[size] || 'w-12 h-12';
+  const glyphSize = { xs: 15, sm: 18, md: 22, lg: 26, xl: 27 }[size] || 22;
 
   // 1. iOS Native Squircle (Gradient chiều sâu + viền sáng chuẩn Apple)
   if (style === 'ios') {
@@ -53,7 +58,7 @@ export default function AppIcon({
   if (style === 'tinted') {
     return (
       <div
-        className={`${boxSize} rounded-2xl flex items-center justify-center shrink-0 border`}
+        className={`${boxSize} ios-squircle flex items-center justify-center shrink-0 border`}
         style={{
           backgroundColor: `${entry.color}20`,
           borderColor: `${entry.color}55`,
@@ -69,7 +74,7 @@ export default function AppIcon({
   if (style === 'solid') {
     return (
       <div
-        className={`${boxSize} rounded-2xl flex items-center justify-center text-white shrink-0 shadow-md`}
+        className={`${boxSize} ios-squircle flex items-center justify-center text-white shrink-0 shadow-md`}
         style={{ backgroundColor: accent }}
       >
         <Icon size={glyphSize} strokeWidth={2} />
@@ -80,7 +85,7 @@ export default function AppIcon({
   // 4. Mono (Đơn sắc tối giản)
   return (
     <div
-      className={`${boxSize} rounded-2xl flex items-center justify-center shrink-0 border ${
+      className={`${boxSize} ios-squircle flex items-center justify-center shrink-0 border ${
         isLight
           ? 'bg-slate-900/5 border-slate-900/15 text-slate-800'
           : 'bg-white/8 border-white/15 text-slate-200'

@@ -1,64 +1,67 @@
 import { useEffect, useState } from 'react';
-import { Cloud, CloudRain, CloudSun, Sun } from 'lucide-react';
+import { Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Sun } from 'lucide-react';
 
 function formatDate(now, format, lang) {
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
-  if (format === 'dmy') {
-    return `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
-  }
-  if (format === 'mdy') {
-    return `${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}/${now.getFullYear()}`;
-  }
-  return new Intl.DateTimeFormat(locale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(now);
+  const pad = (n) => String(n).padStart(2, '0');
+  if (format === 'dmy') return `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
+  if (format === 'mdy') return `${pad(now.getMonth() + 1)}/${pad(now.getDate())}/${now.getFullYear()}`;
+  const text = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-function weatherBadge(code, lang) {
-  if (code === 0) return { Icon: Sun, label: lang === 'vi' ? 'Trời quang' : 'Clear', color: 'text-amber-400' };
-  if (code <= 3) return { Icon: CloudSun, label: lang === 'vi' ? 'Ít mây' : 'Partly Cloudy', color: 'text-sky-300' };
-  if (code >= 51) return { Icon: CloudRain, label: lang === 'vi' ? 'Có mưa' : 'Rain', color: 'text-blue-400' };
-  return { Icon: Cloud, label: lang === 'vi' ? 'Nhiều mây' : 'Cloudy', color: 'text-slate-300' };
+// WMO weather codes → icon + label
+function weatherInfo(code, lang) {
+  const vi = lang === 'vi';
+  if (code === 0) return { Icon: Sun, label: vi ? 'Trời quang' : 'Clear' };
+  if (code <= 3) return { Icon: CloudSun, label: vi ? 'Ít mây' : 'Partly cloudy' };
+  if (code === 45 || code === 48) return { Icon: CloudFog, label: vi ? 'Sương mù' : 'Fog' };
+  if (code >= 95) return { Icon: CloudLightning, label: vi ? 'Giông' : 'Thunderstorm' };
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { Icon: CloudSnow, label: vi ? 'Tuyết' : 'Snow' };
+  if (code >= 51) return { Icon: CloudRain, label: vi ? 'Có mưa' : 'Rain' };
+  return { Icon: Cloud, label: vi ? 'Nhiều mây' : 'Cloudy' };
 }
 
-export default function ClockWidget({ settings, isLight, surfaceStyle }) {
-  const [now, setNow] = useState(() => new Date());
+function useWeather() {
   const [weather, setWeather] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    const fetchWeather = (lat, lon) => {
+      fetch(
+        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&temperature_unit=celsius`
+      )
+        .then((r) => r.json())
+        .then((d) => {
+          if (!cancelled && d?.current) {
+            setWeather({ temp: Math.round(d.current.temperature_2m), code: d.current.weather_code });
+          }
+        })
+        .catch(() => {});
+    };
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => fetchWeather(pos.coords.latitude, pos.coords.longitude),
+        () => fetchWeather(35.0844, -106.6504),
+        { timeout: 3000, maximumAge: 30 * 60 * 1000 }
+      );
+    } else {
+      fetchWeather(35.0844, -106.6504);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return weather;
+}
+
+export default function ClockWidget({ settings, isLight }) {
+  const [now, setNow] = useState(() => new Date());
+  const weather = useWeather();
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
-
-  useEffect(() => {
-    const fetchWeather = (lat, lon) => {
-      fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&temperature_unit=celsius`)
-        .then((r) => r.json())
-        .then((d) => {
-          if (d?.current) {
-            setWeather({
-              temp: Math.round(d.current.temperature_2m),
-              code: d.current.weather_code,
-            });
-          }
-        })
-        .catch(() => {});
-    };
-
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => fetchWeather(pos.coords.latitude, pos.coords.longitude),
-        () => fetchWeather(35.0844, -106.6504),
-        { timeout: 3000 }
-      );
-    } else {
-      fetchWeather(35.0844, -106.6504);
-    }
-  }, []);
-
-  if (settings.clockStyle === 'compact') return null;
 
   const rawHours = now.getHours();
   const displayHours = settings.use24h ? rawHours : rawHours % 12 || 12;
@@ -67,83 +70,95 @@ export default function ClockWidget({ settings, isLight, surfaceStyle }) {
   const ss = String(now.getSeconds()).padStart(2, '0');
   const ampm = settings.use24h ? '' : rawHours >= 12 ? 'PM' : 'AM';
   const dateText = formatDate(now, settings.dateFormat, settings.lang);
-  const glassClass = isLight ? 'liquid-glass-light border' : 'liquid-glass border';
+  const wx = weather ? weatherInfo(weather.code, settings.lang) : null;
 
-  const WeatherPill = () => {
-    if (!weather) return null;
-    const { Icon, label, color } = weatherBadge(weather.code, settings.lang);
+  const metaLine = (
+    <div className="flex items-center gap-2.5 text-[15px] font-medium opacity-80 min-w-0">
+      <span className="truncate">{dateText}</span>
+      {wx && (
+        <span className="flex items-center gap-1.5 shrink-0" title={wx.label}>
+          <span className="w-1 h-1 rounded-full bg-current opacity-50" aria-hidden />
+          <wx.Icon size={16} strokeWidth={2} aria-hidden />
+          <span className="tabular-nums">{weather.temp}°</span>
+          <span className="hidden sm:inline opacity-70">{wx.label}</span>
+        </span>
+      )}
+    </div>
+  );
+
+  if (settings.clockStyle === 'compact') {
     return (
-      <div
-        className={`px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 shrink-0 ${
-          isLight ? 'bg-slate-900/6' : 'bg-white/10'
-        }`}
-      >
-        <Icon size={14} className={color} />
-        <span className="tabular-nums">{weather.temp}°C</span>
-        <span className="opacity-65 font-normal hidden sm:inline">• {label}</span>
-      </div>
+      <section className="pt-1" aria-label="Clock">
+        <div className="flex items-baseline justify-between gap-3">
+          <div className="font-display text-3xl font-semibold tracking-tight">
+            {hh}:{mm}
+            {ampm && <span className="text-sm font-sans font-medium ml-1 opacity-60">{ampm}</span>}
+          </div>
+          {metaLine}
+        </div>
+      </section>
     );
-  };
+  }
 
   if (settings.clockStyle === 'analog') {
     const secDeg = now.getSeconds() * 6;
     const minDeg = now.getMinutes() * 6 + now.getSeconds() * 0.1;
     const hourDeg = (rawHours % 12) * 30 + now.getMinutes() * 0.5;
     return (
-      <div className={`${glassClass} p-4 flex items-center justify-between gap-3`} style={surfaceStyle}>
-        <div className="flex items-center gap-3.5">
-          <svg viewBox="0 0 100 100" className="w-14 h-14 shrink-0">
-            <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" strokeOpacity="0.22" strokeWidth="3" />
-            <line x1="50" y1="50" x2="50" y2="24" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" transform={`rotate(${hourDeg} 50 50)`} />
-            <line x1="50" y1="50" x2="50" y2="16" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" transform={`rotate(${minDeg} 50 50)`} />
-            {settings.showSeconds && (
-              <line x1="50" y1="54" x2="50" y2="12" stroke={settings.accent} strokeWidth="1.5" strokeLinecap="round" transform={`rotate(${secDeg} 50 50)`} />
-            )}
-            <circle cx="50" cy="50" r="3" fill={settings.accent} />
-          </svg>
-          <div>
-            <div className="text-2xl font-bold tracking-tight tabular-nums">
-              {hh}:{mm}{ampm && <span className="text-xs ml-1 opacity-70">{ampm}</span>}
-            </div>
-            <div className="text-xs opacity-65 capitalize mt-0.5">{dateText}</div>
+      <section className="flex items-center gap-5 pt-1" aria-label="Clock">
+        <svg viewBox="0 0 100 100" className="w-[108px] h-[108px] shrink-0" aria-hidden>
+          <circle cx="50" cy="50" r="47" fill={isLight ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.06)'} stroke="currentColor" strokeOpacity="0.15" strokeWidth="1.5" />
+          {Array.from({ length: 12 }).map((_, i) => (
+            <line key={i} x1="50" y1="8" x2="50" y2={i % 3 === 0 ? 15 : 12} stroke="currentColor" strokeOpacity={i % 3 === 0 ? 0.7 : 0.3} strokeWidth={i % 3 === 0 ? 2.4 : 1.4} strokeLinecap="round" transform={`rotate(${i * 30} 50 50)`} />
+          ))}
+          <line x1="50" y1="50" x2="50" y2="27" stroke="currentColor" strokeWidth="4" strokeLinecap="round" transform={`rotate(${hourDeg} 50 50)`} />
+          <line x1="50" y1="50" x2="50" y2="15" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" transform={`rotate(${minDeg} 50 50)`} />
+          {settings.showSeconds && (
+            <line x1="50" y1="58" x2="50" y2="12" stroke={settings.accent} strokeWidth="1.4" strokeLinecap="round" transform={`rotate(${secDeg} 50 50)`} />
+          )}
+          <circle cx="50" cy="50" r="3.2" fill={settings.accent} />
+        </svg>
+        <div className="min-w-0 space-y-1">
+          <div className="font-display text-5xl font-semibold tracking-tight leading-none">
+            {hh}:{mm}
+            {ampm && <span className="text-base font-sans font-medium ml-1.5 opacity-60">{ampm}</span>}
           </div>
+          {metaLine}
         </div>
-        <WeatherPill />
-      </div>
+      </section>
     );
   }
 
-  return (
-    <div className={`${glassClass} p-4 flex flex-col justify-between gap-2.5`} style={surfaceStyle}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium opacity-70 capitalize truncate">{dateText}</span>
-        <WeatherPill />
-      </div>
+  const tile = isLight ? 'bg-white/70 shadow-sm' : 'bg-white/[0.07] ring-1 ring-white/10';
 
+  return (
+    <section className="pt-1 space-y-1" aria-label="Clock">
+      {metaLine}
       {settings.clockStyle === 'flip' ? (
-        <div className="flex items-center gap-1.5 font-mono text-3xl font-bold tabular-nums">
-          <span className={`px-3 py-1 rounded-xl ${isLight ? 'bg-slate-900/8' : 'bg-black/40 border border-white/10'}`}>{hh}</span>
-          <span className="opacity-45">:</span>
-          <span className={`px-3 py-1 rounded-xl ${isLight ? 'bg-slate-900/8' : 'bg-black/40 border border-white/10'}`}>{mm}</span>
+        <div className="flex items-center gap-2 font-display text-[64px] leading-none font-semibold tabular-nums pt-2">
+          <span className={`px-3 pt-2 pb-1.5 rounded-2xl ${tile}`}>{hh}</span>
+          <span className="opacity-40 text-5xl">:</span>
+          <span className={`px-3 pt-2 pb-1.5 rounded-2xl ${tile}`}>{mm}</span>
           {settings.showSeconds && (
-            <>
-              <span className="opacity-45">:</span>
-              <span className={`px-2.5 py-1 rounded-xl text-xl ${isLight ? 'bg-slate-900/8' : 'bg-black/40 border border-white/10'}`}>{ss}</span>
-            </>
+            <span className={`px-2.5 pt-1.5 pb-1 rounded-xl text-3xl ml-1 ${tile}`}>{ss}</span>
           )}
-          {ampm && <span className="text-xs font-sans font-semibold ml-1 opacity-65">{ampm}</span>}
+          {ampm && <span className="text-base font-sans font-semibold ml-1 opacity-60">{ampm}</span>}
         </div>
       ) : (
         <div
-          className={`${
-            settings.clockStyle === 'bold' ? 'text-4xl font-extrabold' : 'text-4xl font-light'
-          } tracking-tight tabular-nums leading-none`}
+          className={`font-display leading-[0.88] tracking-[-0.035em] tabular-nums ${
+            settings.clockStyle === 'bold' ? 'text-[104px] sm:text-[128px] font-extrabold' : 'text-[104px] sm:text-[128px] font-light'
+          }`}
         >
-          {hh}:{mm}
-          {settings.showSeconds && <span className="text-xl opacity-55 ml-1">:{ss}</span>}
-          {ampm && <span className="text-sm font-medium ml-1.5 opacity-65">{ampm}</span>}
+          {hh}
+          <span className="opacity-45">:</span>
+          {mm}
+          {settings.showSeconds && (
+            <span className="text-[40px] tracking-normal font-normal opacity-50 ml-2 align-top">{ss}</span>
+          )}
+          {ampm && <span className="text-xl font-sans font-semibold tracking-normal ml-2 opacity-60">{ampm}</span>}
         </div>
       )}
-    </div>
+    </section>
   );
 }

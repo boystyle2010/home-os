@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Be Vietnam Pro", system-ui, sans-serif;
+}
+
 :root {
   --accent: #ec4899;
   --radius-card: 26px;
@@ -10,52 +15,95 @@
   --font-scale: 1;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* Status scale used by telemetry + container state */
+  --ok: #3ddc97;
+  --warn: #f5b546;
+  --bad: #ff6b6b;
 }
 
 html {
   font-size: calc(16px * var(--font-scale));
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overflow-x: hidden;
+  background: #090c16;
+  overscroll-behavior-y: none;
 }
 
-/* Liquid Glass đa lớp: saturate(180%) + viền bắt sáng specular */
-.liquid-glass {
-  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-  border-radius: var(--radius-card);
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
-    0 12px 32px -12px rgba(0, 0, 0, 0.5);
+.font-display {
+  font-family: var(--font-display);
+  font-variation-settings: "wdth" 78;
+  font-feature-settings: "tnum" 1, "ss01" 1;
 }
 
+/* Liquid glass surfaces (theme + blur + opacity are driven from Settings) */
+.liquid-glass,
 .liquid-glass-light {
-  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(170%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(170%);
   border-radius: var(--radius-card);
+}
+.liquid-glass {
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.85),
-    0 10px 28px -12px rgba(15, 23, 42, 0.14);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.14),
+    0 18px 40px -24px rgba(0, 0, 0, 0.7);
+}
+.liquid-glass-light {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.9),
+    0 14px 30px -20px rgba(15, 23, 42, 0.25);
 }
 
 .ios-squircle {
-  border-radius: 22.5%;
+  border-radius: 23%;
   box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.5),
-    0 10px 20px -6px rgba(0, 0, 0, 0.5);
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.45),
+    inset 0 -6px 12px -6px rgba(0, 0, 0, 0.25),
+    0 8px 18px -8px rgba(0, 0, 0, 0.55);
 }
+
+/* Visible keyboard focus everywhere */
+:where(button, a, input, select, textarea, [role="button"]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
 
 @keyframes jiggle {
-  0%, 100% { transform: rotate(-0.8deg); }
-  50% { transform: rotate(0.8deg); }
+  0%, 100% { transform: rotate(-1.6deg); }
+  50% { transform: rotate(1.6deg); }
 }
+.animate-jiggle { animation: jiggle 0.26s ease-in-out infinite; }
+.animate-jiggle:nth-child(2n) { animation-delay: -0.13s; }
 
-.animate-jiggle {
-  animation: jiggle 0.28s ease-in-out infinite;
+@keyframes sheet-up {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.animate-sheet { animation: sheet-up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+@keyframes app-open {
+  from { transform: scale(0.94); opacity: 0; border-radius: 28px; }
+  to { transform: none; opacity: 1; border-radius: 0; }
+}
+.animate-app-open { animation: app-open 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+@keyframes soft-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.92); opacity: 0.7; }
+}
+.animate-soft-pulse { animation: soft-pulse 1.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-jiggle, .animate-sheet, .animate-app-open, .animate-soft-pulse { animation: none; }
+  * { transition-duration: 0.01ms !important; }
 }

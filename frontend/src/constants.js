@@ -1,4 +1,7 @@
+export const LAYOUT_VERSION = 2;
+
 export const DEFAULT_SETTINGS = {
+  layoutVersion: LAYOUT_VERSION,
   lang: 'vi',
   themeMode: 'dark', // 'dark' | 'light' | 'amoled'
   accent: '#ec4899',
@@ -13,8 +16,8 @@ export const DEFAULT_SETTINGS = {
   use24h: true,
   showSeconds: false,
   dateFormat: 'full', // 'full' | 'dmy' | 'mdy'
-  mobileCols: 2,
-  desktopCols: 4,
+  mobileCols: 4,
+  desktopCols: 6,
   routeOverride: 'auto', // 'auto' | 'lan' | 'tunnel'
 };
 

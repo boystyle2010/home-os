@@ -1,61 +1,100 @@
-import { Cpu, HardDrive, MemoryStick, Thermometer } from 'lucide-react';
+// Server health strip. Colour encodes state (ok / warn / bad), not metric identity.
+function level(pct, warn, bad) {
+  if (pct >= bad) return 'var(--bad)';
+  if (pct >= warn) return 'var(--warn)';
+  return 'var(--ok)';
+}
 
-export default function SystemBento({ metrics, runningCount, isLight, surfaceStyle, accent }) {
+function Gauge({ pct, color, isLight }) {
+  const r = 15;
+  const c = 2 * Math.PI * r;
+  const clamped = Math.min(100, Math.max(0, pct || 0));
+  return (
+    <svg viewBox="0 0 36 36" className="w-9 h-9 shrink-0 -rotate-90" aria-hidden>
+      <circle cx="18" cy="18" r={r} fill="none" stroke={isLight ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.1)'} strokeWidth="3.5" />
+      <circle
+        cx="18"
+        cy="18"
+        r={r}
+        fill="none"
+        stroke={color}
+        strokeWidth="3.5"
+        strokeLinecap="round"
+        strokeDasharray={`${(clamped / 100) * c} ${c}`}
+        style={{ transition: 'stroke-dasharray 0.6s ease' }}
+      />
+    </svg>
+  );
+}
+
+const fmtPct = (v) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
+
+export default function SystemBento({ metrics, runningCount, isLight, surfaceStyle, t }) {
   const glassClass = isLight ? 'liquid-glass-light border' : 'liquid-glass border';
+  const hasTemp = metrics?.tempC > 0;
 
   const items = [
     {
+      key: 'cpu',
       label: 'CPU',
-      value: `${metrics?.cpuPercent ?? 0}%`,
-      sub: 'Live load',
+      value: `${fmtPct(metrics?.cpuPercent ?? 0)}%`,
+      detail: t?.cpuLoad || 'Load',
       pct: metrics?.cpuPercent ?? 0,
-      Icon: Cpu,
-      color: '#38bdf8',
+      color: level(metrics?.cpuPercent ?? 0, 70, 90),
     },
     {
+      key: 'ram',
       label: 'RAM',
-      value: `${metrics?.ramPercent ?? 0}%`,
-      sub: metrics?.ramTotalGb ? `${metrics.ramUsedGb}/${metrics.ramTotalGb}G` : 'Memory',
+      value: `${fmtPct(metrics?.ramPercent ?? 0)}%`,
+      detail: metrics?.ramTotalGb ? `${metrics.ramUsedGb} / ${metrics.ramTotalGb} GB` : '—',
       pct: metrics?.ramPercent ?? 0,
-      Icon: MemoryStick,
-      color: '#a855f7',
+      color: level(metrics?.ramPercent ?? 0, 75, 90),
     },
     {
+      key: 'disk',
       label: 'SSD',
-      value: `${metrics?.diskPercent ?? 0}%`,
-      sub: metrics?.diskTotalGb ? `${metrics.diskUsedGb}/${metrics.diskTotalGb}G` : 'Storage',
+      value: `${fmtPct(metrics?.diskPercent ?? 0)}%`,
+      detail: metrics?.diskTotalGb ? `${Math.round(metrics.diskUsedGb)} / ${Math.round(metrics.diskTotalGb)} GB` : '—',
       pct: metrics?.diskPercent ?? 0,
-      Icon: HardDrive,
-      color: '#10b981',
+      color: level(metrics?.diskPercent ?? 0, 80, 92),
     },
-    {
-      label: metrics?.tempC > 0 ? 'TEMP' : 'APPS',
-      value: metrics?.tempC > 0 ? `${metrics.tempC}°C` : `${runningCount}`,
-      sub: metrics?.tempC > 0 ? 'Thermal' : 'Running',
-      pct: metrics?.tempC > 0 ? Math.min(100, metrics.tempC) : Math.min(100, runningCount * 10),
-      Icon: Thermometer,
-      color: accent || '#f59e0b',
-    },
+    hasTemp
+      ? {
+          key: 'temp',
+          label: t?.temperature || 'Temp',
+          value: `${Math.round(metrics.tempC)}°`,
+          detail: metrics.tempC >= 80 ? (t?.hot || 'Hot') : metrics.tempC >= 65 ? (t?.warm || 'Warm') : (t?.normal || 'Normal'),
+          pct: Math.min(100, (metrics.tempC / 95) * 100),
+          color: level(metrics.tempC, 65, 80),
+        }
+      : {
+          key: 'apps',
+          label: 'Apps',
+          value: `${runningCount}`,
+          detail: t?.runningLabel || 'Running',
+          pct: 100,
+          color: 'var(--ok)',
+        },
   ];
 
   return (
-    <div className={`${glassClass} p-4 grid grid-cols-4 gap-3 items-stretch`} style={surfaceStyle}>
-      {items.map(({ label, value, sub, pct, Icon, color }) => (
-        <div key={label} className="flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between text-[10px] font-semibold opacity-65">
-            <span>{label}</span>
-            <Icon size={13} style={{ color }} />
+    <section
+      aria-label={t?.serverHealth || 'Server health'}
+      className={`${glassClass} grid grid-cols-2 sm:grid-cols-4 md:grid-cols-2 gap-x-3 gap-y-3.5 px-4 py-3.5`}
+      style={surfaceStyle}
+    >
+      {items.map((it) => (
+        <div key={it.key} className="flex items-center gap-2.5 min-w-0">
+          <Gauge pct={it.pct} color={it.color} isLight={isLight} />
+          <div className="min-w-0 leading-tight">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-[13px] font-medium opacity-60">{it.label}</span>
+              <span className="font-display text-[19px] font-semibold tabular-nums">{it.value}</span>
+            </div>
+            <div className="text-[12px] opacity-50 truncate tabular-nums">{it.detail}</div>
           </div>
-          <div className="text-base font-bold tabular-nums leading-tight my-1.5">{value}</div>
-          <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
-            <div
-              className="h-full rounded-full transition-all duration-500"
-              style={{ width: `${Math.min(100, Math.max(6, pct))}%`, backgroundColor: color }}
-            />
-          </div>
-          <div className="text-[10px] opacity-55 truncate mt-1.5 leading-none">{sub}</div>
         </div>
       ))}
-    </div>
+    </section>
   );
 }

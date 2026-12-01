@@ -5,6 +5,19 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-01
+
+### Fixed
+- **Embedded apps opened as a blank screen (e.g. AppManager Pro):** When an app navigated with an absolute path (`location.href = '/login'`), the iframe left `/proxy/{id}/` and its assets were answered by Home OS. Such navigations are now redirected back under the app's prefix, and the Home OS service worker no longer answers iframe navigations with its own cached shell.
+- **Proxy hardening:** Runtime shim is served as a same-origin script (works with strict CSPs) and also covers `Request` objects, `EventSource`, `sendBeacon`, `window.open`, `history`, links and forms; embedded apps can no longer register a service worker over Home OS. `Origin`/`Referer`, absolute upstream URLs, `Location` and `Set-Cookie` are rewritten, and the Home OS session cookie is no longer forwarded to apps.
+- Apps enabled via `homeos.enable=true` labels can now be opened through the proxy.
+
+### Changed
+- **Redesigned home screen:** Large clock directly on the wallpaper, compact server-health gauges coloured by state, iOS-style icon grid with full app names, stopped/open indicators, long-press to edit, and a lighter dock without duplicated buttons.
+- **App viewer:** Slimmer toolbar with host name, loading state, and smooth open animation. Running-apps sheet gains "Close all".
+- Self-hosted Be Vietnam Pro + Bricolage Grotesque fonts; sentence-case settings labels; 16px inputs so iOS no longer zooms in.
+- Existing layouts are migrated to the icon grid (4 columns on phone, 6 on desktop).
+
 ## [0.4.2] - 2026-11-30
 
 ### Fixed

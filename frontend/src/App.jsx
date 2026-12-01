@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  ChevronLeft,
   Cloud,
-  Edit3,
   ExternalLink,
   Home,
   Layers,
   Maximize2,
+  Minimize2,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -16,7 +18,7 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
-import { DEFAULT_SETTINGS, UI_STYLES, WALLPAPERS } from './constants';
+import { DEFAULT_SETTINGS, LAYOUT_VERSION, UI_STYLES, WALLPAPERS } from './constants';
 import { translations } from './i18n';
 import AppIcon from './components/AppIcon';
 import ClockWidget from './components/ClockWidget';
@@ -25,9 +27,41 @@ import LockScreen from './components/LockScreen';
 import SettingsView from './components/SettingsView';
 import SystemBento from './components/SystemBento';
 
+function useMediaQuery(query) {
+  const get = () => typeof window !== 'undefined' && window.matchMedia(query).matches;
+  const [matches, setMatches] = useState(get);
+  useEffect(() => {
+    const mql = window.matchMedia(query);
+    const onChange = () => setMatches(mql.matches);
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, [query]);
+  return matches;
+}
+
+function hostOf(url) {
+  try {
+    return new URL(url).host;
+  } catch {
+    return '';
+  }
+}
+
+// Older saved layouts used 2 wide cards per row; the home screen is now an icon grid.
+function migrateSettings(saved) {
+  if (!saved || (saved.layoutVersion || 1) >= LAYOUT_VERSION) return saved;
+  return {
+    ...saved,
+    layoutVersion: LAYOUT_VERSION,
+    mobileCols: Math.max(4, saved.mobileCols || 4),
+    desktopCols: Math.max(6, saved.desktopCols || 6),
+  };
+}
+
 export default function App() {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [apps, setApps] = useState([]);
+  const [appsLoaded, setAppsLoaded] = useState(false);
   const [discovered, setDiscovered] = useState([]);
   const [network, setNetwork] = useState({ mode: 'lan' });
   const [health, setHealth] = useState(null);
@@ -43,6 +77,10 @@ export default function App() {
   const [openApps, setOpenApps] = useState([]);
   const [activeAppId, setActiveAppId] = useState(null);
   const [iframeKeys, setIframeKeys] = useState({});
+  const [loadingApps, setLoadingApps] = useState({});
+
+  const isDesktop = useMediaQuery('(min-width: 768px)');
+  const longPress = useRef(null);
 
   const t = translations[settings.lang] || translations.vi;
   const isLight = settings.themeMode === 'light';
@@ -60,19 +98,14 @@ export default function App() {
     root.style.setProperty('--glass-blur', `${settings.glassBlur}px`);
     root.style.setProperty('--glass-opacity', `${settings.glassOpacity / 100}`);
     root.style.setProperty('--font-scale', `${settings.fontScale}`);
+    root.lang = settings.lang === 'en' ? 'en' : 'vi';
+    root.style.colorScheme = isLight ? 'light' : 'dark';
 
+    const bg = isLight ? '#f4f6fb' : settings.themeMode === 'amoled' ? '#000000' : '#090c16';
+    document.body.style.background = bg;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
-      meta.setAttribute(
-        'content',
-        settings.themeMode === 'light'
-          ? '#f8fafc'
-          : settings.themeMode === 'amoled'
-          ? '#000000'
-          : '#070b14'
-      );
-    }
-  }, [settings]);
+    if (meta) meta.setAttribute('content', bg);
+  }, [settings, isLight]);
 
   const loadAll = async () => {
     try {
@@ -99,17 +132,28 @@ export default function App() {
       if (sRes.ok) {
         const saved = await sRes.json();
         if (saved && Object.keys(saved).length > 0) {
-          setSettings((prev) => ({ ...prev, ...saved }));
+          const migrated = migrateSettings(saved);
+          setSettings((prev) => ({ ...prev, ...migrated }));
+          if (migrated !== saved) {
+            fetch('/api/settings', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ...DEFAULT_SETTINGS, ...migrated }),
+            }).catch(() => {});
+          }
         }
       }
     } catch {
-      // Bỏ qua lỗi mạng tạm thời
+      // Temporary network errors: keep the last known state.
+    } finally {
+      setAppsLoaded(true);
     }
   };
 
   useEffect(() => {
     loadAll();
     const timer = setInterval(() => {
+      if (document.hidden) return;
       fetch('/api/system')
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => d && setMetrics(d))
@@ -117,6 +161,16 @@ export default function App() {
     }, 5000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      if (showSwitcher) setShowSwitcher(false);
+      else if (editMode) setEditMode(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showSwitcher, editMode]);
 
   const saveSettings = (next) => {
     setSettings(next);
@@ -145,6 +199,7 @@ export default function App() {
 
   const toggleTileSize = async (app) => {
     const nextSize = app.tileSize === '2x1' ? '1x1' : '2x1';
+    setApps((prev) => prev.map((a) => (a.id === app.id ? { ...a, tileSize: nextSize } : a)));
     await fetch(`/api/apps/${app.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -179,7 +234,10 @@ export default function App() {
       if (url) window.open(url, '_blank', 'noopener,noreferrer');
       return;
     }
-    setOpenApps((prev) => (prev.some((a) => a.id === app.id) ? prev : [...prev, app]));
+    if (!openApps.some((a) => a.id === app.id)) {
+      setOpenApps((prev) => [...prev, app]);
+      setLoadingApps((prev) => ({ ...prev, [app.id]: true }));
+    }
     setActiveAppId(app.id);
     setShowSwitcher(false);
   };
@@ -189,11 +247,28 @@ export default function App() {
     if (activeAppId === id) setActiveAppId(null);
   };
 
+  const reloadApp = (id) => {
+    setLoadingApps((prev) => ({ ...prev, [id]: true }));
+    setIframeKeys((k) => ({ ...k, [id]: (k[id] || 0) + 1 }));
+  };
+
+  const startLongPress = () => {
+    clearTimeout(longPress.current);
+    longPress.current = setTimeout(() => {
+      longPress.current = 'fired';
+      setEditMode(true);
+      if (navigator.vibrate) navigator.vibrate(12);
+    }, 550);
+  };
+  const cancelLongPress = () => {
+    if (longPress.current !== 'fired') clearTimeout(longPress.current);
+  };
+
   const filteredApps = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return apps;
     return apps.filter(
-      (a) => a.name.toLowerCase().includes(q) || a.groupName.toLowerCase().includes(q)
+      (a) => a.name.toLowerCase().includes(q) || (a.groupName || '').toLowerCase().includes(q)
     );
   }, [apps, search]);
 
@@ -205,45 +280,43 @@ export default function App() {
 
   const surfaceStyle = {
     background: isLight
-      ? `linear-gradient(145deg, rgba(255,255,255,${Math.min(0.88, (settings.glassOpacity + 65) / 100)}), rgba(255,255,255,${Math.min(0.75, (settings.glassOpacity + 50) / 100)}))`
-      : `linear-gradient(145deg, rgba(255,255,255,${(settings.glassOpacity + 4) / 100}), rgba(255,255,255,${Math.max(0.03, (settings.glassOpacity - 4) / 100)}))`,
-    borderColor: isLight ? 'rgba(15, 23, 42, 0.1)' : 'rgba(255, 255, 255, 0.16)',
+      ? `rgba(255,255,255,${Math.min(0.85, (settings.glassOpacity + 55) / 100)})`
+      : `rgba(255,255,255,${Math.max(0.035, settings.glassOpacity / 100 - 0.02)})`,
+    borderColor: isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.09)',
   };
 
   if (!authStatus.authenticated) {
-    return (
-      <LockScreen
-        onUnlock={loadAll}
-        accent={settings.accent}
-        appIcon={settings.appIcon}
-        t={t}
-      />
-    );
+    return <LockScreen onUnlock={loadAll} accent={settings.accent} appIcon={settings.appIcon} t={t} />;
   }
+
+  const cols = isDesktop ? settings.desktopCols : settings.mobileCols;
+  const openIds = new Set(openApps.map((a) => a.id));
+  const textMain = isLight ? 'text-slate-900' : 'text-slate-50';
+  const muted = isLight ? 'text-slate-500' : 'text-slate-400';
+  const chip = isLight
+    ? 'bg-white/70 border-slate-900/10 hover:bg-white'
+    : 'bg-white/[0.06] border-white/10 hover:bg-white/10';
 
   return (
     <div
-      className={`min-h-dvh flex flex-col transition-colors duration-300 ${
-        isLight ? 'text-slate-900' : 'text-slate-100'
-      }`}
-      style={{ background: currentWallpaper }}
+      className={`min-h-dvh flex flex-col ${textMain}`}
+      style={{ background: currentWallpaper, backgroundAttachment: 'fixed' }}
     >
-      {/* TOP NAVIGATION BAR */}
+      {/* TOP BAR */}
       <header
-        className="sticky top-0 z-30 border-b backdrop-blur-2xl px-4 pb-3"
+        className="sticky top-0 z-30 px-4"
         style={{
-          paddingTop: 'calc(var(--safe-top) + 12px)',
-          ...surfaceStyle,
+          paddingTop: 'calc(var(--safe-top) + 10px)',
+          paddingBottom: 10,
+          background: isLight
+            ? 'linear-gradient(to bottom, rgba(244,246,251,0.92), rgba(244,246,251,0))'
+            : 'linear-gradient(to bottom, rgba(9,12,22,0.85), rgba(9,12,22,0))',
         }}
       >
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <img
-              src={`/icons/homeos-${settings.appIcon}.svg`}
-              alt="Home OS"
-              className="w-9 h-9 rounded-xl shadow-md"
-            />
-            <span className="font-bold tracking-tight text-lg">Home OS</span>
+        <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img src={`/icons/homeos-${settings.appIcon}.svg`} alt="" className="w-8 h-8 rounded-[9px] shadow-md" />
+            <span className="font-semibold text-[17px] tracking-tight truncate">Home OS</span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -252,201 +325,250 @@ export default function App() {
                 saveSettings({
                   ...settings,
                   routeOverride:
-                    settings.routeOverride === 'auto'
-                      ? 'lan'
-                      : settings.routeOverride === 'lan'
-                      ? 'tunnel'
-                      : 'auto',
+                    settings.routeOverride === 'auto' ? 'lan' : settings.routeOverride === 'lan' ? 'tunnel' : 'auto',
                 })
               }
-              className="h-10 px-3.5 rounded-full text-xs font-semibold border flex items-center gap-1.5"
-              style={surfaceStyle}
+              className={`h-9 pl-2.5 pr-3 rounded-full text-[13px] font-semibold border flex items-center gap-1.5 backdrop-blur-xl transition ${chip}`}
+              title={`${t.routingMode}: ${settings.routeOverride === 'auto' ? t.autoMode : t.manual}`}
             >
               {effectiveMode === 'lan' ? (
-                <Wifi size={15} className="text-emerald-400" />
+                <Wifi size={15} style={{ color: 'var(--ok)' }} />
               ) : (
                 <Cloud size={15} className="text-sky-400" />
               )}
-              <span>
-                {effectiveMode === 'lan' ? t.lanMode : t.tunnelMode}
-                {settings.routeOverride !== 'auto' ? ' • Fix' : ''}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setEditMode((v) => !v)}
-              className="h-10 px-3 sm:px-3.5 rounded-full text-xs font-semibold border flex items-center justify-center gap-1.5"
-              style={
-                editMode
-                  ? { backgroundColor: settings.accent, color: '#fff', borderColor: 'transparent' }
-                  : surfaceStyle
-              }
-              title={t.editLayout}
-            >
-              <Edit3 size={17} />
-              <span className="hidden sm:inline">{editMode ? t.done : t.editLayout}</span>
-            </button>
-
-            <button
-              onClick={() => setShowDiscovery(true)}
-              className="relative w-10 h-10 rounded-full border flex items-center justify-center"
-              style={surfaceStyle}
-            >
-              <Plus size={19} />
-              {discovered.length > 0 && (
-                <span
-                  className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center shadow"
-                  style={{ backgroundColor: settings.accent }}
-                >
-                  {discovered.length}
-                </span>
+              <span>{effectiveMode === 'lan' ? t.lanMode : t.tunnelMode}</span>
+              {settings.routeOverride !== 'auto' && (
+                <span className={`text-[11px] font-medium ${muted}`}>{t.manual}</span>
               )}
             </button>
 
-            <button
-              onClick={() => setShowSettings(true)}
-              className="w-10 h-10 rounded-full border flex items-center justify-center"
-              style={surfaceStyle}
-            >
-              <Settings size={18} />
-            </button>
+            {editMode ? (
+              <button
+                onClick={() => setEditMode(false)}
+                className="h-9 px-4 rounded-full text-[13px] font-semibold text-white shadow-md"
+                style={{ backgroundColor: settings.accent }}
+              >
+                {t.done}
+              </button>
+            ) : (
+              <button
+                onClick={() => setEditMode(true)}
+                className={`w-9 h-9 rounded-full border flex items-center justify-center backdrop-blur-xl transition ${chip}`}
+                title={t.editLayout}
+                aria-label={t.editLayout}
+              >
+                <Pencil size={16} />
+              </button>
+            )}
           </div>
         </div>
       </header>
 
-      {/* DASHBOARD CONTENT */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-5 pb-32 space-y-4">
-        {/* Search Bar */}
-        <div
-          className={`${glassClass} px-4 py-3 flex items-center gap-2.5`}
-          style={surfaceStyle}
-        >
-          <Search size={18} className="opacity-55" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t.searchPlaceholder}
-            className="w-full bg-transparent outline-none text-sm placeholder:opacity-50"
-          />
-          {search && (
-            <button onClick={() => setSearch('')}>
-              <X size={16} className="opacity-55" />
-            </button>
-          )}
-        </div>
-
-        {/* BENTO WIDGETS: Clock + Weather & Live System CPU/RAM/SSD */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <ClockWidget
-            settings={settings}
-            isLight={isLight}
-            surfaceStyle={surfaceStyle}
-          />
+      {/* HOME SCREEN */}
+      <main className="flex-1 max-w-5xl w-full mx-auto px-5 pt-3 pb-36">
+        <div className="md:grid md:grid-cols-[1.1fr_1fr] md:gap-8 md:items-end space-y-5 md:space-y-0">
+          <ClockWidget settings={settings} isLight={isLight} />
           <SystemBento
             metrics={metrics}
             runningCount={apps.filter((a) => a.state !== 'exited').length}
             isLight={isLight}
             surfaceStyle={surfaceStyle}
-            accent={settings.accent}
+            t={t}
           />
         </div>
 
+        <div className="mt-6 flex items-center gap-2">
+          <label
+            className={`flex-1 h-11 px-3.5 rounded-full border flex items-center gap-2.5 backdrop-blur-xl transition focus-within:ring-2 ${
+              isLight ? 'bg-white/70 border-slate-900/10' : 'bg-white/[0.06] border-white/10'
+            }`}
+            style={{ '--tw-ring-color': settings.accent }}
+          >
+            <Search size={17} className={muted} aria-hidden />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t.searchPlaceholder}
+              aria-label={t.searchPlaceholder}
+              className={`w-full bg-transparent outline-none text-[15px] ${
+                isLight ? 'placeholder:text-slate-400' : 'placeholder:text-slate-500'
+              }`}
+            />
+            {search && (
+              <button onClick={() => setSearch('')} aria-label={t.clear} className={muted}>
+                <X size={16} />
+              </button>
+            )}
+          </label>
+        </div>
+
+        {editMode && (
+          <p className={`mt-4 text-[13px] ${muted}`}>{t.editHint}</p>
+        )}
+
         {/* APP GRID */}
-        {filteredApps.length === 0 ? (
-          <div className={`${glassClass} p-10 text-center space-y-3`} style={surfaceStyle}>
-            <div className="text-base font-semibold">{t.noAppsTitle}</div>
-            <p className="text-xs opacity-60 max-w-sm mx-auto">{t.noAppsDesc}</p>
+        {!appsLoaded ? null : apps.length === 0 ? (
+          <div className={`${glassClass} mt-6 px-6 py-10 text-center`} style={surfaceStyle}>
+            <div className="text-[17px] font-semibold">{t.noAppsTitle}</div>
+            <p className={`mt-1.5 text-[14px] max-w-xs mx-auto ${muted}`}>{t.noAppsDesc}</p>
             <button
               onClick={() => setShowDiscovery(true)}
-              className="px-4 py-2.5 rounded-full text-xs font-semibold text-white"
+              className="mt-5 h-10 px-5 rounded-full text-[14px] font-semibold text-white"
               style={{ backgroundColor: settings.accent }}
             >
-              + {t.discoveredTitle}
+              {t.addApps}
             </button>
           </div>
+        ) : filteredApps.length === 0 ? (
+          <p className={`mt-8 text-center text-[14px] ${muted}`}>{t.noResults.replace('{q}', search.trim())}</p>
         ) : (
           <div
-            className="grid gap-3"
-            style={{
-              gridTemplateColumns: `repeat(${
-                typeof window !== 'undefined' && window.innerWidth >= 768
-                  ? settings.desktopCols
-                  : settings.mobileCols
-              }, minmax(0, 1fr))`,
-            }}
+            className="mt-6 grid gap-x-3 gap-y-6"
+            style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
           >
-            {filteredApps.map((app, idx) => (
-              <div
-                key={app.id}
-                onClick={() => launchApp(app)}
-                className={`${glassClass} p-3.5 relative cursor-pointer transition-transform active:scale-95 ${
-                  app.tileSize === '2x1' ? 'col-span-2' : 'col-span-1'
-                } ${editMode ? 'animate-jiggle' : 'hover:scale-[1.01]'}`}
-                style={surfaceStyle}
-              >
-                <div className="flex items-center gap-3">
-                  <AppIcon
-                    name={app.icon}
-                    style={settings.iconStyle}
-                    accent={settings.accent}
-                    isLight={isLight}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-semibold truncate">{app.name}</div>
-                    <div className="text-[11px] opacity-65 flex items-center gap-1.5 mt-0.5">
-                      <span
-                        className={`w-2 h-2 rounded-full ${
-                          app.state === 'exited' ? 'bg-rose-500' : 'bg-emerald-400'
-                        }`}
-                      />
-                      <span className="truncate">{app.groupName}</span>
-                    </div>
-                  </div>
-                </div>
+            {filteredApps.map((app) => {
+              const idx = apps.findIndex((a) => a.id === app.id);
+              const stopped = app.state === 'exited' || app.state === 'dead';
+              const isOpen = openIds.has(app.id);
+              const wide = app.tileSize === '2x1' && cols >= 2;
+              const host = hostOf(app.localUrl || app.tunnelUrl);
 
-                {editMode && (
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between gap-1"
+              return (
+                <div
+                  key={app.id}
+                  className={`relative ${wide ? 'col-span-2' : ''} ${editMode ? 'animate-jiggle' : ''}`}
+                >
+                  <button
+                    onClick={() => (longPress.current === 'fired' ? (longPress.current = null) : launchApp(app))}
+                    onPointerDown={startLongPress}
+                    onPointerUp={cancelLongPress}
+                    onPointerLeave={cancelLongPress}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setEditMode(true);
+                    }}
+                    aria-label={`${app.name}${stopped ? ` (${t.stopped})` : ''}`}
+                    className={`w-full select-none transition-transform duration-150 active:scale-[0.92] ${
+                      wide
+                        ? `${glassClass} h-full flex items-center gap-3 p-3 text-left`
+                        : 'flex flex-col items-center gap-1.5'
+                    }`}
+                    style={wide ? surfaceStyle : undefined}
                   >
-                    <div className="flex gap-1.5">
-                      <button onClick={() => moveApp(idx, -1)} className="p-2 rounded-xl bg-white/10">
-                        <ArrowLeft size={14} />
+                    <span className="relative">
+                      <AppIcon
+                        name={app.icon}
+                        style={settings.iconStyle}
+                        accent={settings.accent}
+                        isLight={isLight}
+                        size="xl"
+                      />
+                      {stopped && (
+                        <span
+                          className="absolute -top-1 -right-1 w-4 h-4 rounded-full border-2"
+                          style={{ backgroundColor: 'var(--bad)', borderColor: isLight ? '#fff' : '#0b0f1c' }}
+                          title={t.stopped}
+                        />
+                      )}
+                    </span>
+                    {wide ? (
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-semibold truncate">{app.name}</span>
+                        <span className={`block text-[13px] truncate ${muted}`}>
+                          {stopped ? t.stopped : host || app.groupName}
+                        </span>
+                        <span className={`block text-[12px] truncate ${muted} opacity-80`}>{app.groupName}</span>
+                      </span>
+                    ) : (
+                      <span
+                        className={`text-[12.5px] leading-[1.2] font-medium text-center -mx-1.5 w-[calc(100%+12px)] line-clamp-2 break-words ${
+                          stopped ? muted : ''
+                        }`}
+                        style={!isLight ? { textShadow: '0 1px 6px rgba(0,0,0,0.45)' } : undefined}
+                      >
+                        {app.name}
+                      </span>
+                    )}
+                    {isOpen && !wide && (
+                      <span
+                        className="w-1 h-1 rounded-full -mt-0.5"
+                        style={{ backgroundColor: settings.accent }}
+                        aria-hidden
+                      />
+                    )}
+                  </button>
+
+                  {editMode && (
+                    <>
+                      <button
+                        onClick={() => removeApp(app.id)}
+                        aria-label={`${t.remove} ${app.name}`}
+                        className={`absolute -top-2 ${wide ? '-left-2' : 'left-[calc(50%-38px)]'} w-6 h-6 rounded-full bg-slate-700/95 text-white flex items-center justify-center shadow-md ring-1 ring-white/20`}
+                      >
+                        <X size={13} strokeWidth={3} />
                       </button>
-                      <button onClick={() => moveApp(idx, 1)} className="p-2 rounded-xl bg-white/10">
-                        <ArrowRight size={14} />
-                      </button>
-                    </div>
-                    <div className="flex gap-1.5">
-                      <button onClick={() => toggleTileSize(app)} className="p-2 rounded-xl bg-white/10" title="1x1 / 2x1">
-                        <Maximize2 size={14} />
-                      </button>
-                      <button onClick={() => removeApp(app.id)} className="p-2 rounded-xl bg-rose-500/20 text-rose-400">
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
+                      <div className="mt-1.5 flex items-center justify-center gap-1">
+                        <EditBtn onClick={() => moveApp(idx, -1)} label={t.moveLeft} disabled={idx === 0 || !!search}>
+                          <ArrowLeft size={13} />
+                        </EditBtn>
+                        <EditBtn onClick={() => toggleTileSize(app)} label={wide ? t.makeSmall : t.makeWide}>
+                          {wide ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+                        </EditBtn>
+                        <EditBtn
+                          onClick={() => moveApp(idx, 1)}
+                          label={t.moveRight}
+                          disabled={idx === apps.length - 1 || !!search}
+                        >
+                          <ArrowRight size={13} />
+                        </EditBtn>
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+
+            {editMode && (
+              <button
+                onClick={() => setShowDiscovery(true)}
+                className="flex flex-col items-center gap-1.5"
+                aria-label={t.addApps}
+              >
+                <span
+                  className={`w-[60px] h-[60px] sm:w-16 sm:h-16 ios-squircle border-2 border-dashed flex items-center justify-center ${
+                    isLight ? 'border-slate-400/60 text-slate-500' : 'border-white/25 text-slate-300'
+                  }`}
+                  style={{ boxShadow: 'none' }}
+                >
+                  <Plus size={24} />
+                </span>
+                <span className={`text-[12.5px] font-medium ${muted}`}>{t.addApps}</span>
+              </button>
+            )}
           </div>
         )}
       </main>
 
-      {/* BOTTOM FLOATING NAVIGATION BAR */}
+      {/* DOCK */}
       <nav
-        className="fixed bottom-0 inset-x-0 z-30 flex justify-center px-4 pointer-events-none"
-        style={{ paddingBottom: 'calc(var(--safe-bottom) + 14px)' }}
+        className="fixed bottom-0 inset-x-0 z-30 flex justify-center px-5 pointer-events-none"
+        style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}
+        aria-label="Home OS"
       >
         <div
-          className={`pointer-events-auto ${glassClass} w-full max-w-md px-2.5 py-2 grid grid-cols-4 gap-1.5 shadow-2xl`}
-          style={{ ...surfaceStyle, borderRadius: 'var(--radius-nav)' }}
+          className={`pointer-events-auto ${glassClass} w-full max-w-sm p-1.5 grid grid-cols-4 gap-1`}
+          style={{
+            ...surfaceStyle,
+            background: isLight ? 'rgba(255,255,255,0.82)' : 'rgba(22,26,40,0.72)',
+            borderRadius: 'var(--radius-nav)',
+          }}
         >
           <DockBtn
             icon={<Home size={21} />}
             label={t.home}
             active={!activeAppId && !showSwitcher}
             accent={settings.accent}
+            isLight={isLight}
             onClick={() => {
               setActiveAppId(null);
               setShowSwitcher(false);
@@ -454,115 +576,162 @@ export default function App() {
           />
           <DockBtn
             icon={<Layers size={21} />}
-            label={openApps.length > 0 ? `${t.running} (${openApps.length})` : t.running}
+            label={t.running}
+            badge={openApps.length || null}
             active={showSwitcher}
             accent={settings.accent}
+            isLight={isLight}
             onClick={() => setShowSwitcher((v) => !v)}
           />
           <DockBtn
-            icon={<Plus size={21} />}
+            icon={<Plus size={22} />}
             label={t.discover}
+            badge={discovered.length || null}
             accent={settings.accent}
+            isLight={isLight}
             onClick={() => setShowDiscovery(true)}
           />
           <DockBtn
             icon={<Settings size={21} />}
             label={t.settings}
             accent={settings.accent}
+            isLight={isLight}
             onClick={() => setShowSettings(true)}
           />
         </div>
       </nav>
 
-      {/* MULTITASKING SWITCHER */}
+      {/* RUNNING APPS SHEET */}
       {showSwitcher && (
-        <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xl flex items-end sm:items-center justify-center p-4">
-          <div className={`${glassClass} w-full max-w-md p-4 space-y-3`} style={surfaceStyle}>
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-sm">{t.running}</span>
-              <button onClick={() => setShowSwitcher(false)}>
-                <X size={18} />
-              </button>
-            </div>
-            {openApps.length === 0 ? (
-              <div className="py-6 text-center text-xs opacity-60">{t.noRunningApps}</div>
-            ) : (
-              openApps.map((app) => (
-                <div key={app.id} className="p-2.5 rounded-2xl bg-white/8 flex items-center justify-between">
+        <div
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-3"
+          onClick={() => setShowSwitcher(false)}
+        >
+          <div
+            role="dialog"
+            aria-label={t.running}
+            onClick={(e) => e.stopPropagation()}
+            className={`animate-sheet w-full max-w-md rounded-[28px] border p-2 shadow-2xl ${
+              isLight ? 'bg-white/95 border-slate-900/10' : 'bg-[#151a2a]/95 border-white/10'
+            }`}
+            style={{ marginBottom: 'calc(var(--safe-bottom) + 76px)' }}
+          >
+            <div className="flex items-center justify-between px-3 pt-2 pb-1">
+              <span className="font-semibold text-[16px]">{t.running}</span>
+              <div className="flex items-center gap-1">
+                {openApps.length > 1 && (
                   <button
                     onClick={() => {
-                      setActiveAppId(app.id);
-                      setShowSwitcher(false);
+                      setOpenApps([]);
+                      setActiveAppId(null);
                     }}
-                    className="flex items-center gap-3 flex-1 text-left"
+                    className="h-8 px-3 rounded-full text-[13px] font-medium"
+                    style={{ color: 'var(--bad)' }}
                   >
-                    <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} size="sm" isLight={isLight} />
-                    <span className="text-sm font-medium">{app.name}</span>
+                    {t.closeAll}
                   </button>
-                  <button onClick={() => closeRunningApp(app.id)} className="p-2 text-rose-400">
-                    <X size={16} />
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* IN-APP PROXY VIEWPORT */}
-      {openApps.map((app) => {
-        const isVisible = app.id === activeAppId;
-        return (
-          <div
-            key={app.id}
-            className={`fixed inset-0 z-40 flex flex-col bg-slate-950 ${
-              isVisible ? 'flex' : 'hidden'
-            }`}
-          >
-            <div
-              className="flex items-center justify-between px-3 pb-2.5 bg-slate-900/95 border-b border-white/10 text-white"
-              style={{ paddingTop: 'calc(var(--safe-top) + 10px)' }}
-            >
-              <button
-                onClick={() => setActiveAppId(null)}
-                className="px-3.5 py-2 rounded-full bg-white/12 text-xs font-semibold flex items-center gap-1.5"
-              >
-                <Home size={15} />
-                {t.backHome}
-              </button>
-              <span className="text-sm font-semibold truncate px-2">{app.name}</span>
-              <div className="flex items-center gap-1.5">
+                )}
                 <button
-                  onClick={() => setIframeKeys((k) => ({ ...k, [app.id]: (k[app.id] || 0) + 1 }))}
-                  className="w-9 h-9 rounded-full bg-white/12 flex items-center justify-center"
-                  title={t.reload}
-                >
-                  <RefreshCw size={15} />
-                </button>
-                <a
-                  href={resolveDirectURL(app)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-9 h-9 rounded-full bg-white/12 flex items-center justify-center"
-                  title={t.openExternal}
-                >
-                  <ExternalLink size={15} />
-                </a>
-                <button
-                  onClick={() => closeRunningApp(app.id)}
-                  className="w-9 h-9 rounded-full bg-rose-500/25 text-rose-300 flex items-center justify-center"
-                  title={t.closeApp}
+                  onClick={() => setShowSwitcher(false)}
+                  className={`w-8 h-8 rounded-full flex items-center justify-center ${isLight ? 'bg-slate-900/5' : 'bg-white/10'}`}
+                  aria-label={t.closeApp}
                 >
                   <X size={16} />
                 </button>
               </div>
             </div>
-            <iframe
-              key={iframeKeys[app.id] || 0}
-              src={`/proxy/${app.id}/`}
-              title={app.name}
-              className="flex-1 w-full border-0 bg-slate-950"
-            />
+            {openApps.length === 0 ? (
+              <div className={`px-3 py-8 text-center text-[14px] ${muted}`}>{t.noRunningApps}</div>
+            ) : (
+              <ul className="py-1">
+                {openApps.map((app) => (
+                  <li key={app.id} className="flex items-center gap-1 rounded-2xl pr-1">
+                    <button
+                      onClick={() => {
+                        setActiveAppId(app.id);
+                        setShowSwitcher(false);
+                      }}
+                      className={`flex items-center gap-3 flex-1 min-w-0 text-left p-2 rounded-2xl ${
+                        isLight ? 'hover:bg-slate-900/5' : 'hover:bg-white/5'
+                      }`}
+                    >
+                      <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} size="sm" isLight={isLight} />
+                      <span className="min-w-0">
+                        <span className="block text-[15px] font-medium truncate">{app.name}</span>
+                        <span className={`block text-[12.5px] truncate ${muted}`}>{hostOf(app.localUrl)}</span>
+                      </span>
+                    </button>
+                    <button
+                      onClick={() => closeRunningApp(app.id)}
+                      className={`w-9 h-9 rounded-full flex items-center justify-center ${muted}`}
+                      aria-label={`${t.closeApp} ${app.name}`}
+                    >
+                      <X size={17} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* IN-APP VIEWER */}
+      {openApps.map((app) => {
+        const isVisible = app.id === activeAppId;
+        const loading = loadingApps[app.id];
+        return (
+          <div
+            key={app.id}
+            className={`fixed inset-0 z-40 flex-col bg-[#0b0e18] text-slate-100 ${isVisible ? 'flex animate-app-open' : 'hidden'}`}
+            aria-hidden={!isVisible}
+          >
+            <div
+              className="flex items-center gap-2 px-2 pb-2 bg-[#121625] border-b border-white/[0.07]"
+              style={{ paddingTop: 'calc(var(--safe-top) + 6px)' }}
+            >
+              <button
+                onClick={() => setActiveAppId(null)}
+                className="h-9 pl-1.5 pr-3 rounded-full flex items-center gap-0.5 text-[15px] font-medium hover:bg-white/5"
+                style={{ color: settings.accent }}
+              >
+                <ChevronLeft size={22} />
+                {t.backHome}
+              </button>
+              <div className="flex-1 min-w-0 text-center leading-tight">
+                <div className="text-[15px] font-semibold truncate">{app.name}</div>
+                <div className="text-[11.5px] text-slate-400 truncate">{hostOf(resolveDirectURL(app))}</div>
+              </div>
+              <div className="flex items-center">
+                <ViewerBtn onClick={() => reloadApp(app.id)} label={t.reload}>
+                  <RefreshCw size={17} className={loading ? 'animate-spin' : ''} />
+                </ViewerBtn>
+                <ViewerBtn href={resolveDirectURL(app)} label={t.openExternal}>
+                  <ExternalLink size={17} />
+                </ViewerBtn>
+                <ViewerBtn onClick={() => closeRunningApp(app.id)} label={t.closeApp}>
+                  <X size={19} />
+                </ViewerBtn>
+              </div>
+            </div>
+            <div className="relative flex-1">
+              <iframe
+                key={iframeKeys[app.id] || 0}
+                src={`/proxy/${app.id}/`}
+                title={app.name}
+                onLoad={() => setLoadingApps((prev) => ({ ...prev, [app.id]: false }))}
+                allow="clipboard-read; clipboard-write; fullscreen; autoplay"
+                className="absolute inset-0 w-full h-full border-0 bg-[#0b0e18]"
+              />
+              {loading && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[#0b0e18]">
+                  <div className="animate-soft-pulse">
+                    <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} size="xl" />
+                  </div>
+                  <div className="text-[14px] text-slate-400">{t.loadingApp.replace('{name}', app.name)}</div>
+                </div>
+              )}
+            </div>
           </div>
         );
       })}
@@ -601,20 +770,63 @@ export default function App() {
   );
 }
 
-function DockBtn({ icon, label, active, accent, onClick }) {
+function EditBtn({ onClick, label, disabled, children }) {
   return (
     <button
       onClick={onClick}
-      className={`py-2 px-1 flex flex-col items-center justify-center gap-1 transition-all ${
-        active ? 'text-white shadow-md' : 'opacity-70 hover:opacity-100'
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className="w-7 h-7 rounded-full bg-black/35 text-white backdrop-blur flex items-center justify-center disabled:opacity-30"
+    >
+      {children}
+    </button>
+  );
+}
+
+function ViewerBtn({ onClick, href, label, children }) {
+  const cls = 'w-10 h-10 rounded-full flex items-center justify-center text-slate-300 hover:bg-white/5 hover:text-white';
+  if (href) {
+    return (
+      <a href={href} target="_blank" rel="noreferrer" className={cls} title={label} aria-label={label}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <button onClick={onClick} className={cls} title={label} aria-label={label}>
+      {children}
+    </button>
+  );
+}
+
+function DockBtn({ icon, label, active, accent, onClick, badge, isLight }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-current={active ? 'page' : undefined}
+      className={`relative h-[54px] flex flex-col items-center justify-center gap-1 transition-colors ${
+        active ? '' : isLight ? 'text-slate-500 hover:text-slate-800' : 'text-slate-400 hover:text-slate-100'
       }`}
       style={{
         borderRadius: 'var(--radius-pill)',
-        ...(active ? { backgroundColor: accent } : {}),
+        ...(active
+          ? { color: accent, backgroundColor: isLight ? 'rgba(15,23,42,0.05)' : 'rgba(255,255,255,0.08)' }
+          : {}),
       }}
     >
-      {icon}
-      <span className="text-[10px] font-semibold leading-none truncate max-w-full">{label}</span>
+      <span className="relative">
+        {icon}
+        {badge ? (
+          <span
+            className="absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10.5px] font-bold text-white flex items-center justify-center"
+            style={{ backgroundColor: accent }}
+          >
+            {badge}
+          </span>
+        ) : null}
+      </span>
+      <span className="text-[11px] font-medium leading-none truncate max-w-full px-1">{label}</span>
     </button>
   );
 }
