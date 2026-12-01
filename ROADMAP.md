@@ -35,5 +35,5 @@ rollback, per-app actions, API tokens, its own notifications.
 
 ### Shared topics
 
-- **Single sign-on** across the three apps (all of them already support Cloudflare Access / OIDC-style setups in some form).
+- **Single sign-on** across the three apps — Home OS trusts Cloudflare Access, AppManager Pro supports OIDC; OmniDrive Pro has its own login today, so it would need one of these.
 - **Common design tokens** — Home OS and AppManager Pro now share the status-bar and glass style; OmniDrive Pro could follow.
