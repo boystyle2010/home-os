@@ -14,6 +14,9 @@ export default defineConfig({
         'icons/homeos-obsidian.svg',
         'icons/homeos-sunset.svg',
         'icons/homeos-frost.svg',
+        'icons/apple-touch-icon.png',
+        'icons/homeos-aurora-192.png',
+        'icons/homeos-aurora-512.png',
       ],
       workbox: {
         importScripts: ['/sw-bypass.js'],
@@ -23,18 +26,15 @@ export default defineConfig({
       manifest: {
         name: 'Home OS',
         short_name: 'Home OS',
-        description: 'Modern Liquid Glass Docker Home OS',
+        description: 'A home screen for your self-hosted Docker apps',
         theme_color: '#070b14',
         background_color: '#070b14',
         display: 'standalone',
         viewport_fit: 'cover',
         icons: [
-          {
-            src: '/icons/homeos-aurora.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
-            purpose: 'any maskable',
-          },
+          { src: '/icons/homeos-aurora-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icons/homeos-aurora-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/icons/homeos-aurora.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
         ],
       },
     }),

@@ -108,6 +108,16 @@ export default function App() {
     document.body.style.background = bg;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', bg);
+    // "Add to Home Screen" on iOS uses this PNG; follow the chosen Home OS icon.
+    const touch = document.querySelector('link[rel="apple-touch-icon"]');
+    if (touch) {
+      touch.setAttribute(
+        'href',
+        settings.appIcon && settings.appIcon !== 'aurora'
+          ? `/icons/homeos-${settings.appIcon}-512.png`
+          : '/icons/apple-touch-icon.png'
+      );
+    }
   }, [settings, isLight]);
 
   const loadAll = async () => {

@@ -31,6 +31,7 @@ type ContainerInfo struct {
 	Icon        string            `json:"icon"`
 	OpenMode    string            `json:"openMode"`
 	AutoEnabled bool              `json:"autoEnabled"`
+	Hidden      bool              `json:"hidden,omitempty"`
 	Labels      map[string]string `json:"labels,omitempty"`
 }
 
@@ -162,6 +163,7 @@ func (c *Client) ListContainers(ctx context.Context) ([]ContainerInfo, error) {
 			Icon:        icon,
 			OpenMode:    openMode,
 			AutoEnabled: strings.EqualFold(labels["homeos.enable"], "true"),
+			Hidden:      strings.EqualFold(labels["homeos.hidden"], "true") || isHomeOSImage(item.Image),
 			Labels:      labels,
 		})
 	}
@@ -220,4 +222,13 @@ func guessGroup(name, image string) string {
 	default:
 		return "System"
 	}
+}
+
+// isHomeOSImage reports whether a container runs Home OS itself.
+func isHomeOSImage(image string) bool {
+	name := strings.ToLower(image)
+	if i := strings.LastIndex(name, ":"); i > strings.LastIndex(name, "/") {
+		name = name[:i]
+	}
+	return strings.HasSuffix(name, "/home-os") || name == "home-os"
 }

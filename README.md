@@ -1,0 +1,340 @@
+<div align="center">
+
+<img src="assets/icon.png" alt="Home OS" width="120" />
+
+# Home OS
+
+**An iOS-style home screen for your self-hosted Docker apps — container auto-discovery, apps that open inside one PWA, automatic LAN ↔ Cloudflare Tunnel routing and live server health.**
+
+[![CI](https://github.com/boystyle2010/home-os/actions/workflows/ci.yml/badge.svg)](https://github.com/boystyle2010/home-os/actions/workflows/ci.yml)
+[![Release & Publish](https://github.com/boystyle2010/home-os/actions/workflows/release.yml/badge.svg)](https://github.com/boystyle2010/home-os/actions/workflows/release.yml)
+[![Latest Release](https://img.shields.io/github/v/release/boystyle2010/home-os?label=release&color=2ea043)](https://github.com/boystyle2010/home-os/releases/latest)
+[![Release Date](https://img.shields.io/github/release-date/boystyle2010/home-os?label=released)](https://github.com/boystyle2010/home-os/releases/latest)
+[![GHCR](https://img.shields.io/badge/ghcr.io-home--os-2496ED?logo=docker&logoColor=white)](https://github.com/boystyle2010/home-os/pkgs/container/home-os)
+[![Platforms](https://img.shields.io/badge/platform-linux%2Famd64%20%7C%20linux%2Farm64-informational?logo=linux&logoColor=white)](#-installation)
+[![CasaOS](https://img.shields.io/badge/CasaOS-ready-0A84FF)](#casaos)
+[![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?logo=pwa&logoColor=white)](#add-to-your-iphone-home-screen)
+
+[![Go](https://img.shields.io/badge/Go-1.24-00ADD8?logo=go&logoColor=white)](https://go.dev/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![SQLite](https://img.shields.io/badge/SQLite-embedded-003B57?logo=sqlite&logoColor=white)](https://sqlite.org/)
+[![Docker](https://img.shields.io/badge/Docker-Compose%20v2-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
+[![Last Commit](https://img.shields.io/github/last-commit/boystyle2010/home-os)](https://github.com/boystyle2010/home-os/commits/main)
+[![Stars](https://img.shields.io/github/stars/boystyle2010/home-os?style=social)](https://github.com/boystyle2010/home-os/stargazers)
+
+[Features](#-features) • [Installation](#-installation) • [Configuration](#%EF%B8%8F-configuration) • [Docker labels](#%EF%B8%8F-docker-labels) • [Usage](#-usage) • [In-app proxy](#-how-the-in-app-proxy-works) • [API](#-api-reference) • [Development](#%EF%B8%8F-development) • [FAQ](#-troubleshooting) • [Tiếng Việt](#-tiếng-việt)
+
+</div>
+
+---
+
+## 📖 Overview
+
+Home OS is the front door of a home server. It looks and behaves like a phone home screen: a big clock, a glance at CPU, RAM, disk and temperature, and a grid of app icons. Tap an icon and the app's web UI opens **inside Home OS**, through a built-in reverse proxy, so Home Assistant, AppManager Pro, Jellyfin, AdGuard and friends feel like apps in one PWA instead of a pile of `http://192.168.x.x:port` bookmarks.
+
+It is a single ~11 MB Go binary with the React UI embedded, stores everything in SQLite, and only needs **read-only** access to the Docker socket.
+
+<div align="center">
+
+| Home (dark) | Home (light) | Settings with live preview |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/home-dark.png" width="240" alt="Home OS home screen, dark theme" /> | <img src="docs/screenshots/home-light.png" width="240" alt="Home OS home screen, light theme" /> | <img src="docs/screenshots/settings.png" width="240" alt="Settings with unsaved change bar" /> |
+
+<img src="docs/screenshots/desktop.png" width="820" alt="Home OS on a desktop browser" />
+
+</div>
+
+## ✨ Features
+
+**Home screen**
+- iOS-style icon grid (3–5 columns on phones, 5–8 on desktop) with full app names, wide 2×1 tiles, a red badge for stopped containers and a dot for apps open in the background.
+- Big clock (Minimal, Bold, Analog, Flip or Compact), 12/24 h, optional seconds, three date formats and keyless weather from [Open-Meteo](https://open-meteo.com/).
+- Live server health: CPU, RAM, disk and CPU temperature, coloured green → amber → red by load. Read straight from `/proc` and `/sys` — no agent needed.
+- Instant search, edit mode (long-press any icon) to reorder, resize and remove apps.
+
+**Apps**
+- **Docker auto-discovery** of containers with a published web port, with smart name, icon and group guesses.
+- **Zero-click apps** through `homeos.*` Docker labels.
+- **In-app proxy**: open any web UI inside Home OS at `/proxy/{id}/`, keep several apps running in the background and switch between them.
+- **Smart routing**: detects whether you are at home (LAN) or outside (Cloudflare Tunnel) and opens each app with the right address; can be pinned manually.
+
+**Personalisation & security**
+- Dark, Light and AMOLED themes, accent colours (presets or any hex), corner styles, icon styles (iOS, Tinted, Solid, Mono), glass blur/opacity, wallpapers and four Home OS app icons.
+- Settings are a **draft with live preview**: every changed section is marked, a save bar lists each change as *before → after* with **Undo** and **Save**, and closing with unsaved changes asks first.
+- Optional **PIN lock** (4–6 digits, salted hash, HMAC-signed `HttpOnly` session cookie) protecting every API and proxied app; **Cloudflare Access** sessions are recognised.
+- **Backup & restore** of apps and settings as a JSON file.
+- English and Vietnamese UI, installable PWA, fonts bundled locally (works offline on your LAN).
+
+## 📦 Installation
+
+The image is published for `linux/amd64` and `linux/arm64`:
+
+```
+ghcr.io/boystyle2010/home-os:latest      # newest release
+ghcr.io/boystyle2010/home-os:<version>   # e.g. 0.5.0
+```
+
+### Docker Compose
+
+1. Download [`docker-compose.yml`](docker-compose.yml):
+
+   ```bash
+   mkdir -p ~/home-os && cd ~/home-os
+   curl -fsSLO https://raw.githubusercontent.com/boystyle2010/home-os/main/docker-compose.yml
+   ```
+
+2. Edit two values:
+   - `HOMEOS_LAN_IP` → your server's LAN IP (for example `192.168.68.101`).
+   - `TZ` → your timezone (for example `Asia/Ho_Chi_Minh`).
+
+   Optionally change the host port (`published: "8084"`) or the data path (`/DATA/AppData/home-os/data`, the CasaOS convention — any folder works).
+
+3. Start it:
+
+   ```bash
+   docker compose up -d
+   ```
+
+4. Open **`http://<server-ip>:8084`**.
+
+### CasaOS
+
+The same [`docker-compose.yml`](docker-compose.yml) carries CasaOS metadata (`x-casaos`: icon, title, descriptions in English and Vietnamese, port and volume hints).
+
+1. Open CasaOS → **App Store** → **+** (top right) → **Install a customized app**.
+2. Click **Import** and paste the contents of `docker-compose.yml` (or upload the file).
+3. Check `HOMEOS_LAN_IP` and the port, then **Install**.
+4. Home OS appears on the CasaOS dashboard with its icon; clicking it opens port `8084`.
+
+### docker run
+
+```bash
+docker run -d --name home-os --restart unless-stopped \
+  -p 8084:8085 \
+  -e TZ=America/Denver \
+  -e HOMEOS_LAN_IP=192.168.68.101 \
+  -v /DATA/AppData/home-os/data:/data \
+  -v /var/run/docker.sock:/var/run/docker.sock:ro \
+  --label homeos.hidden=true \
+  ghcr.io/boystyle2010/home-os:latest
+```
+
+### Updating
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+In CasaOS use **Update** on the app, or AppManager Pro. Your apps and settings live in the `/data` volume and survive updates. After an update, reload the PWA once so the new version replaces the cached one.
+
+## ⚙️ Configuration
+
+### Environment variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `HOMEOS_PORT` | `8085` | Port Home OS listens on **inside** the container. Change the published host port instead; if you change this, update the `target` port too. |
+| `HOMEOS_LAN_IP` | `127.0.0.1` | LAN IP of the server. Discovered containers get `http://<HOMEOS_LAN_IP>:<published port>` as their URL. **Set this.** |
+| `HOMEOS_DATA_DIR` | `/data` | Where the SQLite database (`homeos.db`) is stored. |
+| `HOMEOS_DOCKER_SOCKET` | `/var/run/docker.sock` | Docker Engine socket used for discovery and live status. |
+| `TZ` | `UTC` | Timezone of the container. |
+
+### Ports & volumes
+
+| Container | Host (default) | Purpose |
+|---|---|---|
+| `8085/tcp` | `8084` | Web UI, API and in-app proxy |
+| `/data` | `/DATA/AppData/home-os/data` | Database: pinned apps, settings, PIN hash, session key |
+| `/var/run/docker.sock` (read-only) | `/var/run/docker.sock` | Container discovery and state. Home OS never starts, stops or changes containers. |
+
+> **Port already in use?** Only change the left side of the mapping (`published: "8084"` or `-p 8084:8085`). The healthcheck inside the image always targets the internal port.
+
+## 🏷️ Docker labels
+
+Add labels to your other containers to control how they appear in Home OS:
+
+| Label | Example | Effect |
+|---|---|---|
+| `homeos.enable` | `"true"` | Show the container on the home screen automatically (no pinning needed). |
+| `homeos.name` | `"Home Assistant"` | Display name (default: prettified container name). |
+| `homeos.group` | `"Smart Home"` | Group shown under the name and used by search. |
+| `homeos.icon` | `"home"` | Icon: `home`, `shield`, `camera`, `hard-drive`, `globe`, `play`, `activity`, `cpu`, `server`, `box`. |
+| `homeos.url.local` | `"http://192.168.68.101:8123"` | LAN URL (default: `HOMEOS_LAN_IP` + first published TCP port). |
+| `homeos.url.tunnel` | `"https://ha.example.com"` | Public URL used when you are away (Cloudflare Tunnel). |
+| `homeos.open_mode` | `"direct"` | `proxy` (default) opens inside Home OS; `direct` opens a new browser tab. |
+| `homeos.hidden` | `"true"` | Never list this container in *Discover*. Home OS hides itself automatically. |
+
+```yaml
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    network_mode: host
+    labels:
+      homeos.enable: "true"
+      homeos.name: "Home Assistant"
+      homeos.group: "Smart Home"
+      homeos.icon: "home"
+      homeos.url.local: "http://192.168.68.101:8123"
+      homeos.url.tunnel: "https://ha.example.com"
+```
+
+## 🚀 Usage
+
+- **Add apps:** tap **Discover** (the badge shows how many new containers were found) and **Pin to Home**, or switch to **Add custom app** for anything that is not a container (router, NAS, printer…).
+- **Open apps:** tap an icon. **Home** returns to the home screen while the app keeps running; **Running** lists open apps; the toolbar can reload the app, open its original URL in a new tab, or close it.
+- **Edit the layout:** long-press any icon (or tap ✏️). Use ← → to reorder, ⤢ for a wide tile, × to remove, then **Done**.
+- **Settings:** changes preview immediately. Tap the save bar to see the list of changes, then **Save** — or **Undo**. Your PIN is the exception: it is stored as soon as you tap *Update PIN*.
+- **LAN / Cloudflare:** the pill in the top bar shows the detected route. Tap it to cycle *Auto → LAN → Cloudflare*.
+
+### Add to your iPhone home screen
+
+Open Home OS in Safari → **Share** → **Add to Home Screen**. It runs full-screen like a native app, and uses the app icon you picked in *Settings → Appearance*.
+
+### Cloudflare Tunnel & Access
+
+Point a Cloudflare Tunnel hostname at `http://<server-ip>:8084`. Home OS compares the visitor's `CF-Connecting-IP` with the server's public IP to tell "at home through the tunnel" from "away", and uses each app's `homeos.url.tunnel` when you are away. If the hostname is protected by **Cloudflare Access**, signed-in users skip the PIN screen.
+
+## 🔀 How the in-app proxy works
+
+Apps open at `/proxy/{id}/` on the Home OS origin, so they can be framed and share one login screen. To make apps that were never designed to live under a sub-path work, the proxy:
+
+- strips `X-Frame-Options` and CSP `frame-ancestors`, rewrites `Location`, cookies (`Domain`, `Secure` over plain HTTP) and absolute URLs in HTML;
+- injects a small same-origin script that routes `fetch`, XHR, WebSocket, EventSource, `history`, links and forms back under `/proxy/{id}/`;
+- **redirects navigations that escape the prefix** (e.g. `location.href = '/login'`) back into the app, and forwards stray asset requests based on the `Referer`;
+- rewrites `Origin`/`Referer` so CSRF and WebSocket origin checks in the app pass;
+- never forwards the Home OS session cookie, and blocks embedded apps from registering a service worker over Home OS.
+
+**Limits:** single-page apps that use path-based client routing without a configurable base path (some React Router / Vue Router setups) may show their "not found" view inside the proxy. Use `homeos.open_mode: "direct"` for those, or **Open original URL** from the toolbar.
+
+## 📡 API reference
+
+All endpoints except health and auth require a session when a PIN is set.
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/health` | Version, commit, build date, Docker availability |
+| `GET` | `/api/auth/status` | PIN / session / Cloudflare Access status |
+| `POST` | `/api/auth/login` | `{"pin":"1234"}` → session cookie |
+| `POST` | `/api/auth/logout` | Clear the session |
+| `PUT` | `/api/auth/pin` | `{"currentPin":"…","newPin":"…"}` (empty `newPin` disables the lock) |
+| `GET` | `/api/network` | Detected route (`lan` / `tunnel`), client IP, server WAN IP |
+| `GET` | `/api/system` | CPU, RAM, disk and temperature |
+| `GET` | `/api/apps` | Pinned apps + label-enabled containers, with live state |
+| `POST` | `/api/apps` | Create or update an app |
+| `PUT` | `/api/apps/{id}` | Update an app |
+| `PUT` | `/api/apps/reorder` | `{"ids":["a","b",…]}` |
+| `DELETE` | `/api/apps/{id}` | Remove an app from Home |
+| `GET` / `PUT` | `/api/settings` | UI settings (JSON) |
+| `GET` | `/api/docker/discovered` | Unpinned containers with a web port |
+| `GET` | `/api/backup/export` | Download a JSON backup |
+| `POST` | `/api/backup/import` | Restore a JSON backup |
+| `ANY` | `/proxy/{id}/…` | In-app reverse proxy (HTTP + WebSocket) |
+
+## 🛠️ Development
+
+Requirements: Go 1.24+, Node.js 20+.
+
+```bash
+# Frontend (outputs to web/dist, which the Go binary embeds)
+cd frontend
+npm install
+npm run build        # or `npm run dev` for Vite on :5173 (proxies /api and /proxy to :8085)
+
+# Backend
+cd ..
+HOMEOS_DATA_DIR=./data HOMEOS_LAN_IP=192.168.68.101 go run ./cmd/server
+go test ./...
+```
+
+Project layout:
+
+```
+cmd/server/          HTTP server, routes
+internal/auth/       PIN + session cookies + Cloudflare Access
+internal/db/         SQLite (apps, settings, backup)
+internal/docker/     Docker Engine client over the Unix socket
+internal/network/    LAN / tunnel detection
+internal/proxy/      In-app reverse proxy + runtime shim
+internal/system/     CPU / RAM / disk / temperature
+frontend/            React 19 + Vite + Tailwind CSS 4 PWA
+web/                 go:embed of the built UI
+```
+
+### Releases
+
+1. Add a `## [x.y.z] - YYYY-MM-DD` section to [`CHANGELOG.md`](CHANGELOG.md).
+2. Run **Actions → Release & Publish → Run workflow** with the version (e.g. `0.5.1`).
+
+The workflow builds the multi-arch image, pushes `ghcr.io/boystyle2010/home-os:<version>` and `:latest`, and creates the GitHub release with the changelog section as notes.
+
+## ❓ Troubleshooting
+
+<details>
+<summary><b>An app opens as a blank or dark screen</b></summary>
+
+Update to 0.5.0 or newer — it fixes apps that navigate with absolute paths (AppManager Pro, many login pages). Then reload the PWA once. If one specific app still fails, it probably uses path-based client routing; set `homeos.open_mode: "direct"` or use **Open original URL**.
+</details>
+
+<details>
+<summary><b>"Port is already allocated" / I can't reach the UI</b></summary>
+
+Change only the published port in `docker-compose.yml` (`published: "8084"`) and the `port_map` under `x-casaos` if you use CasaOS. Don't change `target: 8085` unless you also set `HOMEOS_PORT`.
+</details>
+
+<details>
+<summary><b>Discovered apps open the wrong address</b></summary>
+
+`HOMEOS_LAN_IP` is still the default. Set it to the server's LAN IP and recreate the container, then re-pin the app (or set `homeos.url.local`).
+</details>
+
+<details>
+<summary><b>"App unavailable · 502"</b></summary>
+
+Home OS could not reach the app's URL from inside its container. Check that the app is running, that the URL uses the server's LAN IP (not `localhost`), and that no firewall blocks container → host traffic.
+</details>
+
+<details>
+<summary><b>No containers are discovered</b></summary>
+
+Make sure `/var/run/docker.sock` is mounted and that the container is running (*Settings → About* shows *Docker: Connected*). Only containers with a published TCP port are listed.
+</details>
+
+<details>
+<summary><b>Weather shows the wrong place</b></summary>
+
+Weather uses your browser's location. Allow location access for Home OS; otherwise a default location is used.
+</details>
+
+## 🇻🇳 Tiếng Việt
+
+**Home OS** là màn hình chính kiểu iOS cho máy chủ tại nhà: đồng hồ lớn, tình trạng CPU/RAM/SSD/nhiệt độ, và lưới icon các app Docker. Bấm icon là app mở ngay trong Home OS (qua reverse proxy), tự chọn địa chỉ LAN khi ở nhà và Cloudflare khi ở ngoài.
+
+**Cài nhanh bằng Docker Compose**
+
+```bash
+mkdir -p ~/home-os && cd ~/home-os
+curl -fsSLO https://raw.githubusercontent.com/boystyle2010/home-os/main/docker-compose.yml
+# Sửa HOMEOS_LAN_IP (IP LAN của máy chủ) và TZ (múi giờ) trong file
+docker compose up -d
+```
+
+Mở **`http://<ip-máy-chủ>:8084`**.
+
+**Cài trên CasaOS:** App Store → **+** → **Install a customized app** → **Import** → dán nội dung `docker-compose.yml` → kiểm tra `HOMEOS_LAN_IP` và cổng → **Install**. Icon và mô tả tiếng Việt đã có sẵn trong file.
+
+**Lưu ý**
+- Bị trùng cổng: chỉ đổi số cổng bên trái (`published: "8084"`), không đổi `target: 8085`.
+- Cập nhật: `docker compose pull && docker compose up -d`, sau đó tải lại PWA một lần.
+- Thêm vào màn hình chính iPhone: mở bằng Safari → **Chia sẻ** → **Thêm vào MH chính**.
+- Cài đặt có xem trước: chọn xong bấm **Lưu** ở thanh dưới cùng; mã PIN thì lưu ngay khi bấm *Cập nhật mã PIN*.
+- Dùng nhãn `homeos.*` (bảng [Docker labels](#%EF%B8%8F-docker-labels)) để app tự hiện trên Home mà không cần ghim.
+
+---
+
+<div align="center">
+
+Made for home servers · [Report an issue](https://github.com/boystyle2010/home-os/issues) · [Changelog](CHANGELOG.md)
+
+</div>

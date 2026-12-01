@@ -5,6 +5,17 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Full Docker Compose with CasaOS support:** `docker-compose.yml` now carries `x-casaos` metadata (icon, screenshots, English/Vietnamese title, tagline, description, env/port/volume hints) and installs as a custom app in CasaOS. The web UI is published on host port **8084** (container port 8085) and data lives in `/DATA/AppData/home-os/data`.
+- **PNG app icons:** 192/512 px PWA icons, an iOS `apple-touch-icon` (iOS ignores SVG icons) that follows the Home OS icon chosen in Settings, and `assets/icon.png` for CasaOS.
+- **`homeos.hidden` label** to keep a container out of *Discover*; Home OS now hides its own container automatically.
+- Detailed README with badges, screenshots, CasaOS guide, labels, API reference and troubleshooting (plus a Vietnamese quick start).
+
+### Fixed
+- `docker-compose.yml` set `HOMEOS_PORT=8088` while publishing `8085:8085`, so the UI was unreachable; the image healthcheck now follows `HOMEOS_PORT`.
+
 ## [0.5.0] - 2026-12-01
 
 ### Settings

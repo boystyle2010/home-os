@@ -298,7 +298,7 @@ func main() {
 
 		discovered := make([]docker.ContainerInfo, 0)
 		for _, c := range containers {
-			if pinned[c.ID] || c.AutoEnabled {
+			if pinned[c.ID] || c.AutoEnabled || c.Hidden {
 				continue
 			}
 			if c.PublicPort > 0 || c.LocalURL != "" {

@@ -1,15 +1,97 @@
+name: home-os
+
+# Home OS — works with plain `docker compose up -d` and with CasaOS
+# (App Store → "+" → Install a customized app → Import → paste this file).
+# The `x-casaos` blocks are metadata for CasaOS and are ignored by Docker Compose.
+
 services:
   home-os:
     image: ghcr.io/boystyle2010/home-os:latest
     container_name: home-os
     restart: unless-stopped
     ports:
-      - "8085:8085"
+      # Open Home OS at http://<server-ip>:8084 (the app listens on 8085 inside the container).
+      - target: 8085
+        published: "8084"
+        protocol: tcp
     environment:
       - TZ=America/Denver
-      - HOMEOS_PORT=8088
+      # LAN IP of this server. Used to build app URLs for discovered containers
+      # (http://<HOMEOS_LAN_IP>:<published-port>), so set it to your server's real IP.
+      - HOMEOS_LAN_IP=192.168.68.101
       - HOMEOS_DATA_DIR=/data
-      - HOMEOS_LAN_IP=192.168.1.50
     volumes:
-      - ./data:/data
+      # SQLite database: pinned apps, settings, PIN.
+      - /DATA/AppData/home-os/data:/data
+      # Read-only Docker socket for container discovery and live status.
       - /var/run/docker.sock:/var/run/docker.sock:ro
+    labels:
+      # Keep Home OS itself out of its own "Discovered containers" list.
+      homeos.hidden: "true"
+    x-casaos:
+      envs:
+        - container: TZ
+          description:
+            en_us: Timezone (e.g. America/Denver, Asia/Ho_Chi_Minh)
+            vi_vn: Múi giờ (vd. America/Denver, Asia/Ho_Chi_Minh)
+        - container: HOMEOS_LAN_IP
+          description:
+            en_us: LAN IP address of this server, used to open discovered apps
+            vi_vn: Địa chỉ IP LAN của máy chủ, dùng để mở các app được phát hiện
+        - container: HOMEOS_DATA_DIR
+          description:
+            en_us: Data directory inside the container (keep /data)
+            vi_vn: Thư mục dữ liệu trong container (giữ nguyên /data)
+      ports:
+        - container: "8085"
+          description:
+            en_us: Web UI port (host port 8084 by default)
+            vi_vn: Cổng giao diện web (mặc định cổng 8084 trên máy chủ)
+      volumes:
+        - container: /data
+          description:
+            en_us: Home OS database (apps, settings, PIN)
+            vi_vn: Cơ sở dữ liệu Home OS (app, cài đặt, mã PIN)
+        - container: /var/run/docker.sock
+          description:
+            en_us: Docker socket (read-only) for container discovery
+            vi_vn: Docker socket (chỉ đọc) để tự phát hiện container
+
+x-casaos:
+  architectures:
+    - amd64
+    - arm64
+  main: home-os
+  author: boystyle2010
+  developer: boystyle2010
+  category: Utilities
+  icon: https://raw.githubusercontent.com/boystyle2010/home-os/main/assets/icon.png
+  screenshot_link:
+    - https://raw.githubusercontent.com/boystyle2010/home-os/main/docs/screenshots/home-dark.png
+    - https://raw.githubusercontent.com/boystyle2010/home-os/main/docs/screenshots/settings.png
+  thumbnail: https://raw.githubusercontent.com/boystyle2010/home-os/main/docs/screenshots/home-dark.png
+  index: /
+  port_map: "8084"
+  scheme: http
+  store_app_id: home-os
+  title:
+    en_us: Home OS
+    vi_vn: Home OS
+  tagline:
+    en_us: A home screen for your self-hosted Docker apps
+    vi_vn: Màn hình chính cho các app Docker tại nhà
+  description:
+    en_us: >-
+      An iOS-style home screen and launcher for your home server. Home OS discovers
+      Docker containers, opens their web UIs inside one PWA through a built-in
+      reverse proxy, switches between LAN and Cloudflare Tunnel addresses
+      automatically, and shows live CPU, RAM, disk and temperature.
+    vi_vn: >-
+      Màn hình chính kiểu iOS cho máy chủ tại nhà. Home OS tự phát hiện container
+      Docker, mở giao diện web của chúng ngay trong một PWA qua reverse proxy tích
+      hợp, tự chuyển giữa địa chỉ LAN và Cloudflare Tunnel, và hiển thị CPU, RAM,
+      ổ đĩa, nhiệt độ theo thời gian thực.
+  tips:
+    before_install:
+      en_us: Set HOMEOS_LAN_IP to your server's LAN IP so discovered apps open correctly.
+      vi_vn: Đặt HOMEOS_LAN_IP thành IP LAN của máy chủ để các app được phát hiện mở đúng.
