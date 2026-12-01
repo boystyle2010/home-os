@@ -28,12 +28,17 @@ function useWeather() {
     let cancelled = false;
     const fetchWeather = (lat, lon) => {
       fetch(
-        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&temperature_unit=celsius`
+        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto&temperature_unit=celsius`
       )
         .then((r) => r.json())
         .then((d) => {
           if (!cancelled && d?.current) {
-            setWeather({ temp: Math.round(d.current.temperature_2m), code: d.current.weather_code });
+            setWeather({
+              temp: Math.round(d.current.temperature_2m),
+              code: d.current.weather_code,
+              hi: d.daily?.temperature_2m_max?.[0] != null ? Math.round(d.daily.temperature_2m_max[0]) : null,
+              lo: d.daily?.temperature_2m_min?.[0] != null ? Math.round(d.daily.temperature_2m_min[0]) : null,
+            });
           }
         })
         .catch(() => {});
@@ -131,9 +136,29 @@ export default function ClockWidget({ settings, isLight }) {
 
   const tile = isLight ? 'bg-white/70 shadow-sm' : 'bg-white/[0.07] ring-1 ring-white/10';
 
+  const vi = settings.lang === 'vi';
+  // Large weather block that sits to the right of the clock.
+  const weatherBlock = wx && (
+    <div className="shrink-0 text-right pb-1" aria-label={`${wx.label}, ${weather.temp}°`}>
+      <div className="flex items-center justify-end gap-1.5">
+        <wx.Icon size={30} strokeWidth={1.8} className="opacity-90" aria-hidden />
+        <span className="font-display text-[44px] leading-none font-medium tabular-nums tracking-tight">
+          {weather.temp}°
+        </span>
+      </div>
+      <div className="mt-1.5 text-[13px] font-medium opacity-75">{wx.label}</div>
+      {weather.hi != null && (
+        <div className="text-[12.5px] opacity-55 tabular-nums">
+          {vi ? 'C' : 'H'}:{weather.hi}° {vi ? 'T' : 'L'}:{weather.lo}°
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <section className="pt-1 space-y-1" aria-label="Clock">
-      {metaLine}
+      <div className="text-[15px] font-medium opacity-80 truncate">{dateText}</div>
+      <div className="flex items-end justify-between gap-3">
       {settings.clockStyle === 'flip' ? (
         <div className="flex items-center gap-2 font-display text-[64px] leading-none font-semibold tabular-nums pt-2">
           <span className={`px-3 pt-2 pb-1.5 rounded-2xl ${tile}`}>{hh}</span>
@@ -159,6 +184,8 @@ export default function ClockWidget({ settings, isLight }) {
           {ampm && <span className="text-xl font-sans font-semibold tracking-normal ml-2 opacity-60">{ampm}</span>}
         </div>
       )}
+      {weatherBlock}
+      </div>
     </section>
   );
 }
