@@ -23,6 +23,7 @@ import ClockWidget from './components/ClockWidget';
 import DiscoveryModal from './components/DiscoveryModal';
 import LockScreen from './components/LockScreen';
 import SettingsView from './components/SettingsView';
+import SystemBento from './components/SystemBento';
 
 export default function App() {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
@@ -30,6 +31,7 @@ export default function App() {
   const [discovered, setDiscovered] = useState([]);
   const [network, setNetwork] = useState({ mode: 'lan' });
   const [health, setHealth] = useState(null);
+  const [metrics, setMetrics] = useState(null);
   const [authStatus, setAuthStatus] = useState({ pinEnabled: false, authenticated: true });
 
   const [search, setSearch] = useState('');
@@ -38,17 +40,16 @@ export default function App() {
   const [showDiscovery, setShowDiscovery] = useState(false);
   const [showSwitcher, setShowSwitcher] = useState(false);
 
-  // Đa nhiệm: danh sách app đang mở trong Proxy & app đang hiển thị
   const [openApps, setOpenApps] = useState([]);
   const [activeAppId, setActiveAppId] = useState(null);
   const [iframeKeys, setIframeKeys] = useState({});
 
   const t = translations[settings.lang] || translations.vi;
   const isLight = settings.themeMode === 'light';
+  const glassClass = isLight ? 'liquid-glass-light border' : 'liquid-glass border';
   const effectiveMode =
     settings.routeOverride === 'auto' ? network?.mode || 'lan' : settings.routeOverride;
 
-  // Đồng bộ CSS Variables & theme-color iOS PWA
   useEffect(() => {
     const root = document.documentElement;
     root.style.setProperty('--accent', settings.accent);
@@ -79,17 +80,19 @@ export default function App() {
         if (!status.authenticated) return;
       }
 
-      const [hRes, nRes, aRes, sRes, dRes] = await Promise.all([
+      const [hRes, nRes, aRes, sRes, dRes, mRes] = await Promise.all([
         fetch('/api/health'),
         fetch('/api/network'),
         fetch('/api/apps'),
         fetch('/api/settings'),
         fetch('/api/docker/discovered'),
+        fetch('/api/system'),
       ]);
       if (hRes.ok) setHealth(await hRes.json());
       if (nRes.ok) setNetwork(await nRes.json());
       if (aRes.ok) setApps(await aRes.json());
       if (dRes.ok) setDiscovered(await dRes.json());
+      if (mRes.ok) setMetrics(await mRes.json());
       if (sRes.ok) {
         const saved = await sRes.json();
         if (saved && Object.keys(saved).length > 0) {
@@ -103,6 +106,13 @@ export default function App() {
 
   useEffect(() => {
     loadAll();
+    const timer = setInterval(() => {
+      fetch('/api/system')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => d && setMetrics(d))
+        .catch(() => {});
+    }, 5000);
+    return () => clearInterval(timer);
   }, []);
 
   const saveSettings = (next) => {
@@ -180,8 +190,7 @@ export default function App() {
     const q = search.trim().toLowerCase();
     if (!q) return apps;
     return apps.filter(
-      (a) =>
-        a.name.toLowerCase().includes(q) || a.groupName.toLowerCase().includes(q)
+      (a) => a.name.toLowerCase().includes(q) || a.groupName.toLowerCase().includes(q)
     );
   }, [apps, search]);
 
@@ -192,10 +201,10 @@ export default function App() {
   }, [settings.wallpaper, settings.themeMode, isLight]);
 
   const surfaceStyle = {
-    backgroundColor: isLight
-      ? `rgba(255, 255, 255, ${Math.min(0.85, (settings.glassOpacity + 55) / 100)})`
-      : `rgba(255, 255, 255, ${settings.glassOpacity / 100})`,
-    borderColor: isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.12)',
+    background: isLight
+      ? `linear-gradient(145deg, rgba(255,255,255,${Math.min(0.88, (settings.glassOpacity + 65) / 100)}), rgba(255,255,255,${Math.min(0.75, (settings.glassOpacity + 50) / 100)}))`
+      : `linear-gradient(145deg, rgba(255,255,255,${(settings.glassOpacity + 4) / 100}), rgba(255,255,255,${Math.max(0.03, (settings.glassOpacity - 4) / 100)}))`,
+    borderColor: isLight ? 'rgba(15, 23, 42, 0.1)' : 'rgba(255, 255, 255, 0.16)',
   };
 
   if (!authStatus.authenticated) {
@@ -216,11 +225,11 @@ export default function App() {
       }`}
       style={{ background: currentWallpaper }}
     >
-      {/* TOP NAVIGATION BAR */}
+      {/* TOP NAVIGATION BAR (Nút 40x40px chuẩn chạm Apple HIG) */}
       <header
-        className="sticky top-0 z-30 border-b backdrop-blur-xl px-4 pb-3"
+        className="sticky top-0 z-30 border-b backdrop-blur-2xl px-4 pb-3"
         style={{
-          paddingTop: 'calc(var(--safe-top) + 10px)',
+          paddingTop: 'calc(var(--safe-top) + 12px)',
           ...surfaceStyle,
         }}
       >
@@ -229,13 +238,12 @@ export default function App() {
             <img
               src={`/icons/homeos-${settings.appIcon}.svg`}
               alt="Home OS"
-              className="w-8 h-8 rounded-xl shadow"
+              className="w-9 h-9 rounded-xl shadow-md"
             />
-            <span className="font-bold tracking-tight text-base">Home OS</span>
+            <span className="font-bold tracking-tight text-lg">Home OS</span>
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Smart Network Pill */}
             <button
               onClick={() =>
                 saveSettings({
@@ -248,13 +256,13 @@ export default function App() {
                       : 'auto',
                 })
               }
-              className="px-2.5 py-1.5 rounded-full text-[11px] font-semibold border flex items-center gap-1.5"
+              className="h-10 px-3.5 rounded-full text-xs font-semibold border flex items-center gap-1.5"
               style={surfaceStyle}
             >
               {effectiveMode === 'lan' ? (
-                <Wifi size={13} className="text-emerald-400" />
+                <Wifi size={15} className="text-emerald-400" />
               ) : (
-                <Cloud size={13} className="text-sky-400" />
+                <Cloud size={15} className="text-sky-400" />
               )}
               <span>
                 {effectiveMode === 'lan' ? t.lanMode : t.tunnelMode}
@@ -264,26 +272,27 @@ export default function App() {
 
             <button
               onClick={() => setEditMode((v) => !v)}
-              className="px-2.5 py-1.5 rounded-full text-xs font-medium border flex items-center gap-1"
+              className="h-10 px-3 sm:px-3.5 rounded-full text-xs font-semibold border flex items-center justify-center gap-1.5"
               style={
                 editMode
                   ? { backgroundColor: settings.accent, color: '#fff', borderColor: 'transparent' }
                   : surfaceStyle
               }
+              title={t.editLayout}
             >
-              <Edit3 size={13} />
+              <Edit3 size={17} />
               <span className="hidden sm:inline">{editMode ? t.done : t.editLayout}</span>
             </button>
 
             <button
               onClick={() => setShowDiscovery(true)}
-              className="relative w-8 h-8 rounded-full border flex items-center justify-center"
+              className="relative w-10 h-10 rounded-full border flex items-center justify-center"
               style={surfaceStyle}
             >
-              <Plus size={16} />
+              <Plus size={19} />
               {discovered.length > 0 && (
                 <span
-                  className="absolute -top-1 -right-1 w-4 h-4 rounded-full text-[10px] font-bold text-white flex items-center justify-center"
+                  className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center shadow"
                   style={{ backgroundColor: settings.accent }}
                 >
                   {discovered.length}
@@ -293,56 +302,60 @@ export default function App() {
 
             <button
               onClick={() => setShowSettings(true)}
-              className="w-8 h-8 rounded-full border flex items-center justify-center"
+              className="w-10 h-10 rounded-full border flex items-center justify-center"
               style={surfaceStyle}
             >
-              <Settings size={16} />
+              <Settings size={18} />
             </button>
           </div>
         </div>
       </header>
 
       {/* DASHBOARD CONTENT */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-5 pb-28 space-y-5">
-        {/* Search + Clock Bento */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="md:col-span-2 flex flex-col justify-between gap-3">
-            <div
-              className="liquid-glass border px-3.5 py-2.5 flex items-center gap-2.5"
-              style={surfaceStyle}
-            >
-              <Search size={16} className="opacity-55" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t.searchPlaceholder}
-                className="w-full bg-transparent outline-none text-sm placeholder:opacity-50"
-              />
-              {search && (
-                <button onClick={() => setSearch('')}>
-                  <X size={15} className="opacity-55" />
-                </button>
-              )}
-            </div>
-          </div>
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-5 pb-32 space-y-4">
+        {/* Search Bar */}
+        <div
+          className={`${glassClass} px-4 py-3 flex items-center gap-2.5`}
+          style={surfaceStyle}
+        >
+          <Search size={18} className="opacity-55" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t.searchPlaceholder}
+            className="w-full bg-transparent outline-none text-sm placeholder:opacity-50"
+          />
+          {search && (
+            <button onClick={() => setSearch('')}>
+              <X size={16} className="opacity-55" />
+            </button>
+          )}
+        </div>
+
+        {/* BENTO WIDGETS: Clock + Weather & Live System CPU/RAM/SSD */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <ClockWidget
             settings={settings}
             isLight={isLight}
-            surfaceClass="border"
+            surfaceStyle={surfaceStyle}
+          />
+          <SystemBento
+            metrics={metrics}
+            runningCount={apps.filter((a) => a.state !== 'exited').length}
+            isLight={isLight}
+            surfaceStyle={surfaceStyle}
+            accent={settings.accent}
           />
         </div>
 
         {/* APP GRID */}
         {filteredApps.length === 0 ? (
-          <div
-            className="liquid-glass border p-10 text-center space-y-3"
-            style={surfaceStyle}
-          >
+          <div className={`${glassClass} p-10 text-center space-y-3`} style={surfaceStyle}>
             <div className="text-base font-semibold">{t.noAppsTitle}</div>
             <p className="text-xs opacity-60 max-w-sm mx-auto">{t.noAppsDesc}</p>
             <button
               onClick={() => setShowDiscovery(true)}
-              className="px-4 py-2 rounded-full text-xs font-semibold text-white"
+              className="px-4 py-2.5 rounded-full text-xs font-semibold text-white"
               style={{ backgroundColor: settings.accent }}
             >
               + {t.discoveredTitle}
@@ -363,7 +376,7 @@ export default function App() {
               <div
                 key={app.id}
                 onClick={() => launchApp(app)}
-                className={`liquid-glass border p-3.5 relative cursor-pointer transition-transform active:scale-95 ${
+                className={`${glassClass} p-3.5 relative cursor-pointer transition-transform active:scale-95 ${
                   app.tileSize === '2x1' ? 'col-span-2' : 'col-span-1'
                 } ${editMode ? 'animate-jiggle' : 'hover:scale-[1.01]'}`}
                 style={surfaceStyle}
@@ -377,9 +390,9 @@ export default function App() {
                   />
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-semibold truncate">{app.name}</div>
-                    <div className="text-[11px] opacity-60 flex items-center gap-1.5 mt-0.5">
+                    <div className="text-[11px] opacity-65 flex items-center gap-1.5 mt-0.5">
                       <span
-                        className={`w-1.5 h-1.5 rounded-full ${
+                        className={`w-2 h-2 rounded-full ${
                           app.state === 'exited' ? 'bg-rose-500' : 'bg-emerald-400'
                         }`}
                       />
@@ -388,39 +401,25 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Edit Mode Controls */}
                 {editMode && (
                   <div
                     onClick={(e) => e.stopPropagation()}
                     className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between gap-1"
                   >
-                    <div className="flex gap-1">
-                      <button
-                        onClick={() => moveApp(idx, -1)}
-                        className="p-1.5 rounded-lg bg-white/10"
-                      >
-                        <ArrowLeft size={13} />
+                    <div className="flex gap-1.5">
+                      <button onClick={() => moveApp(idx, -1)} className="p-2 rounded-xl bg-white/10">
+                        <ArrowLeft size={14} />
                       </button>
-                      <button
-                        onClick={() => moveApp(idx, 1)}
-                        className="p-1.5 rounded-lg bg-white/10"
-                      >
-                        <ArrowRight size={13} />
+                      <button onClick={() => moveApp(idx, 1)} className="p-2 rounded-xl bg-white/10">
+                        <ArrowRight size={14} />
                       </button>
                     </div>
-                    <div className="flex gap-1">
-                      <button
-                        onClick={() => toggleTileSize(app)}
-                        className="p-1.5 rounded-lg bg-white/10"
-                        title="1x1 / 2x1"
-                      >
-                        <Maximize2 size={13} />
+                    <div className="flex gap-1.5">
+                      <button onClick={() => toggleTileSize(app)} className="p-2 rounded-xl bg-white/10" title="1x1 / 2x1">
+                        <Maximize2 size={14} />
                       </button>
-                      <button
-                        onClick={() => removeApp(app.id)}
-                        className="p-1.5 rounded-lg bg-rose-500/20 text-rose-400"
-                      >
-                        <Trash2 size={13} />
+                      <button onClick={() => removeApp(app.id)} className="p-2 rounded-xl bg-rose-500/20 text-rose-400">
+                        <Trash2 size={14} />
                       </button>
                     </div>
                   </div>
@@ -431,17 +430,17 @@ export default function App() {
         )}
       </main>
 
-      {/* BOTTOM FLOATING DOCK */}
+      {/* BOTTOM FLOATING NAVIGATION BAR (Bản lớn chuẩn Mobile PWA & Desktop) */}
       <nav
         className="fixed bottom-0 inset-x-0 z-30 flex justify-center px-4 pointer-events-none"
-        style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}
+        style={{ paddingBottom: 'calc(var(--safe-bottom) + 14px)' }}
       >
         <div
-          className="pointer-events-auto liquid-glass border px-3 py-2 flex items-center gap-2 shadow-2xl"
+          className={`pointer-events-auto ${glassClass} w-full max-w-md px-2.5 py-2 grid grid-cols-4 gap-1.5 shadow-2xl`}
           style={surfaceStyle}
         >
           <DockBtn
-            icon={<Home size={18} />}
+            icon={<Home size={21} />}
             label={t.home}
             active={!activeAppId && !showSwitcher}
             accent={settings.accent}
@@ -451,20 +450,20 @@ export default function App() {
             }}
           />
           <DockBtn
-            icon={<Layers size={18} />}
-            label={`${t.running} (${openApps.length})`}
+            icon={<Layers size={21} />}
+            label={openApps.length > 0 ? `${t.running} (${openApps.length})` : t.running}
             active={showSwitcher}
             accent={settings.accent}
             onClick={() => setShowSwitcher((v) => !v)}
           />
           <DockBtn
-            icon={<Plus size={18} />}
+            icon={<Plus size={21} />}
             label={t.discover}
             accent={settings.accent}
             onClick={() => setShowDiscovery(true)}
           />
           <DockBtn
-            icon={<Settings size={18} />}
+            icon={<Settings size={21} />}
             label={t.settings}
             accent={settings.accent}
             onClick={() => setShowSettings(true)}
@@ -475,10 +474,7 @@ export default function App() {
       {/* MULTITASKING SWITCHER */}
       {showSwitcher && (
         <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xl flex items-end sm:items-center justify-center p-4">
-          <div
-            className="liquid-glass border w-full max-w-md p-4 space-y-3"
-            style={surfaceStyle}
-          >
+          <div className={`${glassClass} w-full max-w-md p-4 space-y-3`} style={surfaceStyle}>
             <div className="flex items-center justify-between">
               <span className="font-semibold text-sm">{t.running}</span>
               <button onClick={() => setShowSwitcher(false)}>
@@ -489,10 +485,7 @@ export default function App() {
               <div className="py-6 text-center text-xs opacity-60">{t.noRunningApps}</div>
             ) : (
               openApps.map((app) => (
-                <div
-                  key={app.id}
-                  className="p-2.5 rounded-2xl bg-white/8 flex items-center justify-between"
-                >
+                <div key={app.id} className="p-2.5 rounded-2xl bg-white/8 flex items-center justify-between">
                   <button
                     onClick={() => {
                       setActiveAppId(app.id);
@@ -500,19 +493,10 @@ export default function App() {
                     }}
                     className="flex items-center gap-3 flex-1 text-left"
                   >
-                    <AppIcon
-                      name={app.icon}
-                      style={settings.iconStyle}
-                      accent={settings.accent}
-                      size="sm"
-                      isLight={isLight}
-                    />
+                    <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} size="sm" isLight={isLight} />
                     <span className="text-sm font-medium">{app.name}</span>
                   </button>
-                  <button
-                    onClick={() => closeRunningApp(app.id)}
-                    className="p-2 text-rose-400"
-                  >
+                  <button onClick={() => closeRunningApp(app.id)} className="p-2 text-rose-400">
                     <X size={16} />
                   </button>
                 </div>
@@ -522,7 +506,7 @@ export default function App() {
         </div>
       )}
 
-      {/* IN-APP PROXY VIEWPORT (Giữ trạng thái app chạy nền) */}
+      {/* IN-APP PROXY VIEWPORT */}
       {openApps.map((app) => {
         const isVisible = app.id === activeAppId;
         return (
@@ -533,42 +517,40 @@ export default function App() {
             }`}
           >
             <div
-              className="flex items-center justify-between px-3 pb-2 bg-slate-900/95 border-b border-white/10 text-white"
-              style={{ paddingTop: 'calc(var(--safe-top) + 8px)' }}
+              className="flex items-center justify-between px-3 pb-2.5 bg-slate-900/95 border-b border-white/10 text-white"
+              style={{ paddingTop: 'calc(var(--safe-top) + 10px)' }}
             >
               <button
                 onClick={() => setActiveAppId(null)}
-                className="px-3 py-1.5 rounded-full bg-white/10 text-xs font-medium flex items-center gap-1.5"
+                className="px-3.5 py-2 rounded-full bg-white/12 text-xs font-semibold flex items-center gap-1.5"
               >
-                <Home size={14} />
+                <Home size={15} />
                 {t.backHome}
               </button>
-              <span className="text-xs font-semibold truncate px-2">{app.name}</span>
+              <span className="text-sm font-semibold truncate px-2">{app.name}</span>
               <div className="flex items-center gap-1.5">
                 <button
-                  onClick={() =>
-                    setIframeKeys((k) => ({ ...k, [app.id]: (k[app.id] || 0) + 1 }))
-                  }
-                  className="p-1.5 rounded-full bg-white/10"
+                  onClick={() => setIframeKeys((k) => ({ ...k, [app.id]: (k[app.id] || 0) + 1 }))}
+                  className="w-9 h-9 rounded-full bg-white/12 flex items-center justify-center"
                   title={t.reload}
                 >
-                  <RefreshCw size={14} />
+                  <RefreshCw size={15} />
                 </button>
                 <a
                   href={resolveDirectURL(app)}
                   target="_blank"
                   rel="noreferrer"
-                  className="p-1.5 rounded-full bg-white/10"
+                  className="w-9 h-9 rounded-full bg-white/12 flex items-center justify-center"
                   title={t.openExternal}
                 >
-                  <ExternalLink size={14} />
+                  <ExternalLink size={15} />
                 </a>
                 <button
                   onClick={() => closeRunningApp(app.id)}
-                  className="p-1.5 rounded-full bg-rose-500/25 text-rose-300"
+                  className="w-9 h-9 rounded-full bg-rose-500/25 text-rose-300 flex items-center justify-center"
                   title={t.closeApp}
                 >
-                  <X size={14} />
+                  <X size={16} />
                 </button>
               </div>
             </div>
@@ -576,13 +558,12 @@ export default function App() {
               key={iframeKeys[app.id] || 0}
               src={`/proxy/${app.id}/`}
               title={app.name}
-              className="flex-1 w-full border-0 bg-white"
+              className="flex-1 w-full border-0 bg-slate-950"
             />
           </div>
         );
       })}
 
-      {/* SETTINGS & DISCOVERY MODALS */}
       {showSettings && (
         <SettingsView
           settings={settings}
@@ -621,13 +602,13 @@ function DockBtn({ icon, label, active, accent, onClick }) {
   return (
     <button
       onClick={onClick}
-      className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition ${
-        active ? 'text-white shadow' : 'opacity-75 hover:opacity-100'
+      className={`py-2 px-1 rounded-2xl flex flex-col items-center justify-center gap-1 transition-all ${
+        active ? 'text-white shadow-md' : 'opacity-70 hover:opacity-100'
       }`}
       style={active ? { backgroundColor: accent } : undefined}
     >
       {icon}
-      <span className="hidden sm:inline">{label}</span>
+      <span className="text-[10px] font-semibold leading-none truncate max-w-full">{label}</span>
     </button>
   );
 }
