@@ -5,6 +5,16 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-11-30
+
+### Added
+- **PIN Lock & Session Authentication:** Implemented zero-dependency PIN authentication using salted SHA-256 hashing and persistent HMAC-signed `HttpOnly` session cookies, protecting all management APIs and `/proxy/` routes, paired with a Liquid Glass iOS-style numeric Lock Screen.
+- **Cloudflare Access SSO Detection:** Added automatic recognition of `Cf-Access-Authenticated-User-Email` headers to seamlessly authenticate trusted Cloudflare Access sessions while displaying SSO status in Settings.
+- **Configuration Backup & Restore:** Added `GET /api/backup/export` and `POST /api/backup/import` endpoints with transactional SQLite restore and one-tap JSON Export/Import controls inside Settings.
+
+### Changed
+- **PWA Service Worker Optimization:** Configured Workbox `navigateFallbackDenylist` for `/api/` and `/proxy/` paths to prevent PWA caching from intercepting live backend calls or embedded container UIs, and precached all 4 Home OS icon variants.
+
 ## [0.3.0] - 2026-11-30
 
 ### Added
