@@ -29,8 +29,8 @@ export const DEFAULT_SETTINGS = {
   showHealth: true,
   showSearch: true,
   motionEnabled: true,
-  navStyle: 'collapsed', // 'collapsed' (floating button) | 'expanded' (always-visible bar)
-  navPosition: 'right', // 'left' | 'center' | 'right'
+  navStyle: 'expanded', // 'expanded' (classic dock, default) | 'collapsed' (floating button)
+  navPosition: 'center', // 'left' | 'center' | 'right'
   defaultOpenMode: 'proxy', // for newly added apps
   customWallpaper: null, // 'img:wp-….jpg' when wallpaper === 'custom'
   wallpaperDim: 30, // % darkening (or lightening in light theme) of a photo wallpaper

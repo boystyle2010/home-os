@@ -441,7 +441,7 @@ export default function App() {
   };
   const showLabels = settings.showLabels !== false;
   const navLane =
-    settings.navStyle !== 'expanded' && settings.navPosition !== 'center'
+    settings.navStyle === 'collapsed' && settings.navPosition !== 'center'
       ? settings.navPosition === 'left'
         ? 'nav-lane-left'
         : 'nav-lane-right'
@@ -532,7 +532,7 @@ export default function App() {
       </header>
 
       {/* HOME SCREEN */}
-      <main className={`relative z-10 flex-1 max-w-5xl w-full mx-auto px-safe ${navLane} pt-3 pb-28`}>
+      <main className={`relative z-10 flex-1 max-w-5xl w-full mx-auto px-safe ${navLane} pt-3 ${settings.navStyle === 'collapsed' ? 'pb-28' : 'pb-36 [@media(max-height:500px)]:pb-28'}`}>
         {(settings.showClock !== false || settings.showHealth !== false) && (
           <div
             className={`md:gap-8 md:items-end space-y-5 md:space-y-0 ${
@@ -787,8 +787,10 @@ export default function App() {
       {/* NAVIGATION — collapsed button in the bottom-right corner */}
       <QuickNav
         label={t.navigation}
-        mode={settings.navStyle === 'expanded' ? 'expanded' : 'collapsed'}
-        position={settings.navPosition || 'right'}
+        mode={settings.navStyle === 'collapsed' ? 'collapsed' : 'expanded'}
+        position={settings.navPosition || 'center'}
+        glassClass={glassClass}
+        surfaceStyle={surfaceStyle}
         accent={settings.accent}
         isLight={isLight}
         items={[

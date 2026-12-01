@@ -108,7 +108,7 @@ function describe(key, value, t) {
     case 'showSearch':
       return [t.showSearchLabel, onOff(value !== false)];
     case 'navStyle':
-      return [t.navStyleLabel, value === 'expanded' ? t.navExpanded : t.navCollapsed];
+      return [t.navStyleLabel, value === 'collapsed' ? t.navCollapsed : t.navExpanded];
     case 'navPosition':
       return [t.navPositionLabel, value === 'left' ? t.posLeft : value === 'center' ? t.posCenter : t.posRight];
     case 'groupFolders':
@@ -723,15 +723,15 @@ export default function SettingsView({
 
               <Section title={t.navBar} t={t} accent={accent} changed={isChanged('navStyle') || isChanged('navPosition')}>
                 <div className={`liquid-glass border p-4 space-y-4 ${cardBg}`}>
-                  <NavPreview mode={draft.navStyle || 'collapsed'} position={draft.navPosition || 'right'} accent={accent} isLight={isLight} />
+                  <NavPreview mode={draft.navStyle || 'expanded'} position={draft.navPosition || 'center'} accent={accent} isLight={isLight} />
                   <div>
                     <span className={`block text-[13px] mb-1.5 ${muted}`}>{t.navStyleLabel}</span>
                     <Segmented
-                      value={draft.navStyle || 'collapsed'}
+                      value={draft.navStyle || 'expanded'}
                       onChange={(v) => update({ navStyle: v })}
                       options={[
-                        { id: 'collapsed', label: t.navCollapsed },
                         { id: 'expanded', label: t.navExpanded },
+                        { id: 'collapsed', label: t.navCollapsed },
                       ]}
                       accent={accent}
                       isLight={isLight}
@@ -740,7 +740,7 @@ export default function SettingsView({
                   <div>
                     <span className={`block text-[13px] mb-1.5 ${muted}`}>{t.navPositionLabel}</span>
                     <Segmented
-                      value={draft.navPosition || 'right'}
+                      value={draft.navPosition || 'center'}
                       onChange={(v) => update({ navPosition: v })}
                       options={[
                         { id: 'left', label: t.posLeft },
