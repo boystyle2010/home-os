@@ -18,11 +18,11 @@ services:
       - TZ=America/Denver
       # LAN IP of this server. Used to build app URLs for discovered containers
       # (http://<HOMEOS_LAN_IP>:<published-port>), so set it to your server's real IP.
-      - HOMEOS_LAN_IP=192.168.68.101
+      - HOMEOS_LAN_IP=192.168.1.0         => Change your Home Server IP
       - HOMEOS_DATA_DIR=/data
       # Cloudflare Access: opening Home OS through your Cloudflare domain skips the PIN,
       # but only with a token signed by this team. Leave empty to turn it off.
-      - HOMEOS_CF_ACCESS_TEAM_DOMAIN=boystyle2010.cloudflareaccess.com
+      - HOMEOS_CF_ACCESS_TEAM_DOMAIN="username".cloudflareaccess.com
       # Optional, recommended: Application Audience (AUD) tag of the Home OS app in
       # Zero Trust → Access → Applications → Home OS → Overview.
       - HOMEOS_CF_ACCESS_AUD=
