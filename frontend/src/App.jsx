@@ -14,7 +14,7 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
-import { DEFAULT_SETTINGS, LAYOUT_VERSION, UI_STYLES, WALLPAPERS, appIconUrl, baseColor, photoWallpaper, touchIconUrl } from './constants';
+import { DEFAULT_SETTINGS, LAYOUT_VERSION, UI_STYLES, WALLPAPERS, WIDGET_SPAN, WIDGET_TYPES, appIconUrl, baseColor, photoWallpaper, touchIconUrl, widgetsOf } from './constants';
 import { translations } from './i18n';
 import AppIcon from './components/AppIcon';
 import ClockWidget from './components/ClockWidget';
@@ -27,6 +27,7 @@ import SettingsView from './components/SettingsView';
 import SystemBento from './components/SystemBento';
 import QuickNav from './components/QuickNav';
 import HistorySheet from './components/HistorySheet';
+import { CalendarWidget, NotesWidget, StatusWidget, WidgetFrame, WidgetGallery, WolWidget } from './components/Widgets';
 
 function useMediaQuery(query) {
   const get = () => typeof window !== 'undefined' && window.matchMedia(query).matches;
@@ -48,6 +49,8 @@ function hostOf(url) {
   }
 }
 
+const RECENT_MAX = 8;
+
 // v1: older saved layouts used 2 wide cards per row; the home screen is now an icon grid.
 // v2 → v3: the glass got blurrier (iOS Control Center style); the old default
 // blur of 22 px moves to the new default, a value someone picked is kept.
@@ -68,6 +71,8 @@ export default function App() {
   // While Settings is open, the whole UI previews the unsaved draft.
   const [draftSettings, setDraftSettings] = useState(null);
   const settings = draftSettings || savedSettings;
+  const savedSettingsRef = useRef(savedSettings);
+  savedSettingsRef.current = savedSettings;
   const [apps, setApps] = useState([]);
   const [appsLoaded, setAppsLoaded] = useState(false);
   const [discovered, setDiscovered] = useState([]);
@@ -78,6 +83,7 @@ export default function App() {
 
   const [search, setSearch] = useState('');
   const [editMode, setEditMode] = useState(false);
+  const [showGallery, setShowGallery] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showDiscovery, setShowDiscovery] = useState(false);
   const [showSwitcher, setShowSwitcher] = useState(false);
@@ -90,6 +96,33 @@ export default function App() {
   const [showHistory, setShowHistory] = useState(false);
 
   const [openApps, setOpenApps] = useState([]);
+  // Recently opened app ids (newest first), kept across reloads and iOS closing the PWA.
+  const [recentIds, setRecentIds] = useState(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem('homeos_recent') || '[]');
+      return Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, RECENT_MAX) : [];
+    } catch {
+      return [];
+    }
+  });
+  const rememberRecent = (id) =>
+    setRecentIds((prev) => {
+      const next = [id, ...prev.filter((x) => x !== id)].slice(0, RECENT_MAX);
+      try {
+        localStorage.setItem('homeos_recent', JSON.stringify(next));
+      } catch {
+        // storage unavailable
+      }
+      return next;
+    });
+  const clearRecent = () => {
+    setRecentIds([]);
+    try {
+      localStorage.removeItem('homeos_recent');
+    } catch {
+      // storage unavailable
+    }
+  };
   const [activeAppId, setActiveAppId] = useState(null);
   const [iframeKeys, setIframeKeys] = useState({});
   const [loadingApps, setLoadingApps] = useState({});
@@ -325,6 +358,7 @@ export default function App() {
       setEditingApp(app);
       return;
     }
+    rememberRecent(app.id);
     if (app.openMode === 'direct') {
       const url = resolveDirectURL(app);
       if (url) window.open(url, '_blank', 'noopener,noreferrer');
@@ -467,6 +501,90 @@ export default function App() {
     if (appHealthMap[a.id]?.status === 'down') return { text: t.notResponding, warn: true };
     return null;
   };
+  // Home-screen widgets: edited in place (edit mode) and saved right away.
+  const widgets = widgetsOf(settings);
+  const setWidgets = (next) => saveSettings({ ...savedSettings, widgets: next });
+  const moveWidget = (i, dir) => {
+    const j = i + dir;
+    if (j < 0 || j >= widgets.length) return;
+    const next = [...widgets];
+    [next[i], next[j]] = [next[j], next[i]];
+    setWidgets(next);
+  };
+  const addWidget = (type) => {
+    const def = WIDGET_TYPES[type];
+    const id = def.single ? type : `${type}-${Date.now().toString(36)}`;
+    setWidgets([...widgets, { id, type, size: def.size }]);
+    setShowGallery(false);
+  };
+  const problems = apps.map((a) => ({ app: a, ...(problemOf(a) || {}) })).filter((p) => p.text);
+
+  const renderWidget = (w) => {
+    const common = { size: w.size, glassClass, surfaceStyle, t, isLight };
+    switch (w.type) {
+      case 'clock':
+        return (
+          <div className="h-full flex flex-col justify-end">
+            <ClockWidget settings={settings} isLight={isLight} wide={isDesktop && w.size === 'lg'} />
+          </div>
+        );
+      case 'system':
+        return (
+          <div className="@container h-full flex flex-col justify-end">
+            <SystemBento
+              metrics={metrics}
+              runningCount={apps.filter((a) => a.state !== 'exited').length}
+              isLight={isLight}
+              surfaceStyle={surfaceStyle}
+              t={t}
+              fluid
+              onOpen={() => setShowHistory(true)}
+            />
+          </div>
+        );
+      case 'search':
+        return (
+          <div className="h-full flex items-end">
+            <label
+              className={`${glassClass} flex-1 h-11 px-3.5 flex items-center gap-2.5 transition focus-within:ring-2`}
+              style={{ ...surfaceStyle, borderRadius: 'var(--radius-control)', '--tw-ring-color': settings.accent }}
+            >
+              <Search size={17} className={muted} aria-hidden />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t.searchPlaceholder}
+                aria-label={t.searchPlaceholder}
+                className={`w-full bg-transparent outline-none text-[15px] ${isLight ? 'placeholder:text-slate-400' : 'placeholder:text-slate-500'}`}
+              />
+              {search && (
+                <button onClick={() => setSearch('')} aria-label={t.clear} className={muted}>
+                  <X size={16} />
+                </button>
+              )}
+            </label>
+          </div>
+        );
+      case 'status':
+        return <StatusWidget {...common} total={apps.length} problems={problems} onOpenApp={launchApp} />;
+      case 'calendar':
+        return <CalendarWidget {...common} lang={settings.lang} accent={settings.accent} />;
+      case 'wol':
+        return <WolWidget {...common} accent={settings.accent} />;
+      case 'notes':
+        return (
+          <NotesWidget
+            {...common}
+            widget={w}
+            editMode={editMode}
+            onChange={(text) => setWidgets(widgetsOf(savedSettingsRef.current).map((x) => (x.id === w.id ? { ...x, text } : x)))}
+          />
+        );
+      default:
+        return null;
+    }
+  };
+
   const showLabels = settings.showLabels !== false;
   const navLane =
     settings.navStyle === 'collapsed' && settings.navPosition !== 'center'
@@ -563,48 +681,41 @@ export default function App() {
 
       {/* HOME SCREEN */}
       <main className={`relative z-10 flex-1 max-w-5xl w-full mx-auto px-safe ${navLane} pt-3 ${settings.navStyle === 'collapsed' ? 'pb-28' : 'pb-36 [@media(max-height:500px)]:pb-28'}`}>
-        {(settings.showClock !== false || settings.showHealth !== false) && (
-          <div
-            className={`md:gap-8 md:items-end space-y-5 md:space-y-0 ${
-              settings.showClock !== false && settings.showHealth !== false ? 'md:grid md:grid-cols-[minmax(0,1fr)_auto]' : ''
-            }`}
-          >
-            {settings.showClock !== false && <ClockWidget settings={settings} isLight={isLight} wide={isDesktop} />}
-            {settings.showHealth !== false && (
-              <SystemBento
-                metrics={metrics}
-                runningCount={apps.filter((a) => a.state !== 'exited').length}
-                isLight={isLight}
-                surfaceStyle={surfaceStyle}
+        {/* WIDGETS — 2 columns on phones, 4 on wide screens */}
+        {(widgets.length > 0 || editMode) && (
+          <div className={`grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-5 md:gap-x-6 items-stretch ${editMode ? 'gap-y-6' : ''}`}>
+            {widgets.map((w, i) => (
+              <WidgetFrame
+                key={w.id}
+                widget={w}
+                label={t[`widget_${w.type}`]}
+                span={WIDGET_SPAN[w.size]}
+                editMode={editMode}
+                first={i === 0}
+                last={i === widgets.length - 1}
+                onRemove={() => setWidgets(widgets.filter((x) => x.id !== w.id))}
+                onMove={(dir) => moveWidget(i, dir)}
+                onResize={(size) => setWidgets(widgets.map((x) => (x.id === w.id ? { ...x, size } : x)))}
                 t={t}
-                onOpen={() => setShowHistory(true)}
-              />
+                isLight={isLight}
+              >
+                {renderWidget(w)}
+              </WidgetFrame>
+            ))}
+            {editMode && (
+              <button
+                onClick={() => setShowGallery(true)}
+                className={`col-span-2 md:col-span-4 h-12 flex items-center justify-center gap-2 text-[14px] font-semibold border-2 border-dashed transition ${
+                  isLight ? 'border-slate-900/15 hover:bg-white/40' : 'border-white/20 hover:bg-white/5'
+                }`}
+                style={{ borderRadius: 'var(--radius-control)', color: settings.accent }}
+              >
+                <Plus size={17} />
+                {t.addWidget}
+              </button>
             )}
           </div>
         )}
-
-        <div className={`mt-6 flex items-center gap-2 ${settings.showSearch === false ? 'hidden' : ''}`}>
-          <label
-            className={`${glassClass} flex-1 h-11 px-3.5 flex items-center gap-2.5 transition focus-within:ring-2`}
-            style={{ ...surfaceStyle, borderRadius: 'var(--radius-control)', '--tw-ring-color': settings.accent }}
-          >
-            <Search size={17} className={muted} aria-hidden />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t.searchPlaceholder}
-              aria-label={t.searchPlaceholder}
-              className={`w-full bg-transparent outline-none text-[15px] ${
-                isLight ? 'placeholder:text-slate-400' : 'placeholder:text-slate-500'
-              }`}
-            />
-            {search && (
-              <button onClick={() => setSearch('')} aria-label={t.clear} className={muted}>
-                <X size={16} />
-              </button>
-            )}
-          </label>
-        </div>
 
         {editMode && (
           <p className={`mt-4 text-[13px] ${muted}`}>{t.editHint}</p>
@@ -845,51 +956,32 @@ export default function App() {
             }`}
             style={{ marginBottom: 'var(--dock-space)' }}
           >
-            <div className="flex items-center justify-between px-3 pt-2 pb-1">
-              <span className="font-semibold text-[16px]">{t.running}</span>
-              <div className="flex items-center gap-1">
-                {openApps.length > 1 && (
+            {(() => {
+              const runningIds = new Set(openApps.map((a) => a.id));
+              const recent = recentIds
+                .filter((id) => !runningIds.has(id))
+                .map((id) => apps.find((a) => a.id === id))
+                .filter(Boolean);
+              const row = (app, running) => (
+                <li key={app.id} className="flex items-center gap-1 r-tile pr-1">
                   <button
-                    onClick={() => {
-                      setOpenApps([]);
-                      setActiveAppId(null);
-                    }}
-                    className="h-8 px-3 rounded-full text-[13px] font-medium"
-                    style={{ color: 'var(--bad)' }}
+                    onClick={() => (running ? (setActiveAppId(app.id), setShowSwitcher(false)) : launchApp(app))}
+                    className={`flex items-center gap-3 flex-1 min-w-0 text-left p-2 r-tile ${isLight ? 'hover:bg-slate-900/5' : 'hover:bg-white/5'}`}
                   >
-                    {t.closeAll}
-                  </button>
-                )}
-                <button
-                  onClick={() => setShowSwitcher(false)}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center ${isLight ? 'bg-slate-900/5' : 'bg-white/10'}`}
-                  aria-label={t.closeApp}
-                >
-                  <X size={16} />
-                </button>
-              </div>
-            </div>
-            {openApps.length === 0 ? (
-              <div className={`px-3 py-8 text-center text-[14px] ${muted}`}>{t.noRunningApps}</div>
-            ) : (
-              <ul className="py-1">
-                {openApps.map((app) => (
-                  <li key={app.id} className="flex items-center gap-1 r-tile pr-1">
-                    <button
-                      onClick={() => {
-                        setActiveAppId(app.id);
-                        setShowSwitcher(false);
-                      }}
-                      className={`flex items-center gap-3 flex-1 min-w-0 text-left p-2 r-tile ${
-                        isLight ? 'hover:bg-slate-900/5' : 'hover:bg-white/5'
-                      }`}
-                    >
-                      <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} size="sm" isLight={isLight} />
-                      <span className="min-w-0">
-                        <span className="block text-[15px] font-medium truncate">{app.name}</span>
-                        <span className={`block text-[12.5px] truncate ${muted}`}>{hostOf(app.localUrl)}</span>
+                    <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} size="sm" isLight={isLight} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-medium truncate">{app.name}</span>
+                      <span className={`block text-[12.5px] truncate ${muted}`}>
+                        {running ? hostOf(app.localUrl) : app.openMode === 'direct' ? t.recentOpensTab : hostOf(app.localUrl)}
                       </span>
-                    </button>
+                    </span>
+                    {running && (
+                      <span className="shrink-0 text-[11px] font-semibold px-2 h-5 rounded-full flex items-center" style={{ color: settings.accent, backgroundColor: `color-mix(in srgb, ${settings.accent} 15%, transparent)` }}>
+                        {t.runningBadge}
+                      </span>
+                    )}
+                  </button>
+                  {running && (
                     <button
                       onClick={() => closeRunningApp(app.id)}
                       className={`w-9 h-9 rounded-full flex items-center justify-center ${muted}`}
@@ -897,10 +989,66 @@ export default function App() {
                     >
                       <X size={17} />
                     </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+                  )}
+                </li>
+              );
+              const heading = (text, action) => (
+                <div className="flex items-center justify-between px-3 pt-3 pb-1">
+                  <span className={`text-[12px] font-semibold uppercase tracking-wide ${muted}`}>{text}</span>
+                  {action}
+                </div>
+              );
+              return (
+                <>
+                  <div className="flex items-center justify-between px-3 pt-2 pb-1">
+                    <span className="font-semibold text-[16px]">{t.running}</span>
+                    <button
+                      onClick={() => setShowSwitcher(false)}
+                      className={`w-8 h-8 rounded-full flex items-center justify-center ${isLight ? 'bg-slate-900/5' : 'bg-white/10'}`}
+                      aria-label={t.closeApp}
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                  <div className="max-h-[60dvh] overflow-y-auto">
+                    {openApps.length > 0 && (
+                      <>
+                        {heading(
+                          t.runningNow,
+                          openApps.length > 1 && (
+                            <button
+                              onClick={() => {
+                                setOpenApps([]);
+                                setActiveAppId(null);
+                              }}
+                              className="text-[13px] font-medium"
+                              style={{ color: 'var(--bad)' }}
+                            >
+                              {t.closeAll}
+                            </button>
+                          )
+                        )}
+                        <ul className="py-1">{openApps.map((app) => row(app, true))}</ul>
+                      </>
+                    )}
+                    {recent.length > 0 && (
+                      <>
+                        {heading(
+                          t.recentApps,
+                          <button onClick={clearRecent} className="text-[13px] font-medium" style={{ color: settings.accent }}>
+                            {t.clearRecent}
+                          </button>
+                        )}
+                        <ul className="py-1">{recent.map((app) => row(app, false))}</ul>
+                      </>
+                    )}
+                    {openApps.length === 0 && recent.length === 0 && (
+                      <div className={`px-3 py-8 text-center text-[14px] ${muted}`}>{t.noRecentApps}</div>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -978,6 +1126,12 @@ export default function App() {
             go?.();
           }}
           closeSignal={settingsCloseSignal}
+          onEditWidgets={() => {
+            setDraftSettings(null);
+            setShowSettings(false);
+            setEditMode(true);
+            window.scrollTo({ top: 0 });
+          }}
           onCancelClose={() => {
             pendingNav.current = null;
           }}
@@ -993,6 +1147,10 @@ export default function App() {
             loadAll();
           }}
         />
+      )}
+
+      {showGallery && (
+        <WidgetGallery widgets={widgets} onAdd={addWidget} onClose={() => setShowGallery(false)} t={t} isLight={isLight} accent={settings.accent} />
       )}
 
       {showHistory && (

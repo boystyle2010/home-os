@@ -9,6 +9,8 @@ import {
   FileText,
   Package,
   RefreshCw,
+  Eraser,
+  Loader2,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -26,6 +28,7 @@ import {
 } from 'lucide-react';
 import { ACCENT_PRESETS, APP_ICON_COLORS, APP_ICON_SHAPES, UI_STYLES, WALLPAPERS, appIconUrl } from '../constants';
 import { translations } from '../i18n';
+import { clearAppCache } from '../appCache';
 import AppIcon from './AppIcon';
 import { NavPreview } from './QuickNav';
 import { AppManagerCard, LanIpCard, NotificationsPage, WakeOnLanPage, useServerConfig } from './ServerSettings';
@@ -148,6 +151,7 @@ export default function SettingsView({
   onLock,
   onRefreshAll,
   closeSignal = 0,
+  onEditWidgets,
   onCancelClose,
   docked = false,
 }) {
@@ -739,12 +743,24 @@ export default function SettingsView({
               </Section>
 
               <Section title={t.homeWidgets} t={t} accent={accent}
-                changed={['showLabels', 'showClock', 'showHealth', 'showSearch'].some(isChanged)}>
+                changed={isChanged('showLabels')}>
                 <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`}>
+                  {onEditWidgets && (
+                    <button
+                      onClick={() => {
+                        if (dirty) setConfirmClose(true);
+                        else onEditWidgets();
+                      }}
+                      className="w-full px-4 py-3.5 flex items-center gap-3 text-left"
+                    >
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-[15px] font-medium">{t.editWidgets}</span>
+                        <span className={`block text-[13px] ${muted}`}>{t.editWidgetsHint}</span>
+                      </span>
+                      <ChevronRight size={18} className={muted} />
+                    </button>
+                  )}
                   {[
-                    ['showClock', t.showClockLabel],
-                    ['showHealth', t.showHealthLabel],
-                    ['showSearch', t.showSearchLabel],
                     ['showLabels', t.showLabelsLabel],
                   ].map(([k, label]) => (
                     <ToggleRow key={k} label={label} checked={draft[k] !== false} changed={isChanged(k)} accent={accent}
@@ -1162,6 +1178,7 @@ const newerThan = (a, b) => {
 function AboutPage({ t, health, isLight, accent, iconSrc, network, cardBg, rowDivider, muted }) {
   const [latest, setLatest] = useState(null); // { tag, url } | 'error' | null
   const [checking, setChecking] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const version = health?.version || 'dev';
   const isRelease = /^v?\d+\.\d+\.\d+/.test(version);
 
@@ -1239,7 +1256,7 @@ function AboutPage({ t, health, isLight, accent, iconSrc, network, cardBg, rowDi
           {build && ` · build ${build}`}
         </div>
 
-        <div className="mt-5">
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
           {hasUpdate ? (
             <a
               href={latest.url}
@@ -1270,7 +1287,22 @@ function AboutPage({ t, health, isLight, accent, iconSrc, network, cardBg, rowDi
                 : t.checkUpdates}
             </button>
           )}
+          <button
+            onClick={async () => {
+              setClearing(true);
+              await clearAppCache();
+            }}
+            disabled={clearing}
+            className={`inline-flex h-11 px-5 rounded-full items-center gap-2 text-[15px] font-medium border ${
+              isLight ? 'bg-white border-slate-900/10' : 'bg-white/[0.06] border-white/12'
+            }`}
+            title={t.clearCacheHint}
+          >
+            {clearing ? <Loader2 size={16} className="animate-spin" /> : <Eraser size={16} />}
+            {clearing ? t.clearingCache : t.clearCache}
+          </button>
         </div>
+        <p className={`mt-2.5 text-[12.5px] max-w-sm mx-auto ${muted}`}>{t.clearCacheHint}</p>
       </div>
 
       <div className={`liquid-glass border divide-y overflow-hidden text-[14px] ${cardBg} ${rowDivider}`}>

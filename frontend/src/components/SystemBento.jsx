@@ -29,7 +29,7 @@ function Gauge({ pct, color, isLight }) {
 
 const fmtPct = (v) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
 
-export default function SystemBento({ metrics, runningCount, isLight, surfaceStyle, t, onOpen }) {
+export default function SystemBento({ metrics, runningCount, isLight, surfaceStyle, t, onOpen, fluid = false }) {
   const glassClass = isLight ? 'liquid-glass-light border' : 'liquid-glass border';
   const hasTemp = metrics?.tempC > 0;
 
@@ -85,7 +85,9 @@ export default function SystemBento({ metrics, runningCount, isLight, surfaceSty
       title={onOpen ? t?.historyOpen : undefined}
       onClick={onOpen}
       onKeyDown={(e) => onOpen && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen())}
-      className={`${glassClass} grid grid-cols-2 sm:grid-cols-4 md:grid-cols-2 md:w-[360px] lg:w-[400px] gap-x-5 gap-y-3.5 px-4 py-3.5 ${onOpen ? 'cursor-pointer transition-transform active:scale-[0.985]' : ''}`}
+      className={`${glassClass} grid ${
+        fluid ? 'grid-cols-2 @min-[640px]:grid-cols-4 w-full' : 'grid-cols-2 sm:grid-cols-4 md:grid-cols-2 md:w-[360px] lg:w-[400px]'
+      } gap-x-5 gap-y-3.5 px-4 py-3.5 ${onOpen ? 'cursor-pointer transition-transform active:scale-[0.985]' : ''}`}
       style={surfaceStyle}
     >
       {items.map((it) => (

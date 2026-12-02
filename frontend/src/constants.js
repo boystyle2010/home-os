@@ -183,3 +183,38 @@ export function photoWallpaper(settings, base) {
     base,
   ].join(', ');
 }
+
+// Home-screen widgets (Settings key `widgets`: ordered [{ id, type, size, ...data }]).
+// Sizes: sm = half width on phones / a quarter on wide screens, md = full width on
+// phones / half on wide screens, lg = full width everywhere.
+export const WIDGET_TYPES = {
+  clock: { sizes: ['md', 'lg'], size: 'md', single: true },
+  system: { sizes: ['md', 'lg'], size: 'md', single: true },
+  search: { sizes: ['lg', 'md'], size: 'lg', single: true },
+  status: { sizes: ['sm', 'md'], size: 'sm', single: true },
+  calendar: { sizes: ['sm', 'md'], size: 'sm', single: true },
+  wol: { sizes: ['sm', 'md', 'lg'], size: 'md', single: true },
+  notes: { sizes: ['sm', 'md', 'lg'], size: 'sm', single: false },
+};
+
+// The widget list, built from the older show-clock / health / search switches
+// when it was never edited.
+export function widgetsOf(settings) {
+  if (Array.isArray(settings.widgets)) {
+    return settings.widgets.filter((w) => w && WIDGET_TYPES[w.type]).map((w) => ({
+      ...w,
+      size: WIDGET_TYPES[w.type].sizes.includes(w.size) ? w.size : WIDGET_TYPES[w.type].size,
+    }));
+  }
+  const list = [];
+  if (settings.showClock !== false) list.push({ id: 'clock', type: 'clock', size: 'md' });
+  if (settings.showHealth !== false) list.push({ id: 'system', type: 'system', size: 'md' });
+  if (settings.showSearch !== false) list.push({ id: 'search', type: 'search', size: 'lg' });
+  return list;
+}
+
+export const WIDGET_SPAN = {
+  sm: 'col-span-1',
+  md: 'col-span-2',
+  lg: 'col-span-2 md:col-span-4',
+};

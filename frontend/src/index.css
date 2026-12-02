@@ -295,3 +295,12 @@ body {
   line-height: 1;
   text-box: trim-both cap alphabetic;
 }
+
+/* Widgets wobble gently in edit mode (smaller angle than app icons: they are bigger). */
+@keyframes jiggle-soft {
+  0%, 100% { transform: rotate(-0.35deg); }
+  50% { transform: rotate(0.35deg); }
+}
+.animate-jiggle-soft { animation: jiggle-soft 0.32s ease-in-out infinite; }
+.no-motion .animate-jiggle-soft { animation: none; }
+@media (prefers-reduced-motion: reduce) { .animate-jiggle-soft { animation: none; } }

@@ -2,11 +2,10 @@
 
 Ideas agreed for upcoming Home OS releases. Items move to `CHANGELOG.md` when they ship.
 
-## Next release (after 0.6.0)
+## Next release (0.7)
 
-- **Widget editing** — rearrange, resize and remove the home-screen widgets (clock & weather, server health, search) directly on the home screen, the same way apps are edited.
-- **More widgets** — add new widgets from a widget gallery (ideas: per-container CPU/RAM, network throughput, uptime, calendar, notes, bookmarks, Wake-on-LAN shortcuts).
-- **Running → Recent** — turn the Running tab into "Recent": apps running in the background on top, then recently opened apps (kept across reloads and iOS closing the PWA), so the tab is never empty.
+- **AppManager Pro as a core app** — fixed *Apps* entry, seamless full-screen view, single sign-on, update badges on tiles, an "updates" widget and container actions in the edit sheet (uses AppManager's existing API tokens).
+- **More widgets** — per-container CPU/RAM, network throughput, uptime, bookmarks.
 
 ## To discuss: integration with OmniDrive Pro and AppManager Pro
 

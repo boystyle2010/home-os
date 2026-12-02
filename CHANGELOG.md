@@ -5,6 +5,20 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Widgets you can edit:** tap ✏️ and every widget gets a remove button and a toolbar to move it earlier / later and switch its size (S / M / L — half, full or wide). Changes save immediately. Settings → Home screen → *Edit widgets* jumps straight there.
+- **Widget gallery** (*Add widget* in edit mode) with four new widgets: **App status** (healthy apps vs. ones that need a look, tap to open), **Calendar** (today, or the month at M), **Wake-on-LAN** (one-tap wake for your saved devices) and **Notes** (saves itself; add as many as you like). Clock & weather, Server and Search are widgets too.
+- **Clear cache** button in Settings → About: reloads the newest Home OS on that device, keeping settings, pinned apps and PIN.
+
+### Changed
+- **Running → Recent:** the tab shows apps running in the background first, then recently opened apps (kept across reloads and iOS closing the home-screen app), with *Clear*; it is never empty any more.
+- Widgets sit in a 2-column grid on phones and a 4-column grid on wide screens; on desktop Clock and Server share a row as before.
+
+### Fixed
+- **The home-screen app no longer gets stuck on an old version:** it checks for a new service worker on start, every 30 minutes and whenever it comes back to the foreground, and when the server reports a new Home OS build it drops its caches and reloads once. The page, service worker and manifest are always revalidated (`Cache-Control: no-cache`); hashed assets are cached for a year.
+
 ## [0.6.2] - 2026-12-02
 
 ### Added

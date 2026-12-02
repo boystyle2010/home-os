@@ -574,10 +574,12 @@ func main() {
 		path := strings.TrimPrefix(r.URL.Path, "/")
 		if path != "" {
 			if _, err := fs.Stat(distFS, path); err == nil {
+				setStaticCacheHeaders(w, path)
 				fileServer.ServeHTTP(w, r)
 				return
 			}
 		}
+		setStaticCacheHeaders(w, "index.html")
 		r.URL.Path = "/"
 		fileServer.ServeHTTP(w, r)
 	})
@@ -615,4 +617,19 @@ func writeJSON(w http.ResponseWriter, status int, data any) {
 
 func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
+}
+
+// setStaticCacheHeaders keeps the home-screen app from getting stuck on an old
+// version: the page, the service worker and the manifest are always revalidated,
+// while content-hashed build assets can be cached for a year.
+func setStaticCacheHeaders(w http.ResponseWriter, path string) {
+	switch {
+	case strings.HasPrefix(path, "assets/"):
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	case path == "index.html", path == "sw.js", path == "sw-bypass.js", path == "registerSW.js",
+		path == "manifest.webmanifest", strings.HasPrefix(path, "workbox-"):
+		w.Header().Set("Cache-Control", "no-cache")
+	default:
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+	}
 }

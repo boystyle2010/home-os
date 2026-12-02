@@ -7,6 +7,9 @@ import '@fontsource/be-vietnam-pro/700.css';
 import '@fontsource-variable/bricolage-grotesque/wdth.css';
 import './index.css';
 import App from './App.jsx';
+import { startAppUpdates } from './appCache';
+
+startAppUpdates();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
