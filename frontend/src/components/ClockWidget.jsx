@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Droplets, MapPin, Sun } from 'lucide-react';
+import { useWeather } from '../weather';
+import { WeatherCard, WxIcon } from './WeatherWidget';
 
 function formatDate(now, format, lang) {
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
@@ -22,138 +24,6 @@ function weatherInfo(code, lang) {
   return { Icon: Cloud, kind: 'cloud', label: vi ? 'Nhiều mây' : 'Cloudy' };
 }
 
-function readCache(key) {
-  try {
-    return JSON.parse(localStorage.getItem(key) || 'null');
-  } catch {
-    return null;
-  }
-}
-function writeCache(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // storage unavailable
-  }
-}
-
-// Location from the device's time zone (e.g. "America/Denver" → Denver), used
-// when GPS isn't available — browsers only allow geolocation over HTTPS, so a
-// home-screen app opened via http://<lan-ip> never gets a position.
-async function timezoneLocation(lang) {
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-  if (!tz.includes('/')) return null;
-  const cached = readCache('homeos_tz_geo');
-  if (cached && cached.tz === tz && cached.lang === lang) return cached;
-  // Some engines report legacy zone names; map them to today's city names.
-  const legacy = { Saigon: 'Ho Chi Minh City', Calcutta: 'Kolkata', Katmandu: 'Kathmandu', Rangoon: 'Yangon', Kiev: 'Kyiv', Ulan_Bator: 'Ulaanbaatar' };
-  const last = tz.split('/').pop();
-  const city = (legacy[last] || last).replace(/_/g, ' ');
-  const r = await fetch(
-    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&format=json&language=${lang === 'vi' ? 'vi' : 'en'}`
-  );
-  const d = await r.json();
-  const hit = d?.results?.[0];
-  if (!hit) return null;
-  const loc = { tz, lang, lat: hit.latitude, lon: hit.longitude, name: hit.name };
-  writeCache('homeos_tz_geo', loc);
-  return loc;
-}
-
-// City name for a GPS position (keyless reverse geocoding). Cached per ~1 km
-// cell so moving around the house never refetches.
-async function placeName(lat, lon, lang) {
-  const key = `${lat.toFixed(2)},${lon.toFixed(2)},${lang}`;
-  const cached = readCache('homeos_gps_place');
-  if (cached && cached.key === key) return cached.name;
-  const r = await fetch(
-    `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=${lang === 'vi' ? 'vi' : 'en'}`
-  );
-  const d = await r.json();
-  const name = d?.city || d?.locality || d?.principalSubdivision || '';
-  if (name) writeCache('homeos_gps_place', { key, name });
-  return name;
-}
-
-// "Hà Nội, Hanoi, Vietnam" (a city picked in Settings) → "Hà Nội".
-// Administrative prefixes ("Thành phố Hồ Chí Minh", "City of London") are dropped.
-const shortPlace = (name) =>
-  (name || '')
-    .split(',')[0]
-    .trim()
-    .replace(/^(Thành phố|Thị xã|Tỉnh|Quận|Huyện|City of)\s+/i, '');
-
-// Weather from Open-Meteo (no key). Location: the city chosen in Settings,
-// else the device location, else the device's time zone.
-function useWeather({ weatherEnabled = true, weatherUnit = 'c', weatherCity = null, lang = 'vi' }) {
-  const [weather, setWeather] = useState(null);
-  const lat = weatherCity?.lat;
-  const lon = weatherCity?.lon;
-  const cityName = weatherCity?.name;
-  useEffect(() => {
-    if (!weatherEnabled) {
-      setWeather(null);
-      return undefined;
-    }
-    let cancelled = false;
-    const fetchWeather = (la, lo, place) => {
-      fetch(
-        `https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto&temperature_unit=${
-          weatherUnit === 'f' ? 'fahrenheit' : 'celsius'
-        }`
-      )
-        .then((r) => r.json())
-        .then(async (d) => {
-          if (cancelled || !d?.current) return;
-          const round = (v) => (v != null ? Math.round(v) : null);
-          const base = {
-            temp: Math.round(d.current.temperature_2m),
-            code: d.current.weather_code,
-            feels: round(d.current.apparent_temperature),
-            humidity: round(d.current.relative_humidity_2m),
-            hi: round(d.daily?.temperature_2m_max?.[0]),
-            lo: round(d.daily?.temperature_2m_min?.[0]),
-          };
-          const name = typeof place === 'function' ? await place().catch(() => '') : place;
-          if (!cancelled) setWeather({ ...base, place: shortPlace(name) });
-        })
-        .catch(() => {});
-    };
-    const byTimezone = () =>
-      timezoneLocation(lang)
-        .then((loc) => {
-          if (loc && !cancelled) fetchWeather(loc.lat, loc.lon, loc.name);
-        })
-        .catch(() => {});
-    const load = () => {
-      if (lat != null && lon != null) {
-        fetchWeather(lat, lon, cityName);
-      } else if (window.isSecureContext && navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const { latitude, longitude } = pos.coords;
-            // GPS city name, else the time-zone city as a rough label.
-            fetchWeather(latitude, longitude, () =>
-              placeName(latitude, longitude, lang).catch(() => '').then((n) => n || timezoneLocation(lang).then((l) => l?.name || ''))
-            );
-          },
-          byTimezone,
-          { timeout: 5000, maximumAge: 30 * 60 * 1000 }
-        );
-      } else {
-        byTimezone();
-      }
-    };
-    load();
-    const timer = setInterval(() => !document.hidden && load(), 30 * 60 * 1000);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, [weatherEnabled, weatherUnit, lat, lon, cityName, lang]);
-  return weather;
-}
-
 // Horizontal distance from an element's box edge to the first ink pixel of its
 // first character (the glyph's left side bearing), measured with canvas in the
 // element's own font. Big display digits have a much larger bearing than the
@@ -172,9 +42,8 @@ function inkOffset(el) {
   return -m.actualBoundingBoxLeft; // > 0: ink starts to the right of the box edge
 }
 
-export default function ClockWidget({ settings, isLight, wide = false }) {
+function ClockFace({ settings, isLight, wide = false, weather }) {
   const [now, setNow] = useState(() => new Date());
-  const weather = useWeather(settings);
   const dateRef = useRef(null);
   const faceRef = useRef(null);
   const [inkShift, setInkShift] = useState(0);
@@ -223,7 +92,7 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
       {wx && (
         <span className="flex items-center gap-1.5 shrink-0" title={wx.label}>
           <span className="w-1 h-1 rounded-full bg-current opacity-50" aria-hidden />
-          <wx.Icon size={16} strokeWidth={2} className={`wx-anim wx-${wx.kind}`} aria-hidden />
+          <WxIcon code={weather.code} day={weather.isDay !== false} size={17} />
           <span className="tabular-nums">{weather.temp}°</span>
           <span className="hidden sm:inline opacity-70">{wx.label}</span>
           {weather.place && <span className="hidden md:inline opacity-70">· {weather.place}</span>}
@@ -282,7 +151,7 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
           )}
           {wx && (
             <div className="flex items-center gap-1.5 text-[14px] font-medium opacity-75" title={wx.label}>
-              <wx.Icon size={16} strokeWidth={2} className={`wx-anim wx-${wx.kind}`} aria-hidden />
+              <WxIcon code={weather.code} day={weather.isDay !== false} size={17} />
               <span className="tabular-nums">{weather.temp}°</span>
               <span className="opacity-80">{wx.label}</span>
               {weather.hi != null && (
@@ -318,10 +187,10 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
         </div>
       )}
       <div className={`flex items-center gap-1.5 ${wide ? 'justify-start' : 'justify-end'}`}>
-        <wx.Icon
-          strokeWidth={1.8}
-          className={`wx-anim wx-${wx.kind} opacity-90 shrink-0 ${crowded ? 'w-[22px] h-[22px]' : 'w-[30px] h-[30px] @max-[350px]:w-6 @max-[350px]:h-6'}`}
-          aria-hidden
+        <WxIcon
+          code={weather.code}
+          day={weather.isDay !== false}
+          className={crowded ? 'w-[24px] h-[24px]' : 'w-[34px] h-[34px] @max-[350px]:w-7 @max-[350px]:h-7'}
         />
         <span
           className={`font-display leading-none font-medium tabular-nums tracking-tight ${
@@ -418,10 +287,10 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
         {wx && (
           <div data-wx className="min-w-0 flex flex-col items-end text-right pb-[0.3rem]">
             <div className="flex items-center gap-1.5">
-              <wx.Icon
-                strokeWidth={1.8}
-                className={`wx-anim wx-${wx.kind} opacity-90 shrink-0 ${crowded ? 'w-5 h-5' : 'w-6 h-6 @max-[350px]:w-5 @max-[350px]:h-5'}`}
-                aria-hidden
+              <WxIcon
+                code={weather.code}
+                day={weather.isDay !== false}
+                className={crowded ? 'w-[22px] h-[22px]' : 'w-[28px] h-[28px] @max-[350px]:w-6 @max-[350px]:h-6'}
               />
               <span
                 className={`font-display leading-none font-medium tabular-nums tracking-tight ${
@@ -456,6 +325,59 @@ export default function ClockWidget({ settings, isLight, wide = false }) {
           </div>
         )}
       </div>
+    </section>
+  );
+}
+
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// Clock & weather widget. S = a small glass tile (time, date, weather),
+// M = the big clock with weather beside it, L = M plus the next hours' forecast.
+export default function ClockWidget({ settings, isLight, wide = false, size = 'md', onFix, ready = true, glassClass = '', surfaceStyle, t }) {
+  const weather = useWeather(settings, onFix, ready);
+  if (size === 'sm') return <SmallClock settings={settings} weather={weather} glassClass={glassClass} surfaceStyle={surfaceStyle} />;
+  // At L the forecast card below shows the weather, so the clock stands alone.
+  const face = <ClockFace settings={settings} isLight={isLight} wide={wide} weather={size === 'lg' ? null : weather} />;
+  if (size !== 'lg' || !weather) return face;
+  // L: the clock plus the Apple-style forecast card.
+  return (
+    <div className="space-y-3">
+      {face}
+      <WeatherCard weather={weather} size="md" lang={settings.lang} use24h={settings.use24h} t={t || {}} />
+    </div>
+  );
+}
+
+function SmallClock({ settings, weather, glassClass, surfaceStyle }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const locale = settings.lang === 'vi' ? 'vi-VN' : 'en-US';
+  const h = now.getHours();
+  const hh = String(settings.use24h ? h : h % 12 || 12).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const date = cap(new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' }).format(now));
+  const wx = weather ? weatherInfo(weather.code, settings.lang) : null;
+  return (
+    <section data-clock data-size="sm" className={`${glassClass} h-full p-3.5 flex flex-col justify-between gap-1.5`} style={surfaceStyle} aria-label={`${hh}:${mm}, ${date}`}>
+      <div className="text-[12.5px] font-semibold opacity-70 truncate">{date}</div>
+      <div className="font-display text-[42px] leading-none font-semibold tabular-nums tracking-tight whitespace-nowrap">
+        {hh}
+        <span className="clock-colon opacity-45" data-off={now.getSeconds() % 2 === 1}>:</span>
+        {mm}
+        {!settings.use24h && <span className="text-[12px] font-sans font-semibold opacity-60 ml-1">{h >= 12 ? 'PM' : 'AM'}</span>}
+      </div>
+      {wx ? (
+        <div className="flex items-center gap-1.5 text-[13px] font-medium min-w-0">
+          <WxIcon code={weather.code} day={weather.isDay !== false} size={17} />
+          <span className="tabular-nums font-semibold">{weather.temp}°</span>
+          {weather.place && <span className="truncate opacity-60">{weather.place}</span>}
+        </div>
+      ) : (
+        <div className="h-[19px]" aria-hidden />
+      )}
     </section>
   );
 }

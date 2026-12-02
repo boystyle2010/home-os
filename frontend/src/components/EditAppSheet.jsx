@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { ExternalLink, X } from 'lucide-react';
 import AppIcon from './AppIcon';
 import IconPicker from './IconPicker';
+import { AppManagerActions } from './AppManagerUI';
+import { BuiltinAppIcon } from './PimWidgets';
 
 
-export default function EditAppSheet({ app, health, appManagerUrl, onSave, onRemove, onClose, settings, t, isLight }) {
+export default function EditAppSheet({ app, health, appManagerUrl, onOpenManager, onSave, onRemove, onClose, settings, t, isLight }) {
+  const builtin = app.openMode === 'builtin';
   const [form, setForm] = useState({
     name: app.name || '',
     groupName: app.groupName || '',
@@ -27,7 +30,7 @@ export default function EditAppSheet({ app, health, appManagerUrl, onSave, onRem
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!form.name.trim()) return setError(t.nameRequired);
+    if (!builtin && !form.name.trim()) return setError(t.nameRequired);
     if (!validUrl(form.localUrl) || !validUrl(form.tunnelUrl)) return setError(t.urlInvalid);
     setSaving(true);
     const ok = await onSave({ ...app, ...form, localUrl: form.localUrl.trim(), tunnelUrl: form.tunnelUrl.trim() });
@@ -53,7 +56,11 @@ export default function EditAppSheet({ app, health, appManagerUrl, onSave, onRem
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <AppIcon name={form.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size="sm" />
+            {builtin ? (
+              <BuiltinAppIcon kind={app.id === 'hos-notes' ? 'notes' : 'calendar'} size="sm" lang={settings.lang} isLight={isLight} />
+            ) : (
+              <AppIcon name={form.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size="sm" />
+            )}
             <div className="text-[17px] font-semibold truncate">{t.editApp}</div>
           </div>
           <button
@@ -86,7 +93,7 @@ export default function EditAppSheet({ app, health, appManagerUrl, onSave, onRem
                   : t.notChecked}
               </span>
             </span>
-            {appManagerUrl && app.containerId && (
+            {appManagerUrl && app.containerId && !app.container && (
               <a
                 href={appManagerUrl}
                 target="_blank"
@@ -100,6 +107,13 @@ export default function EditAppSheet({ app, health, appManagerUrl, onSave, onRem
             )}
           </div>
         )}
+
+        {!builtin && app.core !== 'apps' && (
+          <AppManagerActions app={app} t={t} isLight={isLight} accent={settings.accent} onOpenManager={(o) => (onClose(), onOpenManager?.(o))} />
+        )}
+        {app.core === 'apps' && <p className={`text-[13px] leading-snug ${muted}`}>{t.amCoreHint}</p>}
+        {!builtin && (
+        <>
 
         <label className="block">
           <span className={`block text-[13px] mb-1 ${muted}`}>{t.appName}</span>
@@ -148,6 +162,8 @@ export default function EditAppSheet({ app, health, appManagerUrl, onSave, onRem
           isLight={isLight}
           muted={muted}
         />
+        </>
+        )}
         <Choice
           label={t.tileSize}
           value={form.tileSize}
@@ -160,6 +176,7 @@ export default function EditAppSheet({ app, health, appManagerUrl, onSave, onRem
           isLight={isLight}
           muted={muted}
         />
+        {!builtin && (
         <IconPicker
           value={form.icon}
           onChange={(icon) => setForm((f) => ({ ...f, icon }))}
@@ -169,6 +186,7 @@ export default function EditAppSheet({ app, health, appManagerUrl, onSave, onRem
           isLight={isLight}
           t={t}
         />
+        )}
 
         {error && (
           <div className="text-[14px] font-medium" style={{ color: 'var(--bad)' }}>

@@ -5,7 +5,8 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 ## Current state
 
-- Latest release: **0.6.3** (widgets you can edit + gallery, Running → Recent,
+- Latest release: **0.6.5**. 0.7 work is in `CHANGELOG.md` → Unreleased (not released yet).
+- Previous notes: latest was **0.6.3** (widgets you can edit + gallery, Running → Recent,
   PWA cache fixes). Previous: 0.6.2, 0.6.1, 0.6.0, 0.5.x.
 - `main` is the release branch. Work happens on a feature branch, is pushed,
   then fast-forwarded to `main` (the owner allowed direct commits to `main`).
@@ -59,7 +60,35 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
   `page.route`. Check: dock tabs, Settings save/discard, weather, widgets
   edit/add/resize/move, Recent, cache purge, clock alignment.
 
-## Next: 0.7 — AppManager Pro as a core app (agreed plan: "level 2")
+## 0.7 — what exists now (2026-12-02)
+
+- Backend: `internal/db/pim.go` (tables `cal_events`, `notes`; validation; backup includes them),
+  `cmd/server/pim.go` (`/api/calendar/events`, `/api/notes` CRUD), `internal/appmanager`
+  (Bearer-token client, 60 s status cache, actions start/stop/restart/update/check, jobs),
+  `cmd/server/appmanager.go` (`coreOf()` = label `homeos.core: apps` or AppManager name/image;
+  `/api/appmanager/status|apps/{name}/{action}|jobs/{id}`). The token is in `serverconf`
+  (`appManagerToken`), removed from every browser answer by `Config.Public()`; an empty token in
+  PUT keeps the saved one, `clearAppManagerToken: true` removes it. `/api/apps` now returns
+  `container` (live container name) and `core`; the core app is added even when not pinned and is
+  hidden from Discover.
+- Frontend: `weather.js` (cache, retries, GPS rules, shared `weatherFix` setting), `lunar.js`
+  (Hồ Ngọc Đức algorithm, UTC+7), `pim.js` (shared store + repeat expansion incl. lunar-yearly),
+  `PimWidgets.jsx` (Calendar / Notes widgets, `BuiltinAppIcon`), `BuiltinApps.jsx` (Calendar and
+  Notes apps), `WeatherWidget.jsx` (`WeatherCard`, animated `WxIcon`, `WxFx` effects; CSS at the end
+  of `index.css`), `AppManagerUI.jsx` (status hook, Updates widget, edit-sheet actions).
+  Built-in apps are rows in `apps` with ids `hos-calendar` / `hos-notes` and `openMode: builtin`.
+  Widget variants: `WIDGET_TYPES[type].variants` + `variantSize` (calendar S: date/month,
+  weather M: hourly/week).
+- AppManager side (repo `appmanager-pro`, `RELEASE_NOTES_NEXT.md`): `?embed=homeos&theme&accent&lang`
+  (`templates/_embed.html`, kept through the login page), `?app=<container>` deep link,
+  postMessage `homeos:ready|close|changed`, optional `EMBED_ORIGINS`.
+- Tested in the sandbox: Go tests, a real AppManager (uvicorn) behind an nginx container named
+  `appmanager-pro` with real dockerd (core detection, token status, restart through Home OS,
+  embed + back button + deep link), Playwright screenshots 390×844. Not tested: iPhone PWA GPS
+  prompt behaviour, the owner's CasaOS server.
+- Open: SSO between Home OS and AppManager, note picker for the Notes widget, event reminders.
+
+## Original plan: 0.7 — AppManager Pro as a core app (agreed plan: "level 2")
 
 Both companion apps keep their own containers; Home OS treats them as built-in.
 Repositories: `boystyle2010/appmanager-pro` (Python/FastAPI) and

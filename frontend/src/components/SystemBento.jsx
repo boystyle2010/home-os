@@ -29,7 +29,7 @@ function Gauge({ pct, color, isLight }) {
 
 const fmtPct = (v) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
 
-export default function SystemBento({ metrics, runningCount, isLight, surfaceStyle, t, onOpen, fluid = false }) {
+export default function SystemBento({ metrics, runningCount, isLight, surfaceStyle, t, onOpen, fluid = false, size = 'md' }) {
   const glassClass = isLight ? 'liquid-glass-light border' : 'liquid-glass border';
   const hasTemp = metrics?.tempC > 0;
 
@@ -76,6 +76,60 @@ export default function SystemBento({ metrics, runningCount, isLight, surfaceSty
           color: 'var(--ok)',
         },
   ];
+
+  const clickable = {
+    'aria-label': t?.serverHealth || 'Server health',
+    role: onOpen ? 'button' : undefined,
+    tabIndex: onOpen ? 0 : undefined,
+    title: onOpen ? t?.historyOpen : undefined,
+    onClick: onOpen,
+    onKeyDown: (e) => onOpen && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen()),
+    style: surfaceStyle,
+    'data-size': size,
+  };
+  const press = onOpen ? 'cursor-pointer transition-transform active:scale-[0.985]' : '';
+
+  // S: a small tile with the four numbers.
+  if (size === 'sm') {
+    return (
+      <section {...clickable} className={`${glassClass} h-full grid grid-cols-2 gap-x-2 gap-y-2.5 p-3.5 ${press}`}>
+        {items.map((it) => (
+          <div key={it.key} className="min-w-0 leading-tight">
+            <div className="text-[11.5px] font-semibold opacity-55 truncate">{it.label}</div>
+            <div className="font-display text-[21px] font-semibold tabular-nums" style={{ color: it.color === 'var(--ok)' ? undefined : it.color }}>
+              {it.value}
+            </div>
+            <div className="mt-1 h-[3px] rounded-full overflow-hidden" style={{ background: isLight ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.1)' }}>
+              <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(3, it.pct))}%`, background: it.color }} />
+            </div>
+          </div>
+        ))}
+      </section>
+    );
+  }
+
+  // L: one row per metric with a bar and the details.
+  if (size === 'lg') {
+    return (
+      <section {...clickable} className={`${glassClass} w-full px-4 py-3.5 grid grid-cols-1 @min-[640px]:grid-cols-2 gap-x-6 gap-y-3 ${press}`}>
+        {items.map((it) => (
+          <div key={it.key} className="flex items-center gap-3 min-w-0">
+            <Gauge pct={it.pct} color={it.color} isLight={isLight} />
+            <div className="flex-1 min-w-0">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[14px] font-semibold">{it.label}</span>
+                <span className="font-display text-[18px] font-semibold tabular-nums">{it.value}</span>
+              </div>
+              <div className="mt-1 h-[5px] rounded-full overflow-hidden" style={{ background: isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.08)' }}>
+                <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(2, it.pct))}%`, background: it.color, transition: 'width .6s ease' }} />
+              </div>
+              <div className="mt-1 text-[12px] opacity-55 truncate tabular-nums">{it.detail}</div>
+            </div>
+          </div>
+        ))}
+      </section>
+    );
+  }
 
   return (
     <section

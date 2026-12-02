@@ -6,7 +6,8 @@ Hand-off notes for the next work session (state, release steps, rules, 0.7 plan)
 
 ## Next release (0.7)
 
-- **AppManager Pro as a core app** — fixed *Apps* entry, seamless full-screen view, single sign-on, update badges on tiles, an "updates" widget and container actions in the edit sheet (uses AppManager's existing API tokens).
+- Done on the branch (see `CHANGELOG.md` → Unreleased): AppManager Pro as a core app (seamless view, update badges, Updates widget, container actions), Calendar and Notes apps + widgets + grid icons, Apple-style Weather widget with effects, weather / GPS fixes.
+- Still open for 0.7: **single sign-on** between Home OS and AppManager (today AppManager asks for its own login once inside the frame), a picker to pin one specific note to a Notes widget, event reminders (Bark).
 - **More widgets** — per-container CPU/RAM, network throughput, uptime, bookmarks.
 
 ## To discuss: integration with OmniDrive Pro and AppManager Pro

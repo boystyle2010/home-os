@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/boystyle2010/home-os/internal/appmanager"
 	"github.com/boystyle2010/home-os/internal/auth"
 	"github.com/boystyle2010/home-os/internal/config"
 	"github.com/boystyle2010/home-os/internal/db"
@@ -87,6 +88,7 @@ func main() {
 			c.Icon = "di:" + slug
 		}
 	}
+	amClient := appmanager.New()
 	netDetector := network.NewDetector()
 	sysCollector := system.NewCollector()
 	proxyHandler := proxy.NewHandler(func(appID string) (string, error) {
@@ -188,15 +190,25 @@ func main() {
 	// 2b. Server-side configuration (LAN IP, notifications, Wake-on-LAN, AppManager)
 	mux.HandleFunc("GET /api/server/config", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{
-			"config":   serverConf.Get(),
+			"config":   serverConf.Get().Public(),
 			"envLanIp": os.Getenv("HOMEOS_LAN_IP"),
 		})
 	}))
 	mux.HandleFunc("PUT /api/server/config", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
-		var body serverconf.Config
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		var in struct {
+			serverconf.Config
+			ClearAppManagerToken bool `json:"clearAppManagerToken"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid json")
 			return
+		}
+		body := in.Config
+		// The browser never gets the token back: an empty field keeps the saved one.
+		if in.ClearAppManagerToken {
+			body.AppManagerToken = ""
+		} else if body.AppManagerToken == "" {
+			body.AppManagerToken = serverConf.Get().AppManagerToken
 		}
 		saved, err := serverConf.Save(body)
 		if err != nil {
@@ -205,7 +217,8 @@ func main() {
 		}
 		ip, _ := lanIPSource()
 		dockerClient.SetLanIP(ip)
-		writeJSON(w, http.StatusOK, map[string]any{"config": saved, "envLanIp": os.Getenv("HOMEOS_LAN_IP")})
+		amClient.Invalidate()
+		writeJSON(w, http.StatusOK, map[string]any{"config": saved.Public(), "envLanIp": os.Getenv("HOMEOS_LAN_IP")})
 	}))
 
 	// 3. Apps CRUD & Reorder
@@ -238,6 +251,8 @@ func main() {
 			}
 			existingIDs[c.ID] = true
 			app.State = c.State
+			app.Container = c.RawName
+			app.Core = coreOf(*c)
 			changed := false
 			if c.ID != app.ContainerID {
 				app.ContainerID = c.ID // container was recreated (e.g. updated)
@@ -263,6 +278,16 @@ func main() {
 		}
 
 		for _, c := range containers {
+			// AppManager Pro is a core app: always on the home screen.
+			if !c.AutoEnabled && !existingIDs[c.ID] && coreOf(c) != "" && !c.Hidden && c.LocalURL != "" {
+				savedApps = append(savedApps, db.App{
+					ID: c.ID, Name: c.Name, ContainerID: c.ID, GroupName: c.GroupName, Icon: c.Icon,
+					LocalURL: c.LocalURL, TunnelURL: c.TunnelURL, OpenMode: "proxy", TileSize: "1x1",
+					State: c.State, ManagedBy: "core", Container: c.RawName, Core: coreOf(c),
+				})
+				existingIDs[c.ID] = true
+				continue
+			}
 			if c.AutoEnabled && !existingIDs[c.ID] {
 				savedApps = append(savedApps, db.App{
 					ID:          c.ID,
@@ -276,6 +301,8 @@ func main() {
 					TileSize:    "1x1",
 					State:       c.State,
 					ManagedBy:   "docker-label",
+					Container:   c.RawName,
+					Core:        coreOf(c),
 				})
 			}
 		}
@@ -409,6 +436,23 @@ func main() {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 
+	// 3a. AppManager Pro (core app): update badges, updates widget, container actions.
+	registerAppManager(mux, authMgr.Protect, amClient, func(ctx context.Context) string {
+		if u := serverConf.Get().AppManagerURL; u != "" {
+			return u
+		}
+		apps, _ := buildApps(ctx)
+		for _, a := range apps {
+			if a.Core == "apps" && a.LocalURL != "" {
+				return strings.TrimRight(a.LocalURL, "/")
+			}
+		}
+		return ""
+	}, func() string { return serverConf.Get().AppManagerToken })
+
+	// 3b. Calendar & Notes (built-in apps)
+	registerPIM(mux, authMgr.Protect, database)
+
 	// 4. UI Settings
 	mux.HandleFunc("GET /api/settings", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		raw, err := db.GetSettingsJSON(database)
@@ -491,7 +535,8 @@ func main() {
 					}
 				}
 			}
-			if pinned[c.ID] || c.AutoEnabled || c.Hidden {
+			// Core apps (AppManager Pro) are always on the home screen already.
+			if pinned[c.ID] || c.AutoEnabled || c.Hidden || (coreOf(c) != "" && c.LocalURL != "") {
 				continue
 			}
 			if c.PublicPort > 0 || c.LocalURL != "" {

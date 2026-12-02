@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Loader2, LocateFixed, MapPin, Search } from 'lucide-react';
+import { Loader2, LocateFixed, MapPin, Navigation, Search } from 'lucide-react';
+import { canUseGps, locateNow } from '../weather';
 
 // Weather options inside Settings → Clock & Date. Changes go to the draft like
 // every other UI setting (previewed live, saved with the Save bar).
@@ -7,6 +8,7 @@ export default function WeatherSettings({ draft, update, t, isLight, accent, car
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [locating, setLocating] = useState('');
   const field = isLight ? 'bg-slate-900/[0.04] border-slate-900/10' : 'bg-white/[0.06] border-white/12';
 
   useEffect(() => {
@@ -66,6 +68,35 @@ export default function WeatherSettings({ draft, update, t, isLight, accent, car
                 </button>
               )}
             </div>
+            {!draft.weatherCity && (
+              <div className="flex items-start gap-3">
+                <p className={`flex-1 text-[12.5px] leading-snug ${muted}`}>
+                  {draft.weatherFix?.name ? `${t.weatherSavedFix}: ${draft.weatherFix.name}. ` : ''}
+                  {canUseGps() ? t.weatherGpsHelp : t.weatherGpsInsecure}
+                </p>
+                {canUseGps() && (
+                  <button
+                    type="button"
+                    disabled={locating === 'busy'}
+                    onClick={async () => {
+                      setLocating('busy');
+                      try {
+                        const fix = await locateNow(draft.lang);
+                        update({ weatherFix: fix });
+                        setLocating('');
+                      } catch {
+                        setLocating('error');
+                      }
+                    }}
+                    className={`shrink-0 h-9 px-3 rounded-full text-[13px] font-semibold flex items-center gap-1.5 ${isLight ? 'glass-pill-light' : 'glass-pill'}`}
+                    style={{ color: locating === 'error' ? 'var(--bad)' : accent }}
+                  >
+                    {locating === 'busy' ? <Loader2 size={14} className="animate-spin" /> : <Navigation size={14} />}
+                    {locating === 'error' ? t.weatherLocateFailed : t.weatherLocate}
+                  </button>
+                )}
+              </div>
+            )}
             <label className={`h-11 px-3.5 r-control border flex items-center gap-2 focus-within:ring-2 ${field}`} style={{ '--tw-ring-color': accent }}>
               {loading ? <Loader2 size={16} className={`animate-spin ${muted}`} /> : <Search size={16} className={muted} />}
               <input

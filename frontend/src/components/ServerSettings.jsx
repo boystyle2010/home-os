@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Loader2, Plus, Power, Send, Trash2 } from 'lucide-react';
+import { loadAppManager } from './AppManagerUI';
 
 // Server-side settings (stored by the backend, saved immediately — not part of
 // the UI draft / Save bar): LAN IP, notifications, Wake-on-LAN, AppManager.
@@ -138,29 +139,96 @@ export function LanIpCard({ server, accent, isLight, t, onSaved }) {
 export function AppManagerCard({ server, accent, isLight, t }) {
   const s = useStyles(isLight);
   const [value, setValue] = useState('');
+  const [token, setToken] = useState('');
   const [state, run] = useSaver(server, t);
+  const [status, setStatus] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const check = async () => {
+    setChecking(true);
+    const d = await loadAppManager(true);
+    setStatus(d);
+    setChecking(false);
+  };
   useEffect(() => {
     if (server.conf) setValue(server.conf.appManagerUrl || '');
   }, [server.conf]);
+  useEffect(() => {
+    if (server.conf?.appManagerTokenSet) check();
+  }, [server.conf?.appManagerTokenSet]);
   if (!server.conf) return null;
+  const tokenSet = server.conf.appManagerTokenSet;
   return (
-    <div className={s.card}>
+    <div className={s.card} data-am-card>
       <div>
         <div className="text-[15px] font-medium">AppManager Pro</div>
         <p className={`text-[13px] mt-0.5 ${s.muted}`}>{t.appManagerHelp}</p>
       </div>
-      <input
-        className={s.field}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        placeholder={`http://${window.location.hostname}:8098`}
-        inputMode="url"
-        autoCapitalize="off"
-        autoCorrect="off"
-        spellCheck={false}
-        aria-label="AppManager Pro"
+      <label className="block">
+        <span className={`block text-[13px] mb-1 ${s.muted}`}>{t.amAddress}</span>
+        <input
+          className={s.field}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder={status?.url || `http://${window.location.hostname}:8098`}
+          inputMode="url"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-label={t.amAddress}
+        />
+        <span className={`block text-[12.5px] mt-1 ${s.muted}`}>{t.amAddressHelp}</span>
+      </label>
+      <label className="block">
+        <span className={`block text-[13px] mb-1 ${s.muted}`}>{t.amToken}</span>
+        <input
+          className={s.field}
+          type="password"
+          value={token}
+          onChange={(e) => setToken(e.target.value)}
+          placeholder={tokenSet ? t.amTokenSaved : 'amp_…'}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          autoComplete="off"
+          aria-label={t.amToken}
+        />
+        <span className={`block text-[12.5px] mt-1 ${s.muted}`}>{t.amTokenHelp}</span>
+      </label>
+      {status && (status.configured || tokenSet) && (
+        <p className="text-[13px] leading-snug" style={{ color: status.ok ? 'var(--ok)' : 'var(--warn)' }} data-am-status>
+          {status.ok ? t.amConnected.replace('{v}', status.version || '?').replace('{n}', status.apps.length).replace('{u}', status.updates) : status.error}
+        </p>
+      )}
+      <SaveRow
+        state={state}
+        accent={accent}
+        t={t}
+        onSave={() =>
+          run({ ...server.conf, appManagerUrl: value, appManagerToken: token }, () => {
+            setToken('');
+            check();
+          })
+        }
+        extra={
+          <>
+            {tokenSet && (
+              <button className={s.ghost} onClick={check} disabled={checking}>
+                {checking && <Loader2 size={14} className="animate-spin" />}
+                {t.amTest}
+              </button>
+            )}
+            {tokenSet && (
+              <button
+                className={s.ghost}
+                style={{ color: 'var(--bad)' }}
+                onClick={() => run({ ...server.conf, appManagerUrl: value, clearAppManagerToken: true }, () => setStatus(null))}
+              >
+                {t.amRemoveToken}
+              </button>
+            )}
+          </>
+        }
       />
-      <SaveRow state={state} accent={accent} t={t} onSave={() => run({ ...server.conf, appManagerUrl: value })} />
     </div>
   );
 }

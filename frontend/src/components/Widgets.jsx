@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  ArrowUpCircle,
   CalendarDays,
+  CalendarRange,
   Check,
   ChevronDown,
   ChevronUp,
+  CloudSun,
   Clock,
   Cpu,
   HeartPulse,
@@ -20,20 +23,24 @@ import { useServerConfig } from './ServerSettings';
 
 export const WIDGET_META = {
   clock: { Icon: Clock, color: '#38bdf8' },
+  weather: { Icon: CloudSun, color: '#60a5fa' },
   system: { Icon: Cpu, color: '#34d399' },
   search: { Icon: Search, color: '#94a3b8' },
   status: { Icon: HeartPulse, color: '#f472b6' },
   calendar: { Icon: CalendarDays, color: '#f87171' },
   wol: { Icon: Power, color: '#fbbf24' },
   notes: { Icon: StickyNote, color: '#facc15' },
+  updates: { Icon: ArrowUpCircle, color: '#38bdf8' },
 };
 
 const SIZE_LABEL = { sm: 'S', md: 'M', lg: 'L' };
 
 // Wraps a widget on the home screen. In edit mode the widget stops reacting to
 // taps and shows remove / move / resize controls.
-export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onMove, onResize, t, isLight, children, label }) {
+export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onMove, onResize, onVariant, t, isLight, children, label }) {
   const sizes = WIDGET_TYPES[widget.type].sizes;
+  const variants = WIDGET_TYPES[widget.type].variants;
+  const variant = widget.variant || variants?.[0];
   const btn = `w-8 h-8 rounded-full flex items-center justify-center disabled:opacity-30 ${isLight ? 'hover:bg-slate-900/5' : 'hover:bg-white/10'}`;
   return (
     <div data-widget={widget.type} className={`relative min-w-0 ${span} ${editMode ? 'pb-5' : ''}`}>
@@ -77,6 +84,16 @@ export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onM
                     {SIZE_LABEL[s]}
                   </span>
                 ))}
+              </button>
+            )}
+            {variants && widget.size === WIDGET_TYPES[widget.type].variantSize && (
+              <button
+                onClick={() => onVariant(variants[(variants.indexOf(variant) + 1) % variants.length])}
+                aria-label={`${t.widgetStyle}: ${t[`widgetVariant_${variant}`]}`}
+                title={t.widgetStyle}
+                className={btn}
+              >
+                {variant === 'month' ? <CalendarRange size={16} /> : variant === 'week' ? <CalendarDays size={16} /> : variant === 'hourly' ? <Clock size={16} /> : <CalendarDays size={16} />}
               </button>
             )}
             <button onClick={() => onMove(1)} disabled={last} aria-label={t.widgetMoveDown} title={t.widgetMoveDown} className={btn}>
@@ -150,69 +167,6 @@ export function StatusWidget({ size, total, problems, glassClass, surfaceStyle, 
   );
 }
 
-// Calendar: today on a small tile, the month on a medium one.
-export function CalendarWidget({ size, glassClass, surfaceStyle, lang, accent }) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60 * 1000);
-    return () => clearInterval(timer);
-  }, []);
-  const locale = lang === 'en' ? 'en-US' : 'vi-VN';
-  const weekday = new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(now);
-  const month = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(now);
-  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-
-  if (size === 'sm') {
-    return (
-      <Card glassClass={glassClass} surfaceStyle={surfaceStyle} aria-label={`${weekday} ${now.toLocaleDateString(locale)}`}>
-        <div className="text-[12.5px] font-bold uppercase tracking-wide" style={{ color: accent }}>
-          {weekday}
-        </div>
-        <div className="font-display text-[46px] leading-none font-semibold tabular-nums mt-1">{now.getDate()}</div>
-        <div className="text-[12.5px] opacity-60 mt-1.5 truncate">{cap(month)}</div>
-      </Card>
-    );
-  }
-  // Month grid, weeks starting on Monday.
-  const y = now.getFullYear();
-  const m = now.getMonth();
-  const first = (new Date(y, m, 1).getDay() + 6) % 7;
-  const days = new Date(y, m + 1, 0).getDate();
-  const cells = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
-  const heads = Array.from({ length: 7 }, (_, i) =>
-    new Intl.DateTimeFormat(locale, { weekday: 'narrow' }).format(new Date(2024, 0, 1 + i))
-  );
-  return (
-    <Card glassClass={glassClass} surfaceStyle={surfaceStyle} aria-label={cap(month)}>
-      <div className="flex items-baseline justify-between">
-        <div className="text-[13px] font-bold uppercase tracking-wide" style={{ color: accent }}>
-          {cap(month)}
-        </div>
-        <div className="text-[12px] opacity-60">{cap(weekday)}</div>
-      </div>
-      <div className="mt-2 grid grid-cols-7 gap-y-0.5 text-center text-[12px] tabular-nums">
-        {heads.map((h, i) => (
-          <div key={`h${i}`} className="opacity-45 font-semibold">
-            {h}
-          </div>
-        ))}
-        {cells.map((d, i) => (
-          <div key={i} className="flex items-center justify-center h-[22px]">
-            {d && (
-              <span
-                className={`w-[22px] h-[22px] rounded-full flex items-center justify-center ${d === now.getDate() ? 'font-bold text-white' : 'opacity-80'}`}
-                style={d === now.getDate() ? { backgroundColor: accent } : undefined}
-              >
-                {d}
-              </span>
-            )}
-          </div>
-        ))}
-      </div>
-    </Card>
-  );
-}
-
 // Wake-on-LAN shortcuts for the devices saved in Settings.
 export function WolWidget({ size, glassClass, surfaceStyle, t, accent, isLight }) {
   const server = useServerConfig();
@@ -258,39 +212,9 @@ export function WolWidget({ size, glassClass, surfaceStyle, t, accent, isLight }
   );
 }
 
-// A note saved with the home-screen settings (debounced while typing).
-export function NotesWidget({ widget, size, glassClass, surfaceStyle, t, onChange, editMode }) {
-  const [text, setText] = useState(widget.text || '');
-  const timer = useRef(null);
-  useEffect(() => setText(widget.text || ''), [widget.text]);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const change = (v) => {
-    setText(v);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => onChange(v), 700);
-  };
-  return (
-    <Card glassClass={glassClass} surfaceStyle={surfaceStyle} className="flex flex-col" aria-label={t.widget_notes}>
-      <Title type="notes" text={t.widget_notes} />
-      <textarea
-        value={text}
-        onChange={(e) => change(e.target.value)}
-        onBlur={() => {
-          clearTimeout(timer.current);
-          if (text !== (widget.text || '')) onChange(text);
-        }}
-        placeholder={t.notesPlaceholder}
-        aria-label={t.widget_notes}
-        tabIndex={editMode ? -1 : 0}
-        rows={size === 'sm' ? 4 : 3}
-        className="mt-1.5 flex-1 w-full resize-none bg-transparent outline-none text-[14px] leading-snug placeholder:opacity-50"
-      />
-    </Card>
-  );
-}
-
-// Widget gallery: every widget type with a short description.
-export function WidgetGallery({ widgets, onAdd, onClose, t, isLight, accent }) {
+// Widget gallery: every widget type with a short description, plus the
+// Calendar / Notes app icons that go into the app grid.
+export function WidgetGallery({ widgets, onAdd, onAddIcon, iconsAdded = {}, renderIcon, onClose, t, isLight, accent }) {
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -298,13 +222,27 @@ export function WidgetGallery({ widgets, onAdd, onClose, t, isLight, accent }) {
   }, [onClose]);
   const have = new Set(widgets.map((w) => w.type));
   const muted = isLight ? 'text-slate-500' : 'text-slate-400';
+  const row = `flex items-center gap-3 p-3 r-tile border ${isLight ? 'border-slate-900/8 bg-slate-900/[0.02]' : 'border-white/[0.07] bg-white/[0.03]'}`;
+  const addBtn = (label, onClick, added, aria) => (
+    <button
+      onClick={onClick}
+      disabled={added}
+      aria-label={aria}
+      className={`h-9 px-3.5 rounded-full text-[13px] font-semibold flex items-center gap-1 shrink-0 disabled:opacity-50 ${added ? '' : isLight ? 'glass-pill-light' : 'glass-pill'}`}
+      style={{ color: added ? undefined : accent }}
+    >
+      {added ? <Check size={15} /> : <Plus size={15} />}
+      {label}
+    </button>
+  );
+  const heading = (text) => <h3 className={`pt-2 px-1 text-[12px] font-semibold uppercase tracking-wide ${muted}`}>{text}</h3>;
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-3" onClick={onClose}>
       <div
         role="dialog"
         aria-label={t.widgetGallery}
         onClick={(e) => e.stopPropagation()}
-        className={`animate-sheet w-full max-w-lg max-h-[85dvh] overflow-y-auto r-sheet border p-4 shadow-2xl ${
+        className={`animate-sheet w-full max-w-lg max-h-[85dvh] overflow-y-auto overscroll-contain r-sheet border p-4 shadow-2xl ${
           isLight ? 'bg-white text-slate-900 border-slate-900/10' : 'bg-[#151a2a] text-slate-100 border-white/10'
         }`}
         style={{ marginBottom: 'var(--safe-bottom)' }}
@@ -315,12 +253,13 @@ export function WidgetGallery({ widgets, onAdd, onClose, t, isLight, accent }) {
             <X size={16} />
           </button>
         </div>
-        <ul className="mt-3 space-y-2">
+        {heading(t.galleryWidgets)}
+        <ul className="mt-2 space-y-2">
           {Object.keys(WIDGET_TYPES).map((type) => {
             const { Icon, color } = WIDGET_META[type];
             const added = WIDGET_TYPES[type].single && have.has(type);
             return (
-              <li key={type} className={`flex items-center gap-3 p-3 r-tile border ${isLight ? 'border-slate-900/8 bg-slate-900/[0.02]' : 'border-white/[0.07] bg-white/[0.03]'}`}>
+              <li key={type} className={row} data-gallery={type}>
                 <span className="w-11 h-11 rounded-[12px] flex items-center justify-center shrink-0" style={{ backgroundColor: `color-mix(in srgb, ${color} 18%, transparent)`, color }}>
                   <Icon size={21} />
                 </span>
@@ -328,20 +267,41 @@ export function WidgetGallery({ widgets, onAdd, onClose, t, isLight, accent }) {
                   <span className="block text-[15px] font-semibold">{t[`widget_${type}`]}</span>
                   <span className={`block text-[12.5px] leading-snug ${muted}`}>{t[`widgetDesc_${type}`]}</span>
                 </span>
-                <button
-                  onClick={() => onAdd(type)}
-                  disabled={added}
-                  aria-label={`${t.addWidget}: ${t[`widget_${type}`]}`}
-                  className={`h-9 px-3.5 rounded-full text-[13px] font-semibold flex items-center gap-1 shrink-0 disabled:opacity-50 ${added ? '' : isLight ? 'glass-pill-light' : 'glass-pill'}`}
-                  style={{ color: added ? undefined : accent }}
-                >
-                  {added ? <Check size={15} /> : <Plus size={15} />}
-                  {added ? t.widgetAdded : t.add}
-                </button>
+                {type === 'weather' ? (
+                  <span className="flex flex-col gap-1.5 shrink-0">
+                    {addBtn(t.widgetVariant_hourly, () => onAdd('weather', { variant: 'hourly' }), false, `${t.addWidget}: ${t.widget_weather} ${t.widgetVariant_hourly}`)}
+                    {addBtn(t.widgetVariant_week, () => onAdd('weather', { variant: 'week' }), false, `${t.addWidget}: ${t.widget_weather} ${t.widgetVariant_week}`)}
+                  </span>
+                ) : type === 'calendar' ? (
+                  <span className="flex flex-col gap-1.5 shrink-0">
+                    {addBtn(t.widgetVariant_date, () => onAdd('calendar', { variant: 'date' }), false, `${t.addWidget}: ${t.widget_calendar} ${t.widgetVariant_date}`)}
+                    {addBtn(t.widgetVariant_month, () => onAdd('calendar', { variant: 'month' }), false, `${t.addWidget}: ${t.widget_calendar} ${t.widgetVariant_month}`)}
+                  </span>
+                ) : (
+                  addBtn(added ? t.widgetAdded : t.add, () => onAdd(type), added, `${t.addWidget}: ${t[`widget_${type}`]}`)
+                )}
               </li>
             );
           })}
         </ul>
+        {onAddIcon && (
+          <>
+            {heading(t.galleryIcons)}
+            <p className={`px-1 mt-1 text-[12.5px] leading-snug ${muted}`}>{t.galleryIconsHelp}</p>
+            <ul className="mt-2 space-y-2">
+              {['calendar', 'notes'].map((kind) => (
+                <li key={kind} className={row} data-gallery-icon={kind}>
+                  <span className="w-11 h-11 flex items-center justify-center shrink-0 [&>*]:!w-11 [&>*]:!h-11">{renderIcon(kind)}</span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-[15px] font-semibold">{kind === 'notes' ? t.notesApp : t.calendarApp}</span>
+                    <span className={`block text-[12.5px] leading-snug ${muted}`}>{kind === 'notes' ? t.iconDesc_notes : t.iconDesc_calendar}</span>
+                  </span>
+                  {addBtn(iconsAdded[kind] ? t.widgetAdded : t.add, () => onAddIcon(kind), iconsAdded[kind], `${t.add}: ${kind === 'notes' ? t.notesApp : t.calendarApp}`)}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
     </div>
   );

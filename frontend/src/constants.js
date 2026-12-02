@@ -188,13 +188,19 @@ export function photoWallpaper(settings, base) {
 // Sizes: sm = half width on phones / a quarter on wide screens, md = full width on
 // phones / half on wide screens, lg = full width everywhere.
 export const WIDGET_TYPES = {
-  clock: { sizes: ['md', 'lg'], size: 'md', single: true },
-  system: { sizes: ['md', 'lg'], size: 'md', single: true },
-  search: { sizes: ['lg', 'md'], size: 'lg', single: true },
+  // S = small tile, M = full width (phones), L = full width with more detail.
+  clock: { sizes: ['sm', 'md', 'lg'], size: 'md', single: true },
+  // Apple-style weather card: S = now, M = + next hours, L = + next days.
+  weather: { sizes: ['sm', 'md', 'lg'], size: 'md', single: false, variants: ['hourly', 'week'], variantSize: 'md' },
+  system: { sizes: ['sm', 'md', 'lg'], size: 'md', single: true },
+  // Search: S = half width, L = full width (M and L looked the same on phones).
+  search: { sizes: ['sm', 'lg'], size: 'lg', single: true, legacy: { md: 'lg' } },
   status: { sizes: ['sm', 'md'], size: 'sm', single: true },
-  calendar: { sizes: ['sm', 'md'], size: 'sm', single: true },
+  // Calendar: S shows the date or the month (variant), M = today + month, L = month + up next.
+  calendar: { sizes: ['sm', 'md', 'lg'], size: 'sm', single: false, variants: ['date', 'month'], variantSize: 'sm' },
   wol: { sizes: ['sm', 'md', 'lg'], size: 'md', single: true },
   notes: { sizes: ['sm', 'md', 'lg'], size: 'sm', single: false },
+  updates: { sizes: ['sm', 'md', 'lg'], size: 'md', single: true },
 };
 
 // The widget list, built from the older show-clock / health / search switches
@@ -203,7 +209,9 @@ export function widgetsOf(settings) {
   if (Array.isArray(settings.widgets)) {
     return settings.widgets.filter((w) => w && WIDGET_TYPES[w.type]).map((w) => ({
       ...w,
-      size: WIDGET_TYPES[w.type].sizes.includes(w.size) ? w.size : WIDGET_TYPES[w.type].size,
+      size: WIDGET_TYPES[w.type].sizes.includes(w.size)
+        ? w.size
+        : WIDGET_TYPES[w.type].legacy?.[w.size] || WIDGET_TYPES[w.type].size,
     }));
   }
   const list = [];

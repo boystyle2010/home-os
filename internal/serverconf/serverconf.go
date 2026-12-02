@@ -36,10 +36,12 @@ type WakeDevice struct {
 }
 
 type Config struct {
-	LanIP         string       `json:"lanIp"`         // overrides HOMEOS_LAN_IP when set
-	AppManagerURL string       `json:"appManagerUrl"` // AppManager Pro address for "Open in AppManager"
-	Notify        Notify       `json:"notify"`
-	WakeDevices   []WakeDevice `json:"wakeDevices"`
+	LanIP         string `json:"lanIp"`         // overrides HOMEOS_LAN_IP when set
+	AppManagerURL string `json:"appManagerUrl"` // AppManager Pro address (empty = the detected container)
+	// AppManager API token (amp_…). Stored for server-to-server calls, never sent to the browser.
+	AppManagerToken string       `json:"appManagerToken,omitempty"`
+	Notify          Notify       `json:"notify"`
+	WakeDevices     []WakeDevice `json:"wakeDevices"`
 }
 
 type Store struct {
@@ -113,6 +115,10 @@ func Normalize(c *Config) error {
 	if c.AppManagerURL != "" && !validHTTP(c.AppManagerURL) {
 		return errors.New("AppManager address must start with http:// or https://")
 	}
+	c.AppManagerToken = strings.TrimSpace(c.AppManagerToken)
+	if c.AppManagerToken != "" && (!strings.HasPrefix(c.AppManagerToken, "amp_") || len(c.AppManagerToken) > 100 || strings.ContainsAny(c.AppManagerToken, " \r\n\t")) {
+		return errors.New("AppManager API token must start with amp_ (create one in AppManager → Settings → API Token)")
+	}
 
 	n := &c.Notify
 	n.BarkServer = strings.TrimRight(strings.TrimSpace(n.BarkServer), "/")
@@ -158,4 +164,14 @@ func Normalize(c *Config) error {
 func validHTTP(raw string) bool {
 	u, err := url.Parse(raw)
 	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+}
+
+// Public is the config as sent to the browser: secrets removed.
+func (c Config) Public() map[string]any {
+	raw, _ := json.Marshal(c)
+	out := map[string]any{}
+	_ = json.Unmarshal(raw, &out)
+	delete(out, "appManagerToken")
+	out["appManagerTokenSet"] = c.AppManagerToken != ""
+	return out
 }

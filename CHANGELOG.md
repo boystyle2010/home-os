@@ -5,6 +5,26 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **AppManager Pro is a core Home OS app:** detected automatically (by name / image, or the label `homeos.core: apps`), always on the home screen (can't be removed) and opened seamlessly full screen through the Home OS proxy with AppManager's embed mode (its own "‹ Home OS" back button, Home OS theme, accent and language). Add an AppManager **API token** (scope *Update*) in Settings → Server: it stays on the Home OS server, is never sent to the browser, and the AppManager address can be left empty (the detected container is used).
+- **Update badges** on app icons, an **Updates widget** (one-tap update, follows AppManager's background job) and **Start / Stop / Restart / Update / Check** in the Edit app sheet — done by AppManager through its API, Home OS keeps the read-only Docker socket. *Open in AppManager* jumps straight to that app (`?app=`).
+- **Calendar app** (Apple-style month view, swipe between months, Vietnamese lunar dates and the lunar year name, events with all-day / time range / location / colour / notes and repeats: daily, weekly, monthly, yearly and *every lunar year* for anniversaries) and **Notes app** (pinned and other notes, search, first line is the title, saves while typing, an emptied note disappears). Stored in the Home OS database (`/api/calendar/events`, `/api/notes`) and included in the settings backup.
+- **Calendar and Notes icons in the app grid** (widget gallery → *App icons*): a live calendar icon with today's weekday and date, and a Notes icon; they move, resize and remove like any app.
+- **Weather widget** (new, add several): an Apple-style card coloured by the sky (day / night, clear / cloudy / rain / snow) with soft animated effects — sun glow and turning rays, drifting clouds, rain, lightning, snow, stars at night. *S* = now with high / low, *M* = next hours or (*Weekly*) a rain summary like "Rain stopping around 14:00" plus the coming days, *L* = hours and the next five days with temperature bars.
+
+### Changed
+- **Calendar widget redesigned like iOS:** *S* shows either the date (red weekday, big day, lunar date) or the month grid (switch with the style button in edit mode, or add either from the gallery), *M* shows today, what's up next and the month, *L* the month with lunar days and up next. Days with events are marked.
+- **Notes widget** shows notes from the Notes app (the latest one at *S*, a list at *M* / *L*); tapping opens the note. Notes written in 0.6 widgets are moved into the Notes app automatically.
+- **Weather icons are animated everywhere** (clock, widgets, hourly and daily rows): rays turn, rain and snow fall, lightning flickers. They stop when motion is turned off or the device asks for reduced motion.
+- **Clock & weather at L** now shows the clock with the Apple-style forecast card below.
+
+### Fixed
+- **Widget sizes had no effect on phones** for Clock, Server and Search (M and L were both full width): Clock *S* is a small tile, *L* adds the forecast; Server *S* is a compact 2×2 tile, *L* one row per metric with bars; Search is *S* (half width) or *L* (full width).
+- **Weather sometimes didn't show** (LAN and Cloudflare): the last weather is kept on the device and shown immediately, failed loads retry (1, 2, 4 … 10 min) and the weather refreshes when the app comes back to the foreground or goes online.
+- **The home-screen app kept asking for location permission:** the position is remembered (on the device and in the settings, so the http LAN address uses the same place); Home OS only asks when it has no position at all (at most once a week) or silently while permission is still granted. Settings → Clock & Date has *Update location* to ask on purpose.
+
 ## [0.6.5] - 2026-12-02
 
 ### Changed

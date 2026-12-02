@@ -19,6 +19,8 @@ type App struct {
 	SortOrder   int    `json:"sortOrder"`
 	State       string `json:"state,omitempty"` // Trạng thái live từ Docker
 	ManagedBy   string `json:"managedBy,omitempty"`
+	Container   string `json:"container,omitempty"` // live container name (AppManager uses it)
+	Core        string `json:"core,omitempty"`      // "apps" = AppManager Pro, a fixed Home OS app
 }
 
 func ListApps(conn *sql.DB) ([]App, error) {
@@ -75,7 +77,8 @@ func UpsertApp(conn *sql.DB, a App) error {
 	if strings.TrimSpace(a.Icon) == "" {
 		a.Icon = "box"
 	}
-	if a.OpenMode != "direct" {
+	// "builtin" = a Home OS app (Calendar, Notes): only for the reserved hos- ids.
+	if a.OpenMode != "direct" && !(a.OpenMode == "builtin" && IsBuiltinApp(a.ID)) {
 		a.OpenMode = "proxy"
 	}
 	if a.TileSize != "2x1" {
@@ -103,3 +106,8 @@ func DeleteApp(conn *sql.DB, id string) error {
 	_, err := conn.Exec(`DELETE FROM apps WHERE id = ?`, id)
 	return err
 }
+
+// BuiltinApps are the Home OS apps that can sit in the app grid.
+var BuiltinApps = map[string]bool{"hos-calendar": true, "hos-notes": true}
+
+func IsBuiltinApp(id string) bool { return BuiltinApps[id] }

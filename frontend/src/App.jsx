@@ -18,6 +18,7 @@ import { DEFAULT_SETTINGS, LAYOUT_VERSION, UI_STYLES, WALLPAPERS, WIDGET_SPAN, W
 import { translations } from './i18n';
 import AppIcon from './components/AppIcon';
 import ClockWidget from './components/ClockWidget';
+import WeatherWidget from './components/WeatherWidget';
 import ProBadge from './components/ProBadge';
 import DiscoveryModal from './components/DiscoveryModal';
 import EditAppSheet from './components/EditAppSheet';
@@ -27,7 +28,10 @@ import SettingsView from './components/SettingsView';
 import SystemBento from './components/SystemBento';
 import QuickNav from './components/QuickNav';
 import HistorySheet from './components/HistorySheet';
-import { CalendarWidget, NotesWidget, StatusWidget, WidgetFrame, WidgetGallery, WolWidget } from './components/Widgets';
+import { StatusWidget, WidgetFrame, WidgetGallery, WolWidget } from './components/Widgets';
+import { BuiltinAppIcon, CalendarWidget, NotesWidget } from './components/PimWidgets';
+import { CalendarApp, NotesApp } from './components/BuiltinApps';
+import { UpdatesWidget, amAppOf, loadAppManager as loadAppManagerNow, useAppManager } from './components/AppManagerUI';
 
 function useMediaQuery(query) {
   const get = () => typeof window !== 'undefined' && window.matchMedia(query).matches;
@@ -94,8 +98,10 @@ export default function App() {
   const [editingApp, setEditingApp] = useState(null);
   const [openFolder, setOpenFolder] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
+  // Built-in apps (Calendar, Notes): { kind, noteId?, newNote? }
+  const [builtin, setBuiltin] = useState(null);
   // Lock the page behind any open sheet so swipes inside it never scroll the home screen.
-  const sheetOpen = !!(editingApp || showDiscovery || showSwitcher || showSettings || showHistory || openFolder || showGallery);
+  const sheetOpen = !!(editingApp || showDiscovery || showSwitcher || showSettings || showHistory || openFolder || showGallery || builtin);
   useEffect(() => {
     document.documentElement.classList.toggle('sheet-open', sheetOpen);
   }, [sheetOpen]);
@@ -129,6 +135,8 @@ export default function App() {
     }
   };
   const [activeAppId, setActiveAppId] = useState(null);
+  const openAppsRef = useRef(openApps);
+  openAppsRef.current = openApps;
   const [iframeKeys, setIframeKeys] = useState({});
   const [loadingApps, setLoadingApps] = useState({});
 
@@ -235,6 +243,21 @@ export default function App() {
   };
 
   const [appHealthMap, setAppHealth] = useState({});
+  // Messages from AppManager embedded in its seamless view (same origin via /proxy/).
+  const [embedReady, setEmbedReady] = useState({});
+  useEffect(() => {
+    const onMsg = (e) => {
+      if (e.origin !== window.location.origin || !e.data || typeof e.data !== 'object') return;
+      const frame = [...document.querySelectorAll('[data-core-viewer] iframe')].find((f) => f.contentWindow === e.source);
+      if (!frame) return;
+      const id = openAppsRef.current.find((a) => a.core === 'apps')?.id;
+      if (e.data.type === 'homeos:ready' && id) setEmbedReady((r) => ({ ...r, [id]: true }));
+      if (e.data.type === 'homeos:close') setActiveAppId(null);
+      if (e.data.type === 'homeos:changed') loadAppManagerNow();
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, []);
   const [appManagerUrl, setAppManagerUrl] = useState('');
   const loadHealth = () =>
     fetch('/api/apps/health')
@@ -358,12 +381,17 @@ export default function App() {
     apply();
   };
 
-  const launchApp = (app) => {
-    if (editMode) {
+  const launchApp = (app, force = false) => {
+    if (editMode && !force) {
       setEditingApp(app);
       return;
     }
     rememberRecent(app.id);
+    if (app.openMode === 'builtin') {
+      setBuiltin({ kind: app.id === 'hos-notes' ? 'notes' : 'calendar' });
+      setShowSwitcher(false);
+      return;
+    }
     if (app.openMode === 'direct') {
       const url = resolveDirectURL(app);
       if (url) window.open(url, '_blank', 'noopener,noreferrer');
@@ -516,11 +544,59 @@ export default function App() {
     [next[i], next[j]] = [next[j], next[i]];
     setWidgets(next);
   };
-  const addWidget = (type) => {
+  const addWidget = (type, extra = {}) => {
     const def = WIDGET_TYPES[type];
     const id = def.single ? type : `${type}-${Date.now().toString(36)}`;
-    setWidgets([...widgets, { id, type, size: def.size }]);
+    setWidgets([...widgets, { id, type, size: def.size, ...extra }]);
     setShowGallery(false);
+  };
+  // Calendar / Notes as icons in the app grid (built-in apps).
+  const addBuiltinIcon = async (kind) => {
+    const id = kind === 'notes' ? 'hos-notes' : 'hos-calendar';
+    if (!apps.some((a) => a.id === id)) {
+      await fetch('/api/apps', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, name: kind === 'notes' ? t.notesApp : t.calendarApp, icon: `builtin:${kind}`, openMode: 'builtin', groupName: 'Home OS', sortOrder: apps.length }),
+      }).catch(() => {});
+      loadAll();
+    }
+    setShowGallery(false);
+  };
+  const amStatus = useAppManager();
+  const managerApp = apps.find((a) => a.core === 'apps');
+  // Opens AppManager full screen, optionally on one app (?app=) or the update list.
+  const [managerQuery, setManagerQuery] = useState('');
+  const openAppManager = (opts = {}) => {
+    if (!managerApp) {
+      if (appManagerUrl) window.open(appManagerUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const q = new URLSearchParams();
+    if (opts.app) q.set('app', opts.app);
+    if (opts.filter) q.set('filter', opts.filter);
+    setManagerQuery(q.toString());
+    setEditingApp(null);
+    if (openApps.some((a) => a.id === managerApp.id)) {
+      setIframeKeys((k) => ({ ...k, [managerApp.id]: (k[managerApp.id] || 0) + 1 }));
+      setLoadingApps((prev) => ({ ...prev, [managerApp.id]: true }));
+    }
+    launchApp(managerApp, true);
+  };
+  const renderAppIcon = (app, size) =>
+    app.openMode === 'builtin' ? (
+      <BuiltinAppIcon kind={app.id === 'hos-notes' ? 'notes' : 'calendar'} size={size} lang={settings.lang} isLight={isLight} />
+    ) : (
+      <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size={size} />
+    );
+  const appLabel = (app) => (app.id === 'hos-calendar' ? t.calendarApp : app.id === 'hos-notes' ? t.notesApp : app.name);
+  // A GPS position found on one address (e.g. Cloudflare, HTTPS) is shared
+  // through the settings, so the LAN address (http, no GPS) shows the same place.
+  const shareWeatherFix = (fix) => {
+    const cur = savedSettingsRef.current;
+    const old = cur.weatherFix;
+    const moved = !old || Math.abs(old.lat - fix.lat) > 0.02 || Math.abs(old.lon - fix.lon) > 0.02 || (fix.name && fix.name !== old.name);
+    if (moved || Date.now() - (old.at || 0) > 24 * 3600 * 1000) saveSettings({ ...cur, weatherFix: fix });
   };
   const problems = apps.map((a) => ({ app: a, ...(problemOf(a) || {}) })).filter((p) => p.text);
 
@@ -529,13 +605,23 @@ export default function App() {
     switch (w.type) {
       case 'clock':
         return (
-          <div className="h-full flex flex-col justify-end">
-            <ClockWidget settings={settings} isLight={isLight} wide={isDesktop && w.size === 'lg'} />
+          <div className={`h-full flex flex-col ${w.size === 'sm' ? '' : 'justify-end'}`}>
+            <ClockWidget
+              settings={settings}
+              isLight={isLight}
+              size={w.size}
+              wide={isDesktop && w.size === 'lg'}
+              glassClass={glassClass}
+              surfaceStyle={surfaceStyle}
+              onFix={shareWeatherFix}
+              ready={appsLoaded}
+              t={t}
+            />
           </div>
         );
       case 'system':
         return (
-          <div className="@container h-full flex flex-col justify-end">
+          <div className={`@container h-full flex flex-col ${w.size === 'sm' ? '' : 'justify-end'}`}>
             <SystemBento
               metrics={metrics}
               runningCount={apps.filter((a) => a.state !== 'exited').length}
@@ -543,13 +629,14 @@ export default function App() {
               surfaceStyle={surfaceStyle}
               t={t}
               fluid
+              size={w.size}
               onOpen={() => setShowHistory(true)}
             />
           </div>
         );
       case 'search':
         return (
-          <div className="h-full flex items-end">
+          <div className="h-full flex items-end" data-size={w.size}>
             <label
               className={`${glassClass} flex-1 h-11 px-3.5 flex items-center gap-2.5 transition focus-within:ring-2`}
               style={{ ...surfaceStyle, borderRadius: 'var(--radius-control)', '--tw-ring-color': settings.accent }}
@@ -573,7 +660,31 @@ export default function App() {
       case 'status':
         return <StatusWidget {...common} total={apps.length} problems={problems} onOpenApp={launchApp} />;
       case 'calendar':
-        return <CalendarWidget {...common} lang={settings.lang} accent={settings.accent} />;
+        return (
+          <CalendarWidget
+            {...common}
+            variant={w.variant || 'date'}
+            lang={settings.lang}
+            accent={settings.accent}
+            use24h={settings.use24h}
+            showLunar={settings.calLunar !== false}
+            onOpen={editMode ? undefined : () => setBuiltin({ kind: 'calendar' })}
+          />
+        );
+      case 'weather':
+        return <WeatherWidget size={w.size} variant={w.variant || 'hourly'} settings={settings} t={t} onFix={shareWeatherFix} ready={appsLoaded} />;
+      case 'updates':
+        return (
+          <UpdatesWidget
+            {...common}
+            accent={settings.accent}
+            onOpenManager={openAppManager}
+            iconFor={(a) => {
+              const app = apps.find((x) => x.container === a.name);
+              return app ? renderAppIcon(app, 'xs') : <AppIcon name="box" style={settings.iconStyle} accent={settings.accent} isLight={isLight} size="xs" />;
+            }}
+          />
+        );
       case 'wol':
         return <WolWidget {...common} accent={settings.accent} />;
       case 'notes':
@@ -581,8 +692,9 @@ export default function App() {
           <NotesWidget
             {...common}
             widget={w}
-            editMode={editMode}
-            onChange={(text) => setWidgets(widgetsOf(savedSettingsRef.current).map((x) => (x.id === w.id ? { ...x, text } : x)))}
+            lang={settings.lang}
+            onOpen={(opts) => !editMode && setBuiltin({ kind: 'notes', ...opts })}
+            onPatch={(patch) => setWidgets(widgetsOf(savedSettingsRef.current).map((x) => (x.id === w.id ? { ...x, ...patch } : x)))}
           />
         );
       default:
@@ -701,6 +813,7 @@ export default function App() {
                 onRemove={() => setWidgets(widgets.filter((x) => x.id !== w.id))}
                 onMove={(dir) => moveWidget(i, dir)}
                 onResize={(size) => setWidgets(widgets.map((x) => (x.id === w.id ? { ...x, size } : x)))}
+                onVariant={(variant) => setWidgets(widgets.map((x) => (x.id === w.id ? { ...x, variant } : x)))}
                 t={t}
                 isLight={isLight}
               >
@@ -774,15 +887,20 @@ export default function App() {
               const wide = app.tileSize === '2x1' && cols >= 2;
               const host = hostOf(app.localUrl || app.tunnelUrl);
               const lifted = drag?.id === app.id;
+              const am = amAppOf(amStatus, app);
+              const updateBadge = !problem && am?.hasUpdate && (
+                <UpdateDot title={`${t.amUpdateAvailable}${am.remoteVersion ? `: ${am.remoteVersion}` : ''}`} isLight={isLight} />
+              );
 
-              const removeBadge = editMode && (
+              // AppManager is a core app: it can't be removed from the home screen.
+              const removeBadge = editMode && app.core !== 'apps' && (
                 <button
                   data-no-drag
                   onClick={(e) => {
                     e.stopPropagation();
                     removeApp(app.id);
                   }}
-                  aria-label={`${t.remove} ${app.name}`}
+                  aria-label={`${t.remove} ${appLabel(app)}`}
                   className="absolute -top-2 -left-2 z-10 w-[22px] h-[22px] rounded-full bg-slate-600/95 text-white flex items-center justify-center shadow-md ring-1 ring-white/25 backdrop-blur"
                 >
                   <X size={12} strokeWidth={3.2} />
@@ -819,7 +937,7 @@ export default function App() {
                     e.preventDefault();
                     setEditMode(true);
                   }}
-                  aria-label={`${app.name}${problem ? ` (${problem})` : ''}`}
+                  aria-label={`${appLabel(app)}${problem ? ` (${problem})` : ''}`}
                   className={`relative select-none outline-none transition-[opacity,transform] duration-150 ${
                     wide ? 'col-span-2' : ''
                   } ${editMode && !lifted ? 'animate-jiggle' : ''} ${lifted ? 'opacity-25' : ''} ${
@@ -831,11 +949,12 @@ export default function App() {
                     <div className={`${glassClass} relative h-full flex items-center gap-3 p-3 text-left`} style={surfaceStyle}>
                       {removeBadge}
                       <span className="relative shrink-0">
-                        <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size={homeIconSize} />
+                        {renderAppIcon(app, homeIconSize)}
                         {problem && <StoppedDot isLight={isLight} title={problem} warn={down} />}
+                        {updateBadge}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[15px] font-semibold truncate">{app.name}</span>
+                        <span className="block text-[15px] font-semibold truncate">{appLabel(app)}</span>
                         <span className={`block text-[13px] truncate ${muted}`}>
                           {problem ||
                             (appHealth?.status === 'up' && appHealth.latencyMs != null
@@ -851,9 +970,10 @@ export default function App() {
                   ) : (
                     <div className="flex flex-col items-center gap-1.5">
                       <span className="relative">
-                        <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size={homeIconSize} />
+                        {renderAppIcon(app, homeIconSize)}
                         {removeBadge}
                         {problem && <StoppedDot isLight={isLight} title={problem} warn={down} />}
+                        {updateBadge}
                       </span>
                       {showLabels && (
                         <span
@@ -862,7 +982,7 @@ export default function App() {
                           }`}
                           style={!isLight ? { textShadow: '0 1px 6px rgba(0,0,0,0.45)' } : undefined}
                         >
-                          {app.name}
+                          {appLabel(app)}
                         </span>
                       )}
                       {isOpen && (
@@ -915,13 +1035,13 @@ export default function App() {
             >
               {wide ? (
                 <div className={`${glassClass} flex items-center gap-3 p-3`} style={surfaceStyle}>
-                  <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size={homeIconSize} />
-                  <span className="text-[15px] font-semibold truncate">{app.name}</span>
+                  {renderAppIcon(app, homeIconSize)}
+                  <span className="text-[15px] font-semibold truncate">{appLabel(app)}</span>
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-1.5">
-                  <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size={homeIconSize} />
-                  <span className="text-[12.5px] font-medium text-center line-clamp-2">{app.name}</span>
+                  {renderAppIcon(app, homeIconSize)}
+                  <span className="text-[12.5px] font-medium text-center line-clamp-2">{appLabel(app)}</span>
                 </div>
               )}
             </div>
@@ -973,9 +1093,9 @@ export default function App() {
                     onClick={() => (running ? (setActiveAppId(app.id), setShowSwitcher(false)) : launchApp(app))}
                     className={`flex items-center gap-3 flex-1 min-w-0 text-left p-2 r-tile ${isLight ? 'hover:bg-slate-900/5' : 'hover:bg-white/5'}`}
                   >
-                    <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} size="sm" isLight={isLight} />
+                    {renderAppIcon(app, 'sm')}
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-medium truncate">{app.name}</span>
+                      <span className="block text-[15px] font-medium truncate">{appLabel(app)}</span>
                       <span className={`block text-[12.5px] truncate ${muted}`}>
                         {running ? hostOf(app.localUrl) : app.openMode === 'direct' ? t.recentOpensTab : hostOf(app.localUrl)}
                       </span>
@@ -1062,6 +1182,48 @@ export default function App() {
       {openApps.map((app) => {
         const isVisible = app.id === activeAppId;
         const loading = loadingApps[app.id];
+        // AppManager (core app) opens seamlessly: no Home OS bar, its own header
+        // shows "‹ Home OS" (embed mode) and follows the Home OS theme and accent.
+        if (app.core === 'apps') {
+          const q = new URLSearchParams({ embed: 'homeos', theme: isLight ? 'light' : 'dark', accent: settings.accent, lang: settings.lang });
+          return (
+            <div
+              key={app.id}
+              data-core-viewer
+              className={`fixed inset-0 z-40 flex-col bg-[var(--base)] ${isVisible ? 'flex animate-app-open' : 'hidden'}`}
+              style={{ paddingTop: 'env(safe-area-inset-top)' }}
+              aria-hidden={!isVisible}
+            >
+              <div className="relative flex-1">
+                <iframe
+                  key={iframeKeys[app.id] || 0}
+                  src={`/proxy/${app.id}/?${q.toString()}${managerQuery ? `&${managerQuery}` : ''}`}
+                  title={appLabel(app)}
+                  onLoad={() => setLoadingApps((prev) => ({ ...prev, [app.id]: false }))}
+                  allow="clipboard-read; clipboard-write; fullscreen"
+                  className="absolute inset-0 w-full h-full border-0 bg-[var(--base)]"
+                />
+                {loading && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[var(--base)]">
+                    <div className="animate-soft-pulse">{renderAppIcon(app, 'xl')}</div>
+                    <div className="text-[14px] text-slate-400">{t.loadingApp.replace('{name}', appLabel(app))}</div>
+                  </div>
+                )}
+                {/* Older AppManager without embed mode: keep a way back home. */}
+                {!embedReady[app.id] && !loading && (
+                  <button
+                    onClick={() => setActiveAppId(null)}
+                    aria-label={t.backHome}
+                    className="absolute left-3 w-11 h-11 rounded-full liquid-glass border flex items-center justify-center text-white shadow-lg"
+                    style={{ bottom: 'calc(var(--safe-bottom) + 12px)', ...surfaceStyle }}
+                  >
+                    <Home size={19} />
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        }
         return (
           <div
             key={app.id}
@@ -1155,8 +1317,32 @@ export default function App() {
       )}
 
       {showGallery && (
-        <WidgetGallery widgets={widgets} onAdd={addWidget} onClose={() => setShowGallery(false)} t={t} isLight={isLight} accent={settings.accent} />
+        <WidgetGallery
+          widgets={widgets}
+          onAdd={addWidget}
+          onAddIcon={addBuiltinIcon}
+          iconsAdded={{ calendar: apps.some((a) => a.id === 'hos-calendar'), notes: apps.some((a) => a.id === 'hos-notes') }}
+          renderIcon={(kind) => <BuiltinAppIcon kind={kind} size="md" lang={settings.lang} isLight={isLight} />}
+          onClose={() => setShowGallery(false)}
+          t={t}
+          isLight={isLight}
+          accent={settings.accent}
+        />
       )}
+
+      {builtin?.kind === 'calendar' && (
+        <CalendarApp
+          onClose={() => setBuiltin(null)}
+          t={t}
+          lang={settings.lang}
+          isLight={isLight}
+          accent={settings.accent}
+          use24h={settings.use24h}
+          showLunar={settings.calLunar !== false}
+          onToggleLunar={() => saveSettings({ ...savedSettingsRef.current, calLunar: settings.calLunar === false })}
+        />
+      )}
+      {builtin?.kind === 'notes' && <NotesApp onClose={() => setBuiltin(null)} t={t} lang={settings.lang} isLight={isLight} initial={builtin} />}
 
       {showHistory && (
         <HistorySheet onClose={() => setShowHistory(false)} accent={settings.accent} isLight={isLight} t={t} lang={settings.lang} />
@@ -1186,8 +1372,9 @@ export default function App() {
           app={editingApp}
           health={appHealthMap[editingApp.id]}
           appManagerUrl={appManagerUrl}
+          onOpenManager={openAppManager}
           onSave={saveApp}
-          onRemove={() => removeApp(editingApp.id)}
+          onRemove={editingApp.core === 'apps' ? null : () => removeApp(editingApp.id)}
           onClose={() => setEditingApp(null)}
           settings={settings}
           t={t}
@@ -1220,6 +1407,23 @@ function StoppedDot({ isLight, title, warn }) {
       role="img"
       aria-label={title}
     />
+  );
+}
+
+function UpdateDot({ title, isLight }) {
+  return (
+    <span
+      className="absolute -top-1.5 -right-1.5 w-[20px] h-[20px] rounded-full border-2 flex items-center justify-center text-white"
+      style={{ backgroundColor: '#0a84ff', borderColor: isLight ? '#fff' : 'var(--base)' }}
+      title={title}
+      role="img"
+      aria-label={title}
+      data-update-badge
+    >
+      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+        <path d="M5 8.5V1.8M2 4.6 5 1.6l3 3" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
   );
 }
 

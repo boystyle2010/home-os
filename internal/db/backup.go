@@ -11,6 +11,8 @@ type BackupPayload struct {
 	ExportedAt string          `json:"exportedAt"`
 	Settings   json.RawMessage `json:"settings"`
 	Apps       []App           `json:"apps"`
+	Events     []Event         `json:"events,omitempty"`
+	Notes      []Note          `json:"notes,omitempty"`
 }
 
 func ExportBackup(conn *sql.DB, version string) (*BackupPayload, error) {
@@ -22,11 +24,21 @@ func ExportBackup(conn *sql.DB, version string) (*BackupPayload, error) {
 	if err != nil {
 		return nil, err
 	}
+	events, err := ListEvents(conn)
+	if err != nil {
+		return nil, err
+	}
+	notes, err := ListNotes(conn)
+	if err != nil {
+		return nil, err
+	}
 	return &BackupPayload{
 		Version:    version,
 		ExportedAt: time.Now().UTC().Format(time.RFC3339),
 		Settings:   json.RawMessage(settingsRaw),
 		Apps:       apps,
+		Events:     events,
+		Notes:      notes,
 	}, nil
 }
 
@@ -72,5 +84,9 @@ func ImportBackup(conn *sql.DB, payload BackupPayload) error {
 		}
 	}
 
+	// Older backups have no events / notes: keep the current ones.
+	if err := replacePIM(tx, payload.Events, payload.Notes); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
