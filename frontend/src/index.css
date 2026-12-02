@@ -432,3 +432,27 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
   color: #334155;
 }
 .page-pill[data-away='true'] { opacity: 0; transform: translateY(6px) scale(0.96); pointer-events: none; }
+
+/* Widget background "solid" (Settings → Home screen): iOS-like opaque card
+   with a glass rim of light. */
+.widget-solid {
+  position: relative;
+  background: linear-gradient(180deg, #232326, #161618);
+  border-radius: var(--radius-card);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 1.5px 1.5px 0.5px -1px rgba(255, 255, 255, 0.45),
+    inset -1.5px -1.5px 0.5px -1px rgba(255, 255, 255, 0.18),
+    inset 0 1px 14px -6px rgba(255, 255, 255, 0.12),
+    0 10px 26px -12px rgba(0, 0, 0, 0.7);
+  color: #fff;
+}
+.widget-solid-light {
+  background: linear-gradient(180deg, #ffffff, #f6f6f8);
+  border-color: rgba(15, 23, 42, 0.08);
+  box-shadow:
+    inset 1.5px 1.5px 0.5px -1px #fff,
+    inset 0 -8px 16px -10px rgba(15, 23, 42, 0.12),
+    0 10px 26px -14px rgba(15, 23, 42, 0.35);
+  color: #0f172a;
+}

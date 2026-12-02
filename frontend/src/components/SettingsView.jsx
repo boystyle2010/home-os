@@ -59,7 +59,7 @@ const LANGUAGES = [
 const PAGE_KEYS = {
   appearance: ['accent', 'fontScale', 'uiStyle', 'iconStyle', 'glassBlur', 'glassOpacity', 'wallpaper', 'appIcon', 'appIconShape', 'customWallpaper', 'wallpaperDim'],
   clock: ['clockStyle', 'use24h', 'showSeconds', 'dateFormat', 'weatherEnabled', 'weatherUnit', 'weatherCity', 'clockWeather'],
-  layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode', 'navStyle', 'navPosition', 'navContent', 'dockApps'],
+  layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode', 'navStyle', 'navPosition', 'navContent', 'dockApps', 'widgetBg'],
   language: ['lang'],
   network: ['routeOverride'],
 };
@@ -115,6 +115,8 @@ function describe(key, value, t) {
       return [t.showSearchLabel, onOff(value !== false)];
     case 'navStyle':
       return [t.navStyleLabel, value === 'collapsed' ? t.navCollapsed : t.navExpanded];
+    case 'widgetBg':
+      return [t.widgetBgLabel, value === 'solid' ? t.widgetBgSolid : t.widgetBgGlass];
     case 'clockWeather':
       return [t.clockWeatherLabel, onOff(value !== false)];
     case 'navContent':
@@ -871,6 +873,22 @@ export default function SettingsView({
                   </div>
                 </div>
                 <p className={`text-[13px] px-1 ${muted}`}>{t.navHelp}</p>
+              </Section>
+
+              <Section title={t.widgetBgLabel} t={t} accent={accent} changed={isChanged('widgetBg')}>
+                <div className={`liquid-glass border p-4 ${cardBg}`}>
+                  <Segmented
+                    value={draft.widgetBg === 'solid' ? 'solid' : 'glass'}
+                    onChange={(v) => update({ widgetBg: v })}
+                    options={[
+                      { id: 'glass', label: t.widgetBgGlass },
+                      { id: 'solid', label: t.widgetBgSolid },
+                    ]}
+                    accent={accent}
+                    isLight={isLight}
+                  />
+                </div>
+                <p className={`text-[13px] px-1 ${muted}`}>{t.widgetBgHelp}</p>
               </Section>
 
               <Section title={t.folders} t={t} accent={accent} changed={isChanged('groupFolders')}>

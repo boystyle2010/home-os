@@ -5,6 +5,14 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.2] - 2026-12-02
+
+### Added
+- **Widget background: Glass or Solid** (Settings → Home screen): *Solid* gives every widget an opaque black card (white in light mode) like iPhone widgets, with a glass rim of light. The Weather widget keeps its sky colours.
+
+### Changed
+- **Small Month calendar widget redesigned like iOS:** lighter numbers, more space between rows, the grid fills the tile, and "DEC | 24/10" sits on one baseline at the same size with a hairline divider.
+
 ## [0.7.1] - 2026-12-02
 
 ### Changed

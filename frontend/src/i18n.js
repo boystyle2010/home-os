@@ -1,5 +1,9 @@
 export const translations = {
   vi: {
+    widgetBgLabel: 'Nền widget',
+    widgetBgGlass: 'Kính',
+    widgetBgSolid: 'Đặc (kiểu iOS)',
+    widgetBgHelp: 'Đặc: nền đen (sáng: trắng) không trong suốt như widget iPhone, viền có hiệu ứng kính. Widget Thời tiết giữ màu bầu trời.',
     clockWeatherLabel: 'Thời tiết cạnh đồng hồ',
     pages: 'Các trang',
     pageN: 'Trang {n}',
@@ -411,6 +415,10 @@ export const translations = {
     backupSuccess: 'Đã khôi phục cấu hình thành công!',
   },
   en: {
+    widgetBgLabel: 'Widget background',
+    widgetBgGlass: 'Glass',
+    widgetBgSolid: 'Solid (iOS)',
+    widgetBgHelp: 'Solid: an opaque black (white in light mode) card like iPhone widgets, with a glass rim. The Weather widget keeps its sky colours.',
     clockWeatherLabel: 'Weather next to the clock',
     pages: 'Pages',
     pageN: 'Page {n}',

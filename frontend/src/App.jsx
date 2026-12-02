@@ -653,7 +653,15 @@ export default function App() {
   const problems = apps.map((a) => ({ app: a, ...(problemOf(a) || {}) })).filter((p) => p.text);
 
   const renderWidget = (w) => {
-    const common = { size: w.size, glassClass, surfaceStyle, t, isLight };
+    // Settings → Widget background: glass (default) or solid black/white like iOS, with a glass rim.
+    const solid = settings.widgetBg === 'solid';
+    const common = {
+      size: w.size,
+      glassClass: solid ? `widget-solid ${isLight ? 'widget-solid-light' : ''}` : glassClass,
+      surfaceStyle: solid ? undefined : surfaceStyle,
+      t,
+      isLight,
+    };
     switch (w.type) {
       case 'clock':
         return (

@@ -63,10 +63,10 @@ function MiniMonth({ now, events, lang, compact, showLunar, isLight, fluid = fal
     // fluid: sizes follow the tile (cqmin of the @container), like the iOS small Month widget.
     <div
       className={`grid grid-cols-7 text-center tabular-nums ${fluid ? '' : compact ? 'gap-y-[1px] text-[10.5px]' : 'gap-y-1 text-[12.5px]'}`}
-      style={fluid ? { fontSize: '8.4cqmin', rowGap: '0.4cqmin' } : undefined}
+      style={fluid ? { fontSize: '8cqmin', rowGap: '0.6cqmin', fontWeight: 500 } : undefined}
     >
       {heads.map((h, i) => (
-        <div key={`h${i}`} className={`font-semibold ${fluid ? '' : compact ? 'text-[9.5px]' : 'text-[11px]'} opacity-55`} style={fluid ? { fontSize: '7cqmin', marginBottom: '1.2cqmin' } : undefined}>
+        <div key={`h${i}`} className={`font-semibold ${fluid ? '' : compact ? 'text-[9.5px]' : 'text-[11px]'} opacity-55`} style={fluid ? { fontSize: '6.8cqmin', marginBottom: '2.4cqmin', fontWeight: 600 } : undefined}>
           {h}
         </div>
       ))}
@@ -76,12 +76,12 @@ function MiniMonth({ now, events, lang, compact, showLunar, isLight, fluid = fal
         const has = events && eventsOn(events, d).length > 0;
         const lunar = showLunar && !compact ? lunarOf(d) : null;
         return (
-          <div key={i} className="flex flex-col items-center justify-start" style={{ minHeight: fluid ? '11.6cqmin' : compact ? 17 : lunar ? 40 : 24 }}>
+          <div key={i} className="flex flex-col items-center justify-start" style={{ minHeight: fluid ? '12.3cqmin' : compact ? 17 : lunar ? 40 : 24 }}>
             <span
-              className={`relative flex items-center justify-center rounded-full font-semibold ${fluid ? '' : compact ? 'w-[17px] h-[17px]' : 'w-[24px] h-[24px]'} ${
+              className={`relative flex items-center justify-center rounded-full ${fluid ? (today ? 'font-bold' : 'font-medium') : 'font-semibold'} ${fluid ? '' : compact ? 'w-[17px] h-[17px]' : 'w-[24px] h-[24px]'} ${
                 today ? 'text-white' : isWeekend(d) ? 'opacity-50' : ''
               }`}
-              style={{ ...(today ? { backgroundColor: CAL_RED } : {}), ...(fluid ? { width: '11.4cqmin', height: '11.4cqmin' } : {}) }}
+              style={{ ...(today ? { backgroundColor: CAL_RED } : {}), ...(fluid ? { width: '11.8cqmin', height: '11.8cqmin' } : {}) }}
             >
               {d.getDate()}
               {/* Without lunar dates: a short red line under the day (Apple style). */}
@@ -140,10 +140,16 @@ export function CalendarWidget({ size, variant = 'date', glassClass, surfaceStyl
 
   if (size === 'sm' && variant === 'month') {
     return (
-      <WidgetShell {...shell} className="@container aspect-square flex flex-col justify-center p-3">
-        <div className="flex items-baseline font-bold uppercase tracking-wide px-[1cqmin]" style={{ fontSize: '9.6cqmin', gap: '2cqmin', marginBottom: '2.5cqmin' }}>
-          <span style={{ color: CAL_RED }}>{monShort.replace('.', '')}</span>
-          {lunar && <span className={`font-semibold normal-case ${muted}`}>| {lunar}</span>}
+      <WidgetShell {...shell} className="@container aspect-square flex flex-col justify-center p-3.5">
+        {/* "DEC | 24/10": same size and baseline, a hairline divider (iOS) */}
+        <div className="flex items-center font-semibold leading-none px-[2.5cqmin]" style={{ fontSize: '10cqmin', marginBottom: '4cqmin' }}>
+          <span className="uppercase tracking-[0.02em]" style={{ color: CAL_RED }}>{monShort.replace('.', '')}</span>
+          {lunar && (
+            <>
+              <span className="self-stretch mx-[2.6cqmin] w-px opacity-30" style={{ background: 'currentColor' }} aria-hidden />
+              <span className={muted}>{lunar}</span>
+            </>
+          )}
         </div>
         <MiniMonth now={now} events={events} lang={lang} compact fluid isLight={isLight} />
       </WidgetShell>
