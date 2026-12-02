@@ -5,6 +5,11 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Settings are split into smaller pages:** *Home screen* keeps the grid (columns, icon size, app names, folders, behaviour); *Widgets* (edit widgets, widget background), *Navigation bar* (style, tabs or app icons, dock apps, position), *Wallpaper & Home OS icon* and *AppManager Pro* (address, API token, connection test) are now pages of their own, so no page mixes unrelated options.
+
 ## [0.7.2] - 2026-12-02
 
 ### Added

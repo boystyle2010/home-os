@@ -1,5 +1,10 @@
 export const translations = {
   vi: {
+    widgetsPage: 'Widget',
+    wallpaperIcons: 'Hình nền & icon Home OS',
+    appNames: 'Tên app',
+    amTokenOn: 'Đã kết nối bằng API Token',
+    amTokenOff: 'Chưa có API Token',
     widgetBgLabel: 'Nền widget',
     widgetBgGlass: 'Kính',
     widgetBgSolid: 'Đặc (kiểu iOS)',
@@ -415,6 +420,11 @@ export const translations = {
     backupSuccess: 'Đã khôi phục cấu hình thành công!',
   },
   en: {
+    widgetsPage: 'Widgets',
+    wallpaperIcons: 'Wallpaper & Home OS icon',
+    appNames: 'App names',
+    amTokenOn: 'Connected with an API token',
+    amTokenOff: 'No API token yet',
     widgetBgLabel: 'Widget background',
     widgetBgGlass: 'Glass',
     widgetBgSolid: 'Solid (iOS)',

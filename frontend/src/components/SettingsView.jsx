@@ -18,6 +18,9 @@ import {
   Globe,
   Info,
   LayoutGrid,
+  LayoutDashboard,
+  PanelBottom,
+  Image as ImageIcon,
   Lock,
   Palette,
   RotateCcw,
@@ -57,9 +60,12 @@ const LANGUAGES = [
 
 // Which settings keys live on which sub-page (used for "changed" markers).
 const PAGE_KEYS = {
-  appearance: ['accent', 'fontScale', 'uiStyle', 'iconStyle', 'glassBlur', 'glassOpacity', 'wallpaper', 'appIcon', 'appIconShape', 'customWallpaper', 'wallpaperDim'],
+  appearance: ['accent', 'fontScale', 'uiStyle', 'iconStyle', 'glassBlur', 'glassOpacity'],
+  wallpaper: ['wallpaper', 'appIcon', 'appIconShape', 'customWallpaper', 'wallpaperDim'],
+  widgets: ['widgetBg'],
+  navbar: ['navStyle', 'navPosition', 'navContent', 'dockApps'],
   clock: ['clockStyle', 'use24h', 'showSeconds', 'dateFormat', 'weatherEnabled', 'weatherUnit', 'weatherCity', 'clockWeather'],
-  layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode', 'navStyle', 'navPosition', 'navContent', 'dockApps', 'widgetBg'],
+  layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode'],
   language: ['lang'],
   network: ['routeOverride'],
 };
@@ -251,6 +257,10 @@ export default function SettingsView({
     appearance: t.appearance,
     clock: t.clockDate,
     layout: t.layout,
+    widgets: t.widgetsPage,
+    navbar: t.navBar,
+    wallpaper: t.wallpaperIcons,
+    appmanager: 'AppManager Pro',
     language: t.language,
     network: t.networkTitle,
     notify: t.notifications,
@@ -327,10 +337,19 @@ export default function SettingsView({
                     icon={<Palette size={18} />}
                     iconColor="#ec4899"
                     title={t.appearance}
-                    subtitle={`${ICON_STYLES.find((s) => s.id === draft.iconStyle)?.label} · ${UI_STYLES[draft.uiStyle]?.label} · ${draft.wallpaper === 'custom' ? t.photoWallpaper : WALLPAPERS.find((w) => w.id === draft.wallpaper)?.name}`}
+                    subtitle={`${ICON_STYLES.find((s) => s.id === draft.iconStyle)?.label} · ${UI_STYLES[draft.uiStyle]?.label}`}
                     changed={pageChanged('appearance')}
                     accent={accent}
                     onClick={() => setPage('appearance')}
+                  />
+                  <SettingsRow
+                    icon={<ImageIcon size={18} />}
+                    iconColor="#06b6d4"
+                    title={t.wallpaperIcons}
+                    subtitle={draft.wallpaper === 'custom' ? t.photoWallpaper : WALLPAPERS.find((w) => w.id === draft.wallpaper)?.name}
+                    changed={pageChanged('wallpaper')}
+                    accent={accent}
+                    onClick={() => setPage('wallpaper')}
                   />
                   <SettingsRow
                     icon={<Clock size={18} />}
@@ -349,6 +368,24 @@ export default function SettingsView({
                     changed={pageChanged('layout')}
                     accent={accent}
                     onClick={() => setPage('layout')}
+                  />
+                  <SettingsRow
+                    icon={<LayoutDashboard size={18} />}
+                    iconColor="#f472b6"
+                    title={t.widgetsPage}
+                    subtitle={draft.widgetBg === 'solid' ? t.widgetBgSolid : t.widgetBgGlass}
+                    changed={pageChanged('widgets')}
+                    accent={accent}
+                    onClick={() => setPage('widgets')}
+                  />
+                  <SettingsRow
+                    icon={<PanelBottom size={18} />}
+                    iconColor="#64748b"
+                    title={t.navBar}
+                    subtitle={`${draft.navStyle === 'collapsed' ? t.navCollapsed : draft.navContent === 'apps' ? t.navContentApps : t.navExpanded}`}
+                    changed={pageChanged('navbar')}
+                    accent={accent}
+                    onClick={() => setPage('navbar')}
                   />
                   <SettingsRow
                     icon={<Globe size={18} />}
@@ -388,6 +425,14 @@ export default function SettingsView({
                     subtitle={t.wolSummary.replace('{n}', server.conf?.wakeDevices?.length || 0)}
                     accent={accent}
                     onClick={() => setPage('wol')}
+                  />
+                  <SettingsRow
+                    icon={<Package size={18} />}
+                    iconColor="#ec4899"
+                    title="AppManager Pro"
+                    subtitle={server.conf?.appManagerTokenSet ? t.amTokenOn : t.amTokenOff}
+                    accent={accent}
+                    onClick={() => setPage('appmanager')}
                   />
                 </div>
               </Section>
@@ -584,61 +629,6 @@ export default function SettingsView({
                   />
                 </div>
               </Section>
-
-              <Section title={t.wallpaper} changed={isChanged('wallpaper') || isChanged('customWallpaper') || isChanged('wallpaperDim')} t={t} accent={accent}>
-                <div className="grid grid-cols-4 gap-2.5">
-                  {WALLPAPERS.map((wp) => (
-                    <button
-                      key={wp.id}
-                      onClick={() => update({ wallpaper: wp.id })}
-                      aria-pressed={draft.wallpaper === wp.id}
-                      className="flex flex-col items-center gap-1.5"
-                    >
-                      <div
-                        className="w-full h-14 r-tile border"
-                        style={{
-                          background: isLight ? wp.light : wp.dark,
-                          borderColor: isLight ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.12)',
-                          ...selectedStyle(draft.wallpaper === wp.id),
-                        }}
-                      />
-                      <span className="text-[12px] opacity-80">{wp.name}</span>
-                    </button>
-                  ))}
-                </div>
-                <PhotoWallpaper draft={draft} update={update} t={t} isLight={isLight} accent={accent} muted={muted} cardBg={cardBg} selectedStyle={selectedStyle} />
-              </Section>
-
-              <Section title={t.appIcon} changed={isChanged('appIcon') || isChanged('appIconShape')} t={t} accent={accent}>
-                <div className={`liquid-glass border p-4 space-y-4 ${cardBg}`}>
-                  <div className="flex items-center gap-4">
-                    <img src={appIconUrl(draft)} alt="" className="w-[68px] h-[68px] rounded-[22.5%] shadow-lg shrink-0" />
-                    <div className="grid grid-cols-4 gap-2.5 flex-1 min-w-0 max-w-[196px]" role="radiogroup" aria-label={t.appIconColor}>
-                      {APP_ICON_COLORS.map((c) => (
-                        <button
-                          key={c.id}
-                          role="radio"
-                          aria-checked={draft.appIcon === c.id}
-                          aria-label={c.name}
-                          title={c.name}
-                          onClick={() => update({ appIcon: c.id })}
-                          className="w-full max-w-10 aspect-square rounded-[24%] overflow-hidden"
-                          style={draft.appIcon === c.id ? { boxShadow: `0 0 0 2px var(--base), 0 0 0 4px ${accent}` } : undefined}
-                        >
-                          <img src={appIconUrl(draft, undefined, c.id)} alt="" className="w-full h-full" />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <Segmented
-                    value={APP_ICON_SHAPES.includes(draft.appIconShape) ? draft.appIconShape : 'grid'}
-                    onChange={(v) => update({ appIconShape: v })}
-                    options={APP_ICON_SHAPES.map((id) => ({ id, label: t[`iconShape_${id}`] }))}
-                    accent={accent}
-                    isLight={isLight}
-                  />
-                </div>
-              </Section>
             </>
           )}
 
@@ -753,8 +743,46 @@ export default function SettingsView({
                 />
               </Section>
 
+              <Section title={t.appNames} t={t} accent={accent} changed={isChanged('showLabels')}>
+                <div className={`liquid-glass border overflow-hidden ${cardBg}`}>
+                  <ToggleRow label={t.showLabelsLabel} checked={draft.showLabels !== false} changed={isChanged('showLabels')} accent={accent}
+                    onToggle={() => update({ showLabels: draft.showLabels === false })} />
+                </div>
+              </Section>
+
+              <Section title={t.folders} t={t} accent={accent} changed={isChanged('groupFolders')}>
+                <div className={`liquid-glass border overflow-hidden ${cardBg}`}>
+                  <ToggleRow label={t.groupFoldersLabel} checked={draft.groupFolders === true} changed={isChanged('groupFolders')} accent={accent}
+                    onToggle={() => update({ groupFolders: draft.groupFolders !== true })} />
+                </div>
+                <p className={`text-[13px] px-1 ${muted}`}>{t.groupFoldersHelp}</p>
+              </Section>
+
+              <Section title={t.behaviour} t={t} accent={accent} changed={isChanged('motionEnabled') || isChanged('defaultOpenMode')}>
+                <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`}>
+                  <ToggleRow label={t.motionLabel} checked={draft.motionEnabled !== false} changed={isChanged('motionEnabled')} accent={accent}
+                    onToggle={() => update({ motionEnabled: draft.motionEnabled === false })} />
+                </div>
+                <p className={`text-[13px] px-1 ${muted}`}>{t.motionHelp}</p>
+                <span className={`block text-[13px] px-1 pt-2 ${muted}`}>{t.defaultOpenModeLabel}</span>
+                <Segmented
+                  value={draft.defaultOpenMode || 'proxy'}
+                  onChange={(v) => update({ defaultOpenMode: v })}
+                  options={[
+                    { id: 'proxy', label: t.openInside },
+                    { id: 'direct', label: t.openNewTab },
+                  ]}
+                  accent={accent}
+                  isLight={isLight}
+                />
+              </Section>
+            </>
+          )}
+
+          {page === 'widgets' && (
+            <>
               <Section title={t.homeWidgets} t={t} accent={accent}
-                changed={isChanged('showLabels')}>
+>
                 <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`}>
                   {onEditWidgets && (
                     <button
@@ -771,15 +799,30 @@ export default function SettingsView({
                       <ChevronRight size={18} className={muted} />
                     </button>
                   )}
-                  {[
-                    ['showLabels', t.showLabelsLabel],
-                  ].map(([k, label]) => (
-                    <ToggleRow key={k} label={label} checked={draft[k] !== false} changed={isChanged(k)} accent={accent}
-                      onToggle={() => update({ [k]: draft[k] === false })} />
-                  ))}
                 </div>
               </Section>
 
+              <Section title={t.widgetBgLabel} t={t} accent={accent} changed={isChanged('widgetBg')}>
+                <div className={`liquid-glass border p-4 ${cardBg}`}>
+                  <Segmented
+                    value={draft.widgetBg === 'solid' ? 'solid' : 'glass'}
+                    onChange={(v) => update({ widgetBg: v })}
+                    options={[
+                      { id: 'glass', label: t.widgetBgGlass },
+                      { id: 'solid', label: t.widgetBgSolid },
+                    ]}
+                    accent={accent}
+                    isLight={isLight}
+                  />
+                </div>
+                <p className={`text-[13px] px-1 ${muted}`}>{t.widgetBgHelp}</p>
+              </Section>
+
+            </>
+          )}
+
+          {page === 'navbar' && (
+            <>
               <Section title={t.navBar} t={t} accent={accent} changed={isChanged('navStyle') || isChanged('navPosition') || isChanged('navContent') || isChanged('dockApps')}>
                 <div className={`liquid-glass border p-4 space-y-4 ${cardBg}`}>
                   <NavPreview mode={draft.navStyle || 'expanded'} position={draft.navPosition || 'center'} accent={accent} isLight={isLight} />
@@ -875,50 +918,69 @@ export default function SettingsView({
                 <p className={`text-[13px] px-1 ${muted}`}>{t.navHelp}</p>
               </Section>
 
-              <Section title={t.widgetBgLabel} t={t} accent={accent} changed={isChanged('widgetBg')}>
-                <div className={`liquid-glass border p-4 ${cardBg}`}>
+            </>
+          )}
+
+          {page === 'wallpaper' && (
+            <>
+              <Section title={t.wallpaper} changed={isChanged('wallpaper') || isChanged('customWallpaper') || isChanged('wallpaperDim')} t={t} accent={accent}>
+                <div className="grid grid-cols-4 gap-2.5">
+                  {WALLPAPERS.map((wp) => (
+                    <button
+                      key={wp.id}
+                      onClick={() => update({ wallpaper: wp.id })}
+                      aria-pressed={draft.wallpaper === wp.id}
+                      className="flex flex-col items-center gap-1.5"
+                    >
+                      <div
+                        className="w-full h-14 r-tile border"
+                        style={{
+                          background: isLight ? wp.light : wp.dark,
+                          borderColor: isLight ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.12)',
+                          ...selectedStyle(draft.wallpaper === wp.id),
+                        }}
+                      />
+                      <span className="text-[12px] opacity-80">{wp.name}</span>
+                    </button>
+                  ))}
+                </div>
+                <PhotoWallpaper draft={draft} update={update} t={t} isLight={isLight} accent={accent} muted={muted} cardBg={cardBg} selectedStyle={selectedStyle} />
+              </Section>
+
+              <Section title={t.appIcon} changed={isChanged('appIcon') || isChanged('appIconShape')} t={t} accent={accent}>
+                <div className={`liquid-glass border p-4 space-y-4 ${cardBg}`}>
+                  <div className="flex items-center gap-4">
+                    <img src={appIconUrl(draft)} alt="" className="w-[68px] h-[68px] rounded-[22.5%] shadow-lg shrink-0" />
+                    <div className="grid grid-cols-4 gap-2.5 flex-1 min-w-0 max-w-[196px]" role="radiogroup" aria-label={t.appIconColor}>
+                      {APP_ICON_COLORS.map((c) => (
+                        <button
+                          key={c.id}
+                          role="radio"
+                          aria-checked={draft.appIcon === c.id}
+                          aria-label={c.name}
+                          title={c.name}
+                          onClick={() => update({ appIcon: c.id })}
+                          className="w-full max-w-10 aspect-square rounded-[24%] overflow-hidden"
+                          style={draft.appIcon === c.id ? { boxShadow: `0 0 0 2px var(--base), 0 0 0 4px ${accent}` } : undefined}
+                        >
+                          <img src={appIconUrl(draft, undefined, c.id)} alt="" className="w-full h-full" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <Segmented
-                    value={draft.widgetBg === 'solid' ? 'solid' : 'glass'}
-                    onChange={(v) => update({ widgetBg: v })}
-                    options={[
-                      { id: 'glass', label: t.widgetBgGlass },
-                      { id: 'solid', label: t.widgetBgSolid },
-                    ]}
+                    value={APP_ICON_SHAPES.includes(draft.appIconShape) ? draft.appIconShape : 'grid'}
+                    onChange={(v) => update({ appIconShape: v })}
+                    options={APP_ICON_SHAPES.map((id) => ({ id, label: t[`iconShape_${id}`] }))}
                     accent={accent}
                     isLight={isLight}
                   />
                 </div>
-                <p className={`text-[13px] px-1 ${muted}`}>{t.widgetBgHelp}</p>
-              </Section>
-
-              <Section title={t.folders} t={t} accent={accent} changed={isChanged('groupFolders')}>
-                <div className={`liquid-glass border overflow-hidden ${cardBg}`}>
-                  <ToggleRow label={t.groupFoldersLabel} checked={draft.groupFolders === true} changed={isChanged('groupFolders')} accent={accent}
-                    onToggle={() => update({ groupFolders: draft.groupFolders !== true })} />
-                </div>
-                <p className={`text-[13px] px-1 ${muted}`}>{t.groupFoldersHelp}</p>
-              </Section>
-
-              <Section title={t.behaviour} t={t} accent={accent} changed={isChanged('motionEnabled') || isChanged('defaultOpenMode')}>
-                <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`}>
-                  <ToggleRow label={t.motionLabel} checked={draft.motionEnabled !== false} changed={isChanged('motionEnabled')} accent={accent}
-                    onToggle={() => update({ motionEnabled: draft.motionEnabled === false })} />
-                </div>
-                <p className={`text-[13px] px-1 ${muted}`}>{t.motionHelp}</p>
-                <span className={`block text-[13px] px-1 pt-2 ${muted}`}>{t.defaultOpenModeLabel}</span>
-                <Segmented
-                  value={draft.defaultOpenMode || 'proxy'}
-                  onChange={(v) => update({ defaultOpenMode: v })}
-                  options={[
-                    { id: 'proxy', label: t.openInside },
-                    { id: 'direct', label: t.openNewTab },
-                  ]}
-                  accent={accent}
-                  isLight={isLight}
-                />
               </Section>
             </>
           )}
+
+          {page === 'appmanager' && <AppManagerCard server={server} accent={accent} isLight={isLight} t={t} />}
 
           {page === 'language' && (
             <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`} role="radiogroup" aria-label={t.language}>
@@ -968,7 +1030,6 @@ export default function SettingsView({
                 <InfoRow label={t.serverWanIp} value={network?.serverWanIp || '—'} muted={muted} />
               </div>
               <LanIpCard server={server} accent={accent} isLight={isLight} t={t} onSaved={onRefreshAll} />
-              <AppManagerCard server={server} accent={accent} isLight={isLight} t={t} />
             </>
           )}
 
