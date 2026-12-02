@@ -5,7 +5,7 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 ## Current state
 
-- Latest release: **0.7.2** (widget background Glass/Solid, iOS month widget); before: **0.7.1** (2026-12-02: classic clock + weather, versioned icons, iOS-sized small calendar). Before: 0.7.0.
+- Latest release: **0.7.3** (Settings split into smaller pages); 0.7.2 (widget background Glass/Solid, iOS month widget); before: **0.7.1** (2026-12-02: classic clock + weather, versioned icons, iOS-sized small calendar). Before: 0.7.0.
 - Previous notes: latest was **0.6.3** (widgets you can edit + gallery, Running → Recent,
   PWA cache fixes). Previous: 0.6.2, 0.6.1, 0.6.0, 0.5.x.
 - `main` is the release branch. Work happens on a feature branch, is pushed,
