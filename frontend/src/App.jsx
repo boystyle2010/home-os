@@ -94,6 +94,11 @@ export default function App() {
   const [editingApp, setEditingApp] = useState(null);
   const [openFolder, setOpenFolder] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
+  // Lock the page behind any open sheet so swipes inside it never scroll the home screen.
+  const sheetOpen = !!(editingApp || showDiscovery || showSwitcher || showSettings || showHistory || openFolder || showGallery);
+  useEffect(() => {
+    document.documentElement.classList.toggle('sheet-open', sheetOpen);
+  }, [sheetOpen]);
 
   const [openApps, setOpenApps] = useState([]);
   // Recently opened app ids (newest first), kept across reloads and iOS closing the PWA.

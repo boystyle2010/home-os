@@ -5,6 +5,12 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Home OS app icons were too dark and soft: brighter background, stronger colour glow, crisper shadow.
+- Sheets (edit app, Discover, Recent, Settings…) no longer show a side scrollbar, and swiping inside a sheet no longer scrolls the home screen behind it.
+
 ## [0.6.3] - 2026-12-02
 
 ### Added

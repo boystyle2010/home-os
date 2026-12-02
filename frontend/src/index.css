@@ -304,3 +304,8 @@ body {
 .animate-jiggle-soft { animation: jiggle-soft 0.32s ease-in-out infinite; }
 .no-motion .animate-jiggle-soft { animation: none; }
 @media (prefers-reduced-motion: reduce) { .animate-jiggle-soft { animation: none; } }
+
+/* Sheets: no visible scrollbar, and scrolling inside never drags the page behind. */
+.r-sheet, .r-sheet * { overscroll-behavior: contain; scrollbar-width: none; }
+.r-sheet::-webkit-scrollbar, .r-sheet *::-webkit-scrollbar { display: none; }
+html.sheet-open, html.sheet-open body { overflow: hidden; }
