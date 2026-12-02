@@ -5,7 +5,7 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 ## Current state
 
-- Latest release: **0.6.5**. 0.7 work is in `CHANGELOG.md` → Unreleased (not released yet).
+- Latest release: **0.7.0** (2026-12-02).
 - Previous notes: latest was **0.6.3** (widgets you can edit + gallery, Running → Recent,
   PWA cache fixes). Previous: 0.6.2, 0.6.1, 0.6.0, 0.5.x.
 - `main` is the release branch. Work happens on a feature branch, is pushed,

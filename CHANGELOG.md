@@ -5,7 +5,7 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.7.0] - 2026-12-02
 
 ### Added
 - **Home-screen pages:** swipe sideways between pages (up to 6). In edit mode the last page is *Add page*, an empty page can be removed, an app moves to another page from its Edit sheet (*Home screen page*) and a widget with the page button in its toolbar; new widgets go to the page you're on.
