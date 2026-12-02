@@ -4,7 +4,9 @@ Ideas agreed for upcoming Home OS releases. Items move to `CHANGELOG.md` when th
 
 Hand-off notes for the next work session (state, release steps, rules, 0.7 plan): [`docs/DEV_NOTES.md`](docs/DEV_NOTES.md).
 
-## Next release (0.7)
+## Next release (0.8) — OmniDrive Pro as a core app (see docs/DEV_NOTES.md → Start here)
+
+## Shipped in 0.7.0
 
 - Done on the branch (see `CHANGELOG.md` → Unreleased): AppManager Pro as a core app (seamless view, update badges, Updates widget, container actions), Calendar and Notes apps + widgets + grid icons, Apple-style Weather widget with effects, weather / GPS fixes.
 - Still open for 0.7: **single sign-on** between Home OS and AppManager (today AppManager asks for its own login once inside the frame), a picker to pin one specific note to a Notes widget, event reminders (Bark).

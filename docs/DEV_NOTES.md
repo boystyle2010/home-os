@@ -60,6 +60,38 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
   `page.route`. Check: dock tabs, Settings save/discard, weather, widgets
   edit/add/resize/move, Recent, cache purge, clock alignment.
 
+## Start here (state after 0.7.0, written 2026-12-02)
+
+- Released: **Home OS 0.7.0** (GitHub Release + ghcr image) and **AppManager Pro 0.28.0**
+  (embed mode for Home OS). Work branch was `claude/cool-hypatia-9chofb`, merged into `main`.
+- **Next session = 0.8.0** (owner will open a new session). Planned for 0.8 (from ROADMAP):
+  OmniDrive Pro as a core app ("Files": token API, deep links, storage widget, file picker,
+  backups into OmniDrive) — needs push access to `boystyle2010/omnidrive-pro-docker`.
+- Leftovers from 0.7 worth doing first if the owner reports problems:
+  SSO between Home OS and AppManager (AppManager still asks for its own login once inside the
+  frame), picking one specific note for a Notes widget, calendar reminders (Bark), dragging an
+  icon to the screen edge to change page, dragging apps into the app-icon dock.
+- Not tested on real hardware yet: iPhone PWA (GPS prompt once, page swipe, weather effects,
+  status bar), owner's CasaOS server, AppManager update through Home OS on a real app.
+- Owner workflow reminder: talk Vietnamese, send Playwright screenshots (390×844, scale 2),
+  say clearly what was really tested. Release = move `[Unreleased]` → `[x.y.z] - date`,
+  push `main`, dispatch `release.yml` with `version` (gh api works:
+  `gh api -X POST repos/boystyle2010/home-os/actions/workflows/release.yml/dispatches -f ref=main -f 'inputs[version]=x.y.z'`).
+
+### 0.7 UI map (where things live)
+- Pages: `App.jsx` — settings `pageCount` (≤6), `appPage {appId: index}`, widget `page`;
+  pager = `.home-pager` / `.home-page` (CSS scroll-snap, `index.css`); `addPage/removePage/
+  moveAppToPage/goPage`. Search pill + dots + Spotlight + app-icon dock + header NavMenu:
+  `components/HomeDock.jsx` (pill hides itself when an icon/widget is under it — `data-away`).
+  Settings: `navContent: 'tabs'|'apps'`, `dockApps` (≤5) in SettingsView → Navigation bar.
+- Icons: `assets/gen-app-icons.py` → `frontend/public/icons/apps/*.svg` (opaque, full-bleed,
+  no frame — owner asked "không lồng khung"); glyph icons style `ios` in `AppIcon.jsx` are
+  opaque gradients too (`.hos-solid`).
+- Weather: `weather.js` (cache/retry/GPS rules), `WeatherWidget.jsx` (`WeatherCard` S/M/L,
+  M variants `hourly`/`week`, animated `WxIcon`, `WxFx` background effects), CSS `wxfx-*` /
+  `wxi-*` at the end of `index.css`; all animations stop with `.no-motion` / reduced motion.
+- Widget variants: `WIDGET_TYPES[type].variants` + `variantSize` in `constants.js`.
+
 ## 0.7 — what exists now (2026-12-02)
 
 - Backend: `internal/db/pim.go` (tables `cal_events`, `notes`; validation; backup includes them),
