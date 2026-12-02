@@ -3,9 +3,13 @@ import os
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'frontend', 'public', 'icons', 'apps')
 
 def base(glow, extra_defs, body, glow2=None):
-    g2 = f'<radialGradient id="glow2" cx="0.85" cy="0.9" r="0.55"><stop offset="0" stop-color="{glow2}" stop-opacity="0.35"/><stop offset="1" stop-color="{glow2}" stop-opacity="0"/></radialGradient>' if glow2 else ''
+    # Full-bleed icon whose background is *tinted glass*: semi-transparent so the
+    # tile's backdrop blur shows the wallpaper through it (Home OS adds the rim
+    # light and sheen on top, see .hos-gloss). The artwork is drawn ~12% larger
+    # than the original grid so it reads clearly at home-screen size.
+    g2 = f'<radialGradient id="glow2" cx="0.85" cy="0.95" r="0.6"><stop offset="0" stop-color="{glow2}" stop-opacity="0.45"/><stop offset="1" stop-color="{glow2}" stop-opacity="0"/></radialGradient>' if glow2 else ''
     g2r = '<rect width="512" height="512" fill="url(#glow2)"/>' if glow2 else ''
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3566"/><stop offset="1" stop-color="#121a33"/></linearGradient><radialGradient id="glow" cx="0.5" cy="0.4" r="0.62"><stop offset="0" stop-color="{glow}" stop-opacity="0.85"/><stop offset="1" stop-color="{glow}" stop-opacity="0"/></radialGradient>{g2}<linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.16"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/></linearGradient><filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="5" flood-color="#000" flood-opacity="0.3"/></filter>{extra_defs}</defs><rect width="512" height="512" fill="url(#bg)"/><rect width="512" height="512" fill="url(#glow)"/>{g2r}<g filter="url(#sh)">{body}</g><rect width="512" height="512" fill="url(#sheen)"/></svg>'''
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{glow}" stop-opacity="0.55"/><stop offset="1" stop-color="{glow}" stop-opacity="0.28"/></linearGradient><radialGradient id="glow" cx="0.5" cy="0.35" r="0.65"><stop offset="0" stop-color="{glow}" stop-opacity="0.55"/><stop offset="1" stop-color="{glow}" stop-opacity="0"/></radialGradient>{g2}<filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#000" flood-opacity="0.35"/></filter>{extra_defs}</defs><rect width="512" height="512" fill="url(#bg)"/><rect width="512" height="512" fill="url(#glow)"/>{g2r}<g filter="url(#sh)" transform="translate(256 262) scale(1.12) translate(-256 -262)">{body}</g></svg>'''
 
 def lg(id, a, b, x1=0, y1=0, x2=1, y2=1):
     return f'<linearGradient id="{id}" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}"><stop offset="0" stop-color="{a}"/><stop offset="1" stop-color="{b}"/></linearGradient>'

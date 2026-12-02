@@ -74,7 +74,7 @@ export default function AppIcon({
   // 0a. Home OS's own icons fill the whole squircle (they bring their own background).
   if (src && name.startsWith('hos:') && broken !== src) {
     return (
-      <div className={`${boxSize} ios-squircle flex shrink-0 overflow-hidden`}>
+      <div className={`${boxSize} ios-squircle ${isLight ? 'glass-tile-light' : 'glass-tile'} relative flex shrink-0 overflow-hidden`}>
         <img
           src={src}
           alt=""
@@ -83,6 +83,7 @@ export default function AppIcon({
           className="w-full h-full"
           style={style === 'mono' ? { filter: 'grayscale(1) contrast(1.1)' } : undefined}
         />
+        <span className="hos-gloss" aria-hidden />
       </div>
     );
   }
