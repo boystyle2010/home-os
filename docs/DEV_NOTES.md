@@ -5,7 +5,7 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 ## Current state
 
-- Latest release: **0.7.0** (2026-12-02).
+- Latest release: **0.7.1** (2026-12-02: classic clock + weather, versioned icons, iOS-sized small calendar). Before: 0.7.0.
 - Previous notes: latest was **0.6.3** (widgets you can edit + gallery, Running → Recent,
   PWA cache fixes). Previous: 0.6.2, 0.6.1, 0.6.0, 0.5.x.
 - `main` is the release branch. Work happens on a feature branch, is pushed,
@@ -62,7 +62,7 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 ## Start here (state after 0.7.0, written 2026-12-02)
 
-- Released: **Home OS 0.7.0** (GitHub Release + ghcr image) and **AppManager Pro 0.28.0**
+- Released: **Home OS 0.7.1** (0.7.0 + fixes) (GitHub Release + ghcr image) and **AppManager Pro 0.28.0**
   (embed mode for Home OS). Work branch was `claude/cool-hypatia-9chofb`, merged into `main`.
 - **Next session = 0.8.0** (owner will open a new session). Planned for 0.8 (from ROADMAP):
   OmniDrive Pro as a core app ("Files": token API, deep links, storage widget, file picker,

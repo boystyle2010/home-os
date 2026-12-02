@@ -5,7 +5,7 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.7.1] - 2026-12-02
 
 ### Changed
 - **Clock & weather is back to the classic layout** (clock with the weather beside it); the forecast card is no longer attached under the clock (it could overlap the next widget) — add the separate *Weather* widget for it. New switch in Settings → Clock & Date: *Weather next to the clock*. Clock sizes are now S and M (an L clock becomes M).

@@ -59,6 +59,20 @@ It is a single ~11 MB Go binary with the React UI embedded, stores everything in
 - Live server health: CPU, RAM, disk and CPU temperature, coloured green → amber → red by load. Read straight from `/proc` and `/sys` — no agent needed.
 - Instant search; edit mode (long-press any icon) to **drag to reorder**, and tap an icon to edit its name, address, icon, tile size or remove it.
 
+**Widgets, pages & search** *(0.7)*
+- **Widgets** you add, move and resize (S / M / L) in edit mode: Clock & weather, **Weather** (Apple-style card coloured by the sky with soft rain / sun / lightning / snow effects — now, next hours or the week ahead, next days), **Calendar** (iOS-style *Date* or *Month* tile with Vietnamese lunar dates, up next), **Notes**, **Updates** (from AppManager Pro), App status, Server, Search and Wake-on-LAN.
+- **Several home-screen pages** — swipe sideways. A *Search* pill above the dock turns into page dots while you swipe; tap it for a full-screen search across apps, notes and calendar events.
+- **Navigation bar**: the classic Home / Recent / Discover / Settings tabs, a floating button, or an **iOS-style dock with your own app icons**.
+
+**Built-in apps** *(0.7)*
+- **Calendar** — month view with lunar dates and the lunar year, events with time, location, colour and repeats (daily … yearly, and *every lunar year* for anniversaries).
+- **Notes** — pinned notes, search, saves while you type.
+- Both can sit in the app grid as icons (a live calendar icon shows today's date) and are included in the backup.
+
+**AppManager Pro as a core app** *(0.7)*
+- Detected automatically and always on the home screen; opens seamlessly full screen with AppManager's own "back to Home OS" button and your theme and accent.
+- With an AppManager **API token** (scope *Update*, kept on the Home OS server only): **update badges** on app icons, the Updates widget with one-tap update, and **Start / Stop / Restart / Update / Check** in each app's edit sheet — Home OS itself keeps read-only Docker access.
+
 **Apps**
 - **Docker auto-discovery** of containers with a published web port, with smart name, icon and group guesses.
 - **Zero-click apps** through `homeos.*` Docker labels.
@@ -69,12 +83,12 @@ It is a single ~11 MB Go binary with the React UI embedded, stores everything in
 - **Health checks**: every app's address is probed each minute; latency shows on wide tiles and in the edit sheet.
 - **Push notifications through [Bark](https://github.com/Finb/Bark)** when a container stops, an app stops responding, the disk fills up or the CPU runs hot (with a *Send test* button).
 - **Wake-on-LAN** devices you can wake from Settings.
-- LAN IP and the AppManager Pro address can be set **in Settings** — no container recreate needed.
+- LAN IP, the AppManager Pro address and API token can be set **in Settings** — no container recreate needed.
 
 **Personalisation & security**
 - Dark, Light and AMOLED themes, accent colours (presets or any hex), corner styles, icon styles (iOS, Tinted, Solid, Mono), glass blur/opacity, four wallpapers **or your own photo** (with dimming) and 12 Home OS app icons (3 styles × 4 colours).
 - Home screen options: icon size, app names on/off, show/hide the clock, health card and search, motion effects, and the **navigation bar** — the classic dock (default) or a collapsed floating button, on the left, centre or right.
-- Weather for your device location or a **chosen city**, in °C or °F.
+- Weather for your device location or a **chosen city**, in °C or °F. The last forecast is kept on the device and retried in the background, and the location is remembered, so the home-screen app doesn't ask for location permission again and again.
 - Settings are a **draft with live preview**: every changed section is marked, a save bar lists each change as *before → after* with **Undo** and **Save**, and closing with unsaved changes asks first.
 - Optional **PIN lock** (4–6 digits, salted hash, HMAC-signed `HttpOnly` session cookie) protecting every API and proxied app; **Cloudflare Access** sessions are recognised.
 - **Backup & restore** of apps and settings as a JSON file.
@@ -181,6 +195,7 @@ Add labels to your other containers to control how they appear in Home OS:
 | `homeos.url.tunnel` | `"https://ha.example.com"` | Public URL used when you are away (Cloudflare Tunnel). |
 | `homeos.open_mode` | `"direct"` | `proxy` (default) opens inside Home OS; `direct` opens a new browser tab. |
 | `homeos.hidden` | `"true"` | Never list this container in *Discover*. Home OS hides itself automatically. |
+| `homeos.core` | `"apps"` | Mark the container as Home OS's core *Apps* app (AppManager Pro). Not needed for containers named / built from `appmanager-pro`. |
 
 ```yaml
 services:
@@ -200,7 +215,9 @@ services:
 
 - **Add apps:** tap **Discover** (the badge shows how many new containers were found) and **Pin to Home**, or switch to **Add custom app** for anything that is not a container (router, NAS, printer…).
 - **Open apps:** tap an icon. **Home** returns to the home screen while the app keeps running; **Running** lists open apps; the toolbar can reload the app, open its original URL in a new tab, or close it.
-- **Edit the layout:** long-press any icon (or tap ✏️). Use ← → to reorder, ⤢ for a wide tile, × to remove, then **Done**.
+- **Edit the layout:** long-press any icon (or tap ✏️). Drag icons to reorder, tap one to edit it (name, address, icon, tile size, page), × to remove, then **Done**. Widgets get a toolbar to move, resize, switch style or change page; *Add widget* opens the gallery (widgets and the Calendar / Notes icons). Swipe to the last page to *Add page*.
+- **Search:** tap the *Search* pill above the dock (apps, notes, events).
+- **AppManager Pro:** create an API token in AppManager → Settings → API Token (scope *Update*) and paste it in *Settings → Server → AppManager Pro*, then *Test connection*.
 - **Server settings** (*Settings → Network & addresses / Notifications / Wake-on-LAN*) are saved as soon as you tap *Save* on that card: the LAN IP (overrides `HOMEOS_LAN_IP`), the AppManager Pro address, Bark notifications and Wake-on-LAN devices.
 - **Settings:** changes preview immediately. Tap the save bar to see the list of changes, then **Save** — or **Undo**. Your PIN is the exception: it is stored as soon as you tap *Update PIN*.
 - **LAN / Cloudflare:** the pill in the top bar shows the detected route. Tap it to cycle *Auto → LAN → Cloudflare*.
@@ -256,12 +273,19 @@ All endpoints except health and auth require a session when a PIN is set.
 | `GET` | `/api/docker/discovered` | Unpinned containers with a web port |
 | `GET` | `/api/apps/health` | Latest health check per app (status, latency, error) |
 | `GET` | `/api/system/history?hours=1..24` | Per-minute CPU / RAM / disk / temperature samples |
-| `GET` / `PUT` | `/api/server/config` | Server settings: LAN IP, AppManager URL, Bark, Wake-on-LAN devices |
+| `GET` / `PUT` | `/api/server/config` | Server settings: LAN IP, AppManager URL + token (never returned), Bark, Wake-on-LAN devices |
 | `POST` | `/api/notify/test` | Send a test Bark notification |
 | `POST` | `/api/wol/{id}` | Wake a saved device |
 | `GET` | `/api/icons/search?q=` | Search the icon library |
 | `POST` | `/api/icons/favicon` · `/api/icons/upload` · `/api/wallpaper` | Fetch an app's favicon, upload an icon, upload a wallpaper photo |
-| `GET` | `/api/backup/export` | Download a JSON backup |
+| `GET` / `POST` | `/api/calendar/events` | List / create calendar events |
+| `PUT` / `DELETE` | `/api/calendar/events/{id}` | Update / delete an event |
+| `GET` / `POST` | `/api/notes` | List / create notes |
+| `PUT` / `DELETE` | `/api/notes/{id}` | Update / delete a note |
+| `GET` | `/api/appmanager/status?fresh=1` | AppManager Pro apps with update info (through the saved token) |
+| `POST` | `/api/appmanager/apps/{name}/{action}` | `start` · `stop` · `restart` · `update` · `check` through AppManager |
+| `GET` | `/api/appmanager/jobs/{id}` | Progress of an AppManager update job |
+| `GET` | `/api/backup/export` | Download a JSON backup (settings, apps, events, notes) |
 | `POST` | `/api/backup/import` | Restore a JSON backup |
 | `ANY` | `/proxy/{id}/…` | In-app reverse proxy (HTTP + WebSocket) |
 
@@ -387,6 +411,14 @@ Mở **`http://<ip-máy-chủ>:8084`**.
 - IP LAN, địa chỉ AppManager Pro, thông báo Bark và Wake-on-LAN chỉnh trong *Cài đặt → Máy chủ*, không cần tạo lại container.
 - Icon thật cho app: bấm ✏️ → chạm vào app → tìm trong thư viện, *Lấy từ app* hoặc *Tải ảnh lên*.
 - Dùng nhãn `homeos.*` (bảng [Docker labels](#%EF%B8%8F-docker-labels)) để app tự hiện trên Home mà không cần ghim.
+
+**Mới trong 0.7**
+- Nhiều trang màn hình chính (vuốt ngang), viên *Tìm kiếm* phía trên dock đổi thành chấm trang khi vuốt; tìm được app, ghi chú, sự kiện.
+- Widget mới: Thời tiết kiểu Apple có hiệu ứng mưa / nắng / sấm chớp, Lịch kiểu iOS có âm lịch, Ghi chú, Bản cập nhật; đổi cỡ S / M / L có tác dụng thật trên điện thoại.
+- App Lịch (âm lịch, lặp hằng năm theo âm lịch cho ngày giỗ) và Ghi chú, đặt được thành icon cạnh các app.
+- AppManager Pro là app lõi: mở liền mạch, huy hiệu cập nhật trên icon, Bật / Tắt / Khởi động lại / Cập nhật ngay trong bảng Sửa app — cần API Token quyền *Cập nhật* (AppManager → Cài đặt → API Token) dán vào *Cài đặt → Máy chủ*.
+- Thanh điều hướng có thể hiện icon app như dock iPhone; bộ icon Home OS vẽ lại (màu đặc, sắc nét).
+- Thời tiết không còn lúc hiện lúc không, không hỏi quyền vị trí liên tục.
 
 ---
 
