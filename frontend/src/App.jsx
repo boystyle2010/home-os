@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   Cloud,
@@ -506,8 +506,43 @@ export default function App() {
   const pageCount = Math.max(1, Math.min(MAX_PAGES, settings.pageCount || 1));
   const appPage = settings.appPage || {};
   const pageOf = (a) => Math.min(Math.max(0, appPage[a.id] || 0), pageCount - 1);
-  const pageIdxs = search.trim() ? [0] : Array.from({ length: pageCount }, (_, i) => i);
   const pagerRef = useRef(null);
+
+  // "Fixed like iPhone" pages (Settings → Home screen → Page style, phones only):
+  // every page is exactly one screen tall and doesn't scroll; apps that don't
+  // fit flow on to the next page (extra pages are added automatically).
+  const fixedPages = settings.pageMode === 'fixed' && !isDesktop && !search.trim();
+  const [pageBox, setPageBox] = useState({ h: 0, tileH: 0, widgetH: {} });
+  useEffect(() => {
+    document.documentElement.classList.toggle('pages-fixed', fixedPages);
+    return () => document.documentElement.classList.remove('pages-fixed');
+  }, [fixedPages]);
+  useLayoutEffect(() => {
+    if (!fixedPages) return undefined;
+    const measure = () => {
+      const pager = pagerRef.current;
+      if (!pager) return;
+      const top = pager.getBoundingClientRect().top + window.scrollY - window.scrollY;
+      const pill = document.querySelector('[data-search-pill]');
+      const bottom = pill ? pill.getBoundingClientRect().top - 14 : window.innerHeight - 190;
+      const h = Math.max(200, Math.floor(bottom - top - 12));
+      const tile = pager.querySelector('[data-app-id]');
+      const widgetH = {};
+      pager.querySelectorAll('[data-page]').forEach((sec) => {
+        const b = sec.querySelector('[data-widgets-block]');
+        widgetH[sec.getAttribute('data-page')] = b ? b.offsetHeight : 0;
+      });
+      const next = { h, tileH: tile ? tile.offsetHeight : 0, widgetH };
+      setPageBox((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    };
+    measure();
+    const id = setTimeout(measure, 400);
+    window.addEventListener('resize', measure);
+    return () => {
+      clearTimeout(id);
+      window.removeEventListener('resize', measure);
+    };
+  });
   const [page, setPage] = useState(0);
   const [swiping, setSwiping] = useState(false);
   const swipeTimer = useRef(null);
@@ -543,6 +578,8 @@ export default function App() {
       saveSettings({ ...cur, appPage: { ...(cur.appPage || {}), [id]: p } });
     }
   };
+
+  const cols = isDesktop ? settings.desktopCols : settings.mobileCols;
 
   const filteredApps = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -583,6 +620,36 @@ export default function App() {
   };
   // Home-screen widgets: edited in place (edit mode) and saved right away.
   const widgets = widgetsOf(settings);
+  const pageWidgetsOf = (p) => widgets.filter((w) => Math.min(w.page || 0, pageCount - 1) === p);
+  // Fixed pages: split the apps of each page by what fits; the rest carries on.
+  const flow = (() => {
+    if (!fixedPages || !pageBox.h || !pageBox.tileH) return null;
+    const gapY = 24;
+    const out = [];
+    let carry = [];
+    for (let p = 0; p < 24 && (p < pageCount || carry.length); p++) {
+      const own = p < pageCount ? apps.filter((a) => pageOf(a) === p) : [];
+      const list = [...carry, ...own];
+      const wh = pageBox.widgetH[String(p)] || 0;
+      const room = pageBox.h - (wh ? wh + 24 : 0);
+      const rows = Math.max(1, Math.floor((room + gapY) / (pageBox.tileH + gapY)));
+      const cap = rows * cols;
+      let used = 0;
+      let k = 0;
+      while (k < list.length) {
+        const span = list[k].tileSize === '2x1' && cols >= 2 ? 2 : 1;
+        if (used + span > cap) break;
+        used += span;
+        k += 1;
+      }
+      out.push({ widgets: p < pageCount ? pageWidgetsOf(p) : [], apps: list.slice(0, k), auto: p >= pageCount });
+      carry = list.slice(k);
+    }
+    return out;
+  })();
+  const pageIdxs = search.trim() ? [0] : Array.from({ length: flow ? flow.length : pageCount }, (_, i) => i);
+  const pageTotal = pageIdxs.length;
+  const pull = useRef(null);
   const setWidgets = (next) => saveSettings({ ...savedSettings, widgets: next });
   // Move a widget among the widgets of its own page.
   const moveWidget = (id, dir) => {
@@ -782,7 +849,6 @@ export default function App() {
     return <LockScreen onUnlock={loadAll} accent={settings.accent} iconSrc={appIconUrl(settings)} t={t} />;
   }
 
-  const cols = isDesktop ? settings.desktopCols : settings.mobileCols;
   const openIds = new Set(openApps.map((a) => a.id));
   const textMain = isLight ? 'text-slate-900' : 'text-slate-50';
   const muted = isLight ? 'text-slate-500' : 'text-slate-400';
@@ -871,15 +937,35 @@ export default function App() {
       {/* HOME SCREEN */}
       <main className={`relative z-10 flex-1 max-w-5xl w-full mx-auto px-safe ${navLane} pt-3`} style={{ paddingBottom: 'calc(var(--dock-space) + 92px)' }}>
         {/* PAGES — swipe sideways between home-screen pages (scroll snap) */}
-        <div ref={pagerRef} className="home-pager" onScroll={onPagerScroll} data-pager>
+        <div
+          ref={pagerRef}
+          className="home-pager"
+          onScroll={onPagerScroll}
+          data-pager
+          // Fixed pages: pull down anywhere to open Search, like iPhone.
+          onTouchStart={(e) => fixedPages && !editMode && (pull.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
+          onTouchEnd={(e) => {
+            const st = pull.current;
+            pull.current = null;
+            if (!st) return;
+            const tch = e.changedTouches[0];
+            if (tch.clientY - st.y > 70 && Math.abs(tch.clientX - st.x) < 40) setShowSpotlight(true);
+          }}
+        >
           {pageIdxs.map((p) => {
-            const pageWidgets = search.trim() ? (p === 0 ? widgets : []) : widgets.filter((w) => Math.min(w.page || 0, pageCount - 1) === p);
-            const pageApps = search.trim() ? (p === 0 ? filteredApps : []) : filteredApps.filter((a) => pageOf(a) === p);
+            const pageWidgets = search.trim() ? (p === 0 ? widgets : []) : flow ? flow[p].widgets : pageWidgetsOf(p);
+            const pageApps = search.trim() ? (p === 0 ? filteredApps : []) : flow ? flow[p].apps : filteredApps.filter((a) => pageOf(a) === p);
             return (
-              <section key={p} className="home-page" data-page={p} aria-label={t.pageN.replace('{n}', p + 1)}>
+              <section
+                key={p}
+                className="home-page"
+                data-page={p}
+                aria-label={t.pageN.replace('{n}', p + 1)}
+                style={flow ? { height: pageBox.h, overflow: 'hidden' } : undefined}
+              >
               {/* WIDGETS — 2 columns on phones, 4 on wide screens */}
               {(pageWidgets.length > 0 || editMode) && (
-                <div className={`grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-5 md:gap-x-6 items-stretch ${editMode ? 'gap-y-6' : ''}`}>
+                <div data-widgets-block className={`grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-5 md:gap-x-6 items-stretch ${editMode ? 'gap-y-6' : ''}`}>
                   {pageWidgets.map((w, i) => (
                     <WidgetFrame
                       key={w.id}
@@ -1094,7 +1180,7 @@ export default function App() {
                   )}
                 </div>
               )}
-                {editMode && p > 0 && pageWidgets.length === 0 && pageApps.length === 0 && (
+                {editMode && p > 0 && p < pageCount && pageWidgets.length === 0 && pageApps.length === 0 && (
                   <button
                     onClick={() => removePage(p)}
                     className="mt-6 w-full h-12 flex items-center justify-center gap-2 text-[14px] font-semibold border-2 border-dashed"
@@ -1158,7 +1244,7 @@ export default function App() {
 
       {/* SEARCH pill above the dock: turns into page dots while swiping */}
       <SearchPill
-        pageCount={pageCount}
+        pageCount={pageTotal}
         page={page}
         showDots={swiping || editMode}
         onSearch={() => setShowSpotlight(true)}

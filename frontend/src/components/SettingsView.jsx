@@ -65,7 +65,7 @@ const PAGE_KEYS = {
   widgets: ['widgetBg'],
   navbar: ['navStyle', 'navPosition', 'navContent', 'dockApps'],
   clock: ['clockStyle', 'use24h', 'showSeconds', 'dateFormat', 'weatherEnabled', 'weatherUnit', 'weatherCity', 'clockWeather'],
-  layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode'],
+  layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode', 'pageMode'],
   language: ['lang'],
   network: ['routeOverride'],
 };
@@ -121,6 +121,8 @@ function describe(key, value, t) {
       return [t.showSearchLabel, onOff(value !== false)];
     case 'navStyle':
       return [t.navStyleLabel, value === 'collapsed' ? t.navCollapsed : t.navExpanded];
+    case 'pageMode':
+      return [t.pageModeLabel, value === 'fixed' ? t.pageModeFixed : t.pageModeScroll];
     case 'widgetBg':
       return [t.widgetBgLabel, value === 'solid' ? t.widgetBgSolid : t.widgetBgGlass];
     case 'clockWeather':
@@ -741,6 +743,20 @@ export default function SettingsView({
                   accent={accent}
                   isLight={isLight}
                 />
+              </Section>
+
+              <Section title={t.pageModeLabel} t={t} accent={accent} changed={isChanged('pageMode')}>
+                <Segmented
+                  value={draft.pageMode === 'fixed' ? 'fixed' : 'scroll'}
+                  onChange={(v) => update({ pageMode: v })}
+                  options={[
+                    { id: 'scroll', label: t.pageModeScroll },
+                    { id: 'fixed', label: t.pageModeFixed },
+                  ]}
+                  accent={accent}
+                  isLight={isLight}
+                />
+                <p className={`text-[13px] px-1 ${muted}`}>{t.pageModeHelp}</p>
               </Section>
 
               <Section title={t.appNames} t={t} accent={accent} changed={isChanged('showLabels')}>

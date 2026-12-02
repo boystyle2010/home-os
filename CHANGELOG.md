@@ -5,7 +5,10 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.7.4] - 2026-12-02
+
+### Added
+- **Page style: Fixed like iPhone** (Settings → Home screen → Page style, phones only): every home-screen page fits exactly one screen and only swipes sideways; apps that don't fit move on to the next page automatically (extra pages appear as needed, shown in the page dots), and pulling down on the home screen opens Search. *Scroll* stays the default; wide screens always scroll.
 
 ### Changed
 - **Calendar app redesigned like iOS Calendar:** round glass buttons float over the page (‹ year back home, Lunar, +), a large month title, one tall row per week with the month label above the 1st, the lunar day inside each date (today in a red circle), event chips right in the grid (+N when more), and floating *Today* and month arrows at the bottom.

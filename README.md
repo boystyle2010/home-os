@@ -61,7 +61,7 @@ It is a single ~11 MB Go binary with the React UI embedded, stores everything in
 
 **Widgets, pages & search** *(0.7)*
 - **Widgets** you add, move and resize (S / M / L) in edit mode: Clock & weather, **Weather** (Apple-style card coloured by the sky with soft rain / sun / lightning / snow effects — now, next hours or the week ahead, next days), **Calendar** (iOS-style *Date* or *Month* tile with Vietnamese lunar dates, up next), **Notes**, **Updates** (from AppManager Pro), App status, Server, Search and Wake-on-LAN.
-- **Several home-screen pages** — swipe sideways. A *Search* pill above the dock turns into page dots while you swipe; tap it for a full-screen search across apps, notes and calendar events.
+- **Several home-screen pages** — swipe sideways; optional *Fixed like iPhone* page style (one screen per page, apps flow to the next page, pull down to search). A *Search* pill above the dock turns into page dots while you swipe; tap it for a full-screen search across apps, notes and calendar events.
 - **Navigation bar**: the classic Home / Recent / Discover / Settings tabs, a floating button, or an **iOS-style dock with your own app icons**.
 
 **Built-in apps** *(0.7)*
@@ -413,7 +413,7 @@ Mở **`http://<ip-máy-chủ>:8084`**.
 - Dùng nhãn `homeos.*` (bảng [Docker labels](#%EF%B8%8F-docker-labels)) để app tự hiện trên Home mà không cần ghim.
 
 **Mới trong 0.7**
-- Nhiều trang màn hình chính (vuốt ngang), viên *Tìm kiếm* phía trên dock đổi thành chấm trang khi vuốt; tìm được app, ghi chú, sự kiện.
+- Nhiều trang màn hình chính (vuốt ngang; tuỳ chọn *Cố định như iPhone*: mỗi trang vừa một màn hình, app thừa tự sang trang sau, kéo xuống để tìm), viên *Tìm kiếm* phía trên dock đổi thành chấm trang khi vuốt; tìm được app, ghi chú, sự kiện.
 - Widget mới: Thời tiết kiểu Apple có hiệu ứng mưa / nắng / sấm chớp, Lịch kiểu iOS có âm lịch, Ghi chú, Bản cập nhật; đổi cỡ S / M / L có tác dụng thật trên điện thoại.
 - App Lịch (âm lịch, lặp hằng năm theo âm lịch cho ngày giỗ) và Ghi chú, đặt được thành icon cạnh các app.
 - AppManager Pro là app lõi: mở liền mạch, huy hiệu cập nhật trên icon, Bật / Tắt / Khởi động lại / Cập nhật ngay trong bảng Sửa app — cần API Token quyền *Cập nhật* (AppManager → Cài đặt → API Token) dán vào *Cài đặt → Máy chủ*.

@@ -478,3 +478,7 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
   color: #0f172a;
 }
 .min-w-11 { min-width: 2.75rem; }
+
+/* Fixed pages (like iPhone): the home screen itself never scrolls vertically. */
+html.pages-fixed:not(.sheet-open), html.pages-fixed:not(.sheet-open) body { overflow: hidden; overscroll-behavior: none; }
+html.pages-fixed .home-pager { touch-action: pan-x; overscroll-behavior: contain; }
