@@ -5,6 +5,15 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Calendar app redesigned like iOS Calendar:** round glass buttons float over the page (‹ year back home, Lunar, +), a large month title, one tall row per week with the month label above the 1st, the lunar day inside each date (today in a red circle), event chips right in the grid (+N when more), and floating *Today* and month arrows at the bottom.
+- **Notes app redesigned like iOS Notes:** large title with the note count, notes grouped into rounded cards (Pinned, Today, Yesterday, Previous 7 Days, then by month); the search field stays at the top as a round glass capsule with a round *New note* button beside it; the note editor uses the same glass buttons.
+
+### Fixed
+- **Calendar and Notes looked cut off at the top on iPhone:** the status bar kept the Home OS colour above the black app; it now takes the app's background while the app is open.
+
 ## [0.7.3] - 2026-12-02
 
 ### Changed

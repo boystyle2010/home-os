@@ -1,5 +1,7 @@
 export const translations = {
   vi: {
+    notesYesterday: 'Hôm qua',
+    notesPrev7: '7 ngày trước',
     widgetsPage: 'Widget',
     wallpaperIcons: 'Hình nền & icon Home OS',
     appNames: 'Tên app',
@@ -420,6 +422,8 @@ export const translations = {
     backupSuccess: 'Đã khôi phục cấu hình thành công!',
   },
   en: {
+    notesYesterday: 'Yesterday',
+    notesPrev7: 'Previous 7 Days',
     widgetsPage: 'Widgets',
     wallpaperIcons: 'Wallpaper & Home OS icon',
     appNames: 'App names',

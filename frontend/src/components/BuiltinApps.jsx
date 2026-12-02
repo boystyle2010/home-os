@@ -22,11 +22,28 @@ import {
 } from '../pim';
 import { CAL_RED, NOTES_YELLOW, monthCells, weekdayHeads } from './PimWidgets';
 
+// Full-screen app frame. The iOS status bar takes the page's theme-color, so
+// while an app is open it is switched to the app's own background (otherwise
+// a strip of the Home OS colour shows above the app).
 function AppScreen({ isLight, children, label }) {
   useEffect(() => {
-    document.documentElement.classList.add('sheet-open');
-    return () => document.documentElement.classList.remove('sheet-open');
-  }, []);
+    const root = document.documentElement;
+    root.classList.add('sheet-open');
+    const meta = document.querySelector('meta[name="theme-color"]');
+    const prevMeta = meta?.getAttribute('content');
+    const prevBg = root.style.background;
+    const prevBody = document.body.style.background;
+    const bg = isLight ? '#f2f2f7' : '#000000';
+    meta?.setAttribute('content', bg);
+    root.style.background = bg;
+    document.body.style.background = bg;
+    return () => {
+      root.classList.remove('sheet-open');
+      if (meta && prevMeta) meta.setAttribute('content', prevMeta);
+      root.style.background = prevBg;
+      document.body.style.background = prevBody;
+    };
+  }, [isLight]);
   return (
     <div
       role="dialog"
@@ -39,19 +56,43 @@ function AppScreen({ isLight, children, label }) {
   );
 }
 
+// iOS 26 style controls: round glass buttons and capsules floating over the content.
+export function GlassButton({ onClick, label, children, color, className = '', pressed, isLight }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      aria-pressed={pressed}
+      className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} h-11 min-w-11 px-3 rounded-full flex items-center justify-center gap-1 text-[16px] font-medium shrink-0 ${className}`}
+      style={color ? { color } : undefined}
+    >
+      {children}
+    </button>
+  );
+}
+
+function GlassGroup({ children, isLight }) {
+  return <div className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} h-11 rounded-full flex items-center px-1`}>{children}</div>;
+}
+
+// Floating top bar: transparent, content scrolls under a soft fade.
 function TopBar({ left, right, children, isLight }) {
+  const fade = isLight ? '242,242,247' : '0,0,0';
   return (
     <div
-      className={`shrink-0 flex items-center gap-2 px-safe [--gutter:8px] pb-1.5 ${isLight ? 'bg-[#f2f2f7]/90' : 'bg-black/85'} backdrop-blur-xl`}
-      style={{ paddingTop: 'calc(var(--bar-top) - 4px)' }}
+      className="absolute top-0 inset-x-0 z-20 flex items-center gap-2 px-safe [--gutter:14px] pb-3 pointer-events-none"
+      style={{ paddingTop: 'calc(var(--bar-top) - 2px)', background: `linear-gradient(rgba(${fade},0.92) 55%, rgba(${fade},0))` }}
     >
-      <div className="flex-1 min-w-0 flex items-center">{left}</div>
+      <div className="flex-1 min-w-0 flex items-center gap-2 pointer-events-auto">{left}</div>
       {children}
-      <div className="flex-1 min-w-0 flex items-center justify-end gap-1">{right}</div>
+      <div className="flex-1 min-w-0 flex items-center justify-end gap-2 pointer-events-auto">{right}</div>
     </div>
   );
 }
 
+const topPad = { paddingTop: 'calc(var(--bar-top) + 58px)' };
 const textBtn = 'h-10 px-2 rounded-full flex items-center gap-0.5 text-[16.5px] font-normal';
 const iconBtn = 'w-10 h-10 rounded-full flex items-center justify-center';
 
@@ -68,7 +109,10 @@ export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLun
   const heads = weekdayHeads(lang, 'narrow');
   const dayEvents = eventsOn(events, selected);
   const muted = isLight ? 'text-slate-500' : 'text-[#8e8e93]';
-  const sep = isLight ? 'border-slate-900/10' : 'border-white/[0.12]';
+  const sep = isLight ? 'border-slate-900/10' : 'border-white/[0.14]';
+  const first = cells.findIndex(Boolean);
+  const weeks = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push([...cells.slice(i, i + 7), ...Array(Math.max(0, 7 - cells.slice(i, i + 7).length)).fill(null)]);
 
   const go = (n) => {
     const m = new Date(month.getFullYear(), month.getMonth() + n, 1);
@@ -79,7 +123,6 @@ export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLun
     setMonth(new Date(today.getFullYear(), today.getMonth(), 1));
     setSelected(today);
   };
-
   // Horizontal swipe changes the month.
   const swipe = useRef(null);
   const onDown = (e) => (swipe.current = { x: e.clientX, y: e.clientY });
@@ -90,88 +133,110 @@ export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLun
     const dx = e.clientX - s.x;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.clientY - s.y) * 1.5) go(dx < 0 ? 1 : -1);
   };
-
+  const monShort = new Intl.DateTimeFormat(locale, { month: 'short' }).format(month).replace('.', '');
   const lunarSel = lunarOf(selected);
+
   return (
     <AppScreen isLight={isLight} label={t.calendarApp}>
       <TopBar
         isLight={isLight}
         left={
-          <button onClick={onClose} className={textBtn} style={{ color: CAL_RED }}>
-            <ChevronLeft size={24} />
-            {t.home}
-          </button>
+          <GlassButton onClick={onClose} label={t.home} color={CAL_RED} isLight={isLight} className="pl-2 pr-3.5">
+            <ChevronLeft size={22} />
+            <span className={isLight ? 'text-slate-900' : 'text-white'}>{month.getFullYear()}</span>
+          </GlassButton>
         }
         right={
-          <>
-            <button onClick={onToggleLunar} aria-pressed={showLunar} title={t.calShowLunar} className={`h-8 px-2.5 rounded-full text-[13px] font-semibold border ${showLunar ? '' : 'opacity-50'}`} style={{ color: CAL_RED, borderColor: `${CAL_RED}66` }}>
+          <GlassGroup isLight={isLight}>
+            <button onClick={onToggleLunar} aria-pressed={showLunar} title={t.calShowLunar} aria-label={t.calShowLunar} className={`h-9 px-3 rounded-full text-[14px] font-semibold ${showLunar ? '' : 'opacity-45'}`} style={{ color: CAL_RED }}>
               {t.calLunarShort}
             </button>
-            <button onClick={() => setEditing({ date: dayKey(selected), allDay: true, repeat: 'none', title: '' })} aria-label={t.calNewEvent} className={iconBtn} style={{ color: CAL_RED }}>
-              <Plus size={24} />
+            <button onClick={() => setEditing({ date: dayKey(selected), allDay: true, repeat: 'none', title: '' })} aria-label={t.calNewEvent} className={`w-10 h-9 rounded-full flex items-center justify-center ${isLight ? 'text-slate-900' : 'text-white'}`}>
+              <Plus size={22} />
             </button>
-          </>
+          </GlassGroup>
         }
       />
-      <div className="flex-1 overflow-y-auto overscroll-contain">
-        <div className="max-w-2xl mx-auto px-safe">
-          <div className="flex items-end justify-between pt-1 pb-2">
-            <div>
-              <h1 className="text-[32px] font-bold tracking-tight leading-none">{cap(new Intl.DateTimeFormat(locale, { month: 'long' }).format(month))}</h1>
-              <div className={`mt-1 text-[14px] font-medium ${muted}`}>
-                {month.getFullYear()}
-                {showLunar && ` · ${lunarYearName(lunarOf(new Date(month.getFullYear(), month.getMonth(), 15)).year)}`}
-              </div>
-            </div>
-            <div className="flex items-center gap-1">
-              <button onClick={() => go(-1)} aria-label={t.calPrevMonth} className={iconBtn} style={{ color: CAL_RED }}>
-                <ChevronLeft size={22} />
-              </button>
-              <button onClick={goToday} className="h-8 px-3 rounded-full text-[14px] font-semibold" style={{ color: CAL_RED, backgroundColor: `${CAL_RED}1f` }}>
-                {t.calToday}
-              </button>
-              <button onClick={() => go(1)} aria-label={t.calNextMonth} className={iconBtn} style={{ color: CAL_RED }}>
-                <ChevronRight size={22} />
-              </button>
-            </div>
+      <div className="flex-1 overflow-y-auto overscroll-contain" style={topPad}>
+        <div className="max-w-3xl mx-auto">
+          <div className="px-safe [--gutter:16px] flex items-end justify-between">
+            <h1 className="text-[34px] font-bold tracking-tight leading-none">{cap(new Intl.DateTimeFormat(locale, { month: 'long' }).format(month))}</h1>
+            {showLunar && <span className={`text-[14px] font-medium pb-0.5 ${muted}`}>{lunarYearName(lunarOf(new Date(month.getFullYear(), month.getMonth(), 15)).year)}</span>}
           </div>
-          <div className={`grid grid-cols-7 text-center text-[11.5px] font-semibold pb-1 border-b ${sep} ${muted}`}>
+          <div className={`mt-3 grid grid-cols-7 text-center text-[12px] font-semibold pb-1.5 border-b ${sep} ${muted}`}>
             {heads.map((h, i) => (
               <div key={i}>{h}</div>
             ))}
           </div>
-          <div className="grid grid-cols-7 touch-pan-y select-none" onPointerDown={onDown} onPointerUp={onUp} data-cal-grid>
-            {cells.map((d, i) => {
-              if (!d) return <div key={i} className={`border-b ${sep}`} />;
-              const isToday = sameDay(d, today);
-              const isSel = sameDay(d, selected);
-              const evs = eventsOn(events, d);
-              const l = showLunar ? lunarOf(d) : null;
-              const weekend = d.getDay() === 0 || d.getDay() === 6;
-              return (
-                <button key={i} onClick={() => setSelected(d)} className={`h-[64px] flex flex-col items-center pt-1 border-b ${sep}`} aria-label={cap(new Intl.DateTimeFormat(locale, { dateStyle: 'full' }).format(d))} aria-pressed={isSel}>
-                  <span
-                    className={`w-[30px] h-[30px] rounded-full flex items-center justify-center text-[17px] tabular-nums ${isSel || isToday ? 'font-semibold' : ''} ${weekend && !isSel && !isToday ? muted : ''}`}
-                    style={isSel ? { backgroundColor: isToday ? CAL_RED : isLight ? '#111' : '#fff', color: isToday ? '#fff' : isLight ? '#fff' : '#000' } : isToday ? { color: CAL_RED } : undefined}
-                  >
-                    {d.getDate()}
-                  </span>
-                  {l && (
-                    <span className={`text-[9.5px] leading-none mt-0.5 ${l.day === 1 ? 'font-bold' : muted}`} style={l.day === 1 ? { color: CAL_RED } : undefined}>
-                      {l.day === 1 ? `${l.day}/${l.month}${l.leap ? 'n' : ''}` : l.day}
-                    </span>
-                  )}
-                  <span className="flex gap-[3px] mt-[3px] h-[5px]">
-                    {evs.slice(0, 3).map((e) => (
-                      <span key={e.id} className="w-[5px] h-[5px] rounded-full" style={{ backgroundColor: eventColor(e, CAL_RED) }} />
-                    ))}
-                  </span>
-                </button>
-              );
-            })}
+
+          <div className="touch-pan-y select-none" onPointerDown={onDown} onPointerUp={onUp} data-cal-grid>
+            {weeks.map((week, wi) => (
+              <div key={wi} className="relative">
+                {/* Month label above the first week, aligned to the 1st, like iOS */}
+                {wi === 0 && (
+                  <div className="grid grid-cols-7">
+                    <div className="text-[19px] font-semibold pl-2 pt-2 pb-1 whitespace-nowrap" style={{ gridColumn: `${first + 1} / -1`, color: CAL_RED }}>
+                      {cap(monShort)}
+                    </div>
+                  </div>
+                )}
+                <div className="grid grid-cols-7">
+                  {week.map((d, i) => {
+                    if (!d) return <div key={i} />;
+                    const isToday = sameDay(d, today);
+                    const isSel = sameDay(d, selected);
+                    const evs = eventsOn(events, d);
+                    const l = showLunar ? lunarOf(d) : null;
+                    const weekend = d.getDay() === 0 || d.getDay() === 6;
+                    return (
+                      <button
+                        key={i}
+                        onClick={() => setSelected(d)}
+                        className={`min-h-[104px] flex flex-col items-center pt-1.5 pb-2 border-t ${sep}`}
+                        aria-label={cap(new Intl.DateTimeFormat(locale, { dateStyle: 'full' }).format(d))}
+                        aria-pressed={isSel}
+                      >
+                        <span
+                          className={`w-11 h-11 rounded-full flex flex-col items-center justify-center leading-none ${weekend && !isSel && !isToday ? muted : ''}`}
+                          style={
+                            isToday
+                              ? { backgroundColor: CAL_RED, color: '#fff' }
+                              : isSel
+                              ? { backgroundColor: isLight ? '#111' : '#fff', color: isLight ? '#fff' : '#000' }
+                              : undefined
+                          }
+                        >
+                          <span className="text-[19px] font-semibold tabular-nums">{d.getDate()}</span>
+                          {l && (
+                            <span
+                              className={`text-[10px] mt-[2px] font-medium tabular-nums ${isToday || isSel ? '' : l.day === 1 ? '' : 'opacity-60'}`}
+                              style={!isToday && !isSel && l.day === 1 ? { color: CAL_RED } : undefined}
+                            >
+                              {l.day === 1 ? `${l.day}/${l.month}` : l.day}
+                            </span>
+                          )}
+                        </span>
+                        <span className="mt-1.5 w-full px-[3px] space-y-[3px]">
+                          {evs.slice(0, 2).map((e) => (
+                            <span
+                              key={e.id}
+                              className="block truncate rounded-[6px] px-1.5 py-[2px] text-[10.5px] font-semibold text-left"
+                              style={{ backgroundColor: `color-mix(in srgb, ${eventColor(e, CAL_RED)} 30%, transparent)`, color: eventColor(e, CAL_RED) }}
+                            >
+                              {e.title}
+                            </span>
+                          ))}
+                          {evs.length > 2 && <span className={`block text-[10.5px] font-semibold ${muted}`}>+{evs.length - 2}</span>}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
 
-          <div className="pt-4 pb-10">
+          <div className={`px-safe [--gutter:16px] pt-4 pb-32 border-t ${sep}`}>
             <div className="flex items-baseline justify-between gap-2">
               <h2 className="text-[17px] font-semibold">{cap(new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(selected))}</h2>
               {showLunar && (
@@ -182,16 +247,14 @@ export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLun
               )}
             </div>
             {events == null ? (
-              <div className={`mt-4 flex items-center gap-2 text-[14px] ${muted}`}>
-                <Loader2 size={16} className="animate-spin" />
-              </div>
+              <Loader2 size={16} className={`mt-4 animate-spin ${muted}`} />
             ) : dayEvents.length === 0 ? (
               <p className={`mt-3 text-[15px] ${muted}`}>{t.calNoEventsDay}</p>
             ) : (
-              <ul className={`mt-2 rounded-[14px] overflow-hidden divide-y ${isLight ? 'bg-white divide-slate-900/8' : 'bg-[#1c1c1e] divide-white/[0.08]'}`}>
+              <ul className={`mt-2 rounded-[22px] overflow-hidden divide-y ${isLight ? 'bg-white divide-slate-900/8' : 'bg-[#1c1c1e] divide-white/[0.08]'}`}>
                 {dayEvents.map((e) => (
                   <li key={e.id}>
-                    <button onClick={() => setEditing(e)} className="w-full text-left flex items-stretch gap-3 px-3.5 py-2.5">
+                    <button onClick={() => setEditing(e)} className="w-full text-left flex items-stretch gap-3 px-4 py-3">
                       <span className="w-[4px] rounded-full shrink-0" style={{ backgroundColor: eventColor(e, CAL_RED) }} />
                       <span className="flex-1 min-w-0">
                         <span className="block text-[16px] font-semibold truncate">{e.title}</span>
@@ -209,6 +272,23 @@ export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLun
               </ul>
             )}
           </div>
+        </div>
+      </div>
+
+      {/* Floating bottom controls, like iOS: Today on the left, month arrows on the right */}
+      <div className="absolute bottom-0 inset-x-0 z-20 flex items-center justify-between px-safe [--gutter:16px] pointer-events-none" style={{ paddingBottom: 'calc(var(--safe-bottom) + 14px)' }}>
+        <GlassButton onClick={goToday} label={t.calToday} isLight={isLight} className="pointer-events-auto px-5 h-12 text-[17px]">
+          {t.calToday}
+        </GlassButton>
+        <div className="pointer-events-auto">
+          <GlassGroup isLight={isLight}>
+            <button onClick={() => go(-1)} aria-label={t.calPrevMonth} className="w-11 h-9 rounded-full flex items-center justify-center" style={{ color: CAL_RED }}>
+              <ChevronLeft size={22} />
+            </button>
+            <button onClick={() => go(1)} aria-label={t.calNextMonth} className="w-11 h-9 rounded-full flex items-center justify-center" style={{ color: CAL_RED }}>
+              <ChevronRight size={22} />
+            </button>
+          </GlassGroup>
         </div>
       </div>
       {editing && <EventSheet event={editing} onClose={() => setEditing(null)} t={t} lang={lang} isLight={isLight} />}
@@ -394,9 +474,36 @@ export function NotesApp({ onClose, t, lang, isLight, initial }) {
     const list = notes || [];
     return s ? list.filter((n) => n.body.toLowerCase().includes(s)) : list;
   }, [notes, q]);
-  const pinned = filtered.filter((n) => n.pinned);
-  const others = filtered.filter((n) => !n.pinned);
-  const group = `rounded-[12px] overflow-hidden divide-y ${isLight ? 'bg-white divide-slate-900/8' : 'bg-[#1c1c1e] divide-white/[0.08]'}`;
+  // iOS-style sections: Pinned, Today, Yesterday, Previous 7 days, then by month.
+  const sections = useMemo(() => {
+    const locale = localeOf(lang);
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const out = [];
+    const push = (key, title, n) => {
+      let s = out.find((x) => x.key === key);
+      if (!s) out.push((s = { key, title, items: [] }));
+      s.items.push(n);
+    };
+    for (const n of filtered) {
+      if (n.pinned) {
+        push('pinned', t.notesPinned, n);
+        continue;
+      }
+      const d = new Date(n.updatedAt);
+      if (n.updatedAt >= startToday) push('today', t.calToday, n);
+      else if (n.updatedAt >= startToday - 86400000) push('yesterday', t.notesYesterday, n);
+      else if (n.updatedAt >= startToday - 7 * 86400000) push('week', t.notesPrev7, n);
+      else {
+        const opts = d.getFullYear() === now.getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' };
+        push(`m${d.getFullYear()}-${d.getMonth()}`, cap(new Intl.DateTimeFormat(locale, opts).format(d)), n);
+      }
+    }
+    const order = { pinned: 0, today: 1, yesterday: 2, week: 3 };
+    return out.sort((a, b) => (order[a.key] ?? 9) - (order[b.key] ?? 9));
+  }, [filtered, lang, t]);
+  const card = `rounded-[22px] overflow-hidden ${isLight ? 'bg-white' : 'bg-[#1c1c1e]'}`;
+  const line = isLight ? 'border-slate-900/8' : 'border-white/[0.1]';
 
   if (openId) {
     const note = openId === 'new' ? null : (notes || []).find((n) => n.id === openId);
@@ -411,74 +518,59 @@ export function NotesApp({ onClose, t, lang, isLight, initial }) {
     );
   }
 
-  const section = (title, list) =>
-    list.length > 0 && (
-      <div>
-        <div className="text-[19px] font-bold px-1 mb-1.5">{title}</div>
-        <ul className={group}>
-          {list.map((n) => {
-            const { title: nt, preview } = noteParts(n.body);
-            return (
-              <li key={n.id}>
-                <button onClick={() => setOpenId(n.id)} className="w-full text-left px-4 py-2.5 min-w-0 block" data-note={n.id}>
-                  <span className="block text-[16px] font-semibold truncate">{nt || t.notesUntitled}</span>
-                  <span className={`block text-[14px] truncate ${muted}`}>
-                    <span className={isLight ? 'text-slate-700' : 'text-slate-200'}>{relTime(n.updatedAt, lang)}</span>
-                    {'  '}
-                    {preview || t.notesNoText}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    );
-
   return (
     <AppScreen isLight={isLight} label={t.notesApp}>
-      <TopBar
-        isLight={isLight}
-        left={
-          <button onClick={onClose} className={textBtn} style={{ color: NOTES_YELLOW }}>
-            <ChevronLeft size={24} />
-            {t.home}
-          </button>
-        }
-      />
-      <div className="flex-1 overflow-y-auto overscroll-contain">
-        <div className="max-w-2xl mx-auto px-safe pb-28 space-y-5">
+      <TopBar isLight={isLight} left={<GlassButton onClick={onClose} label={t.home} isLight={isLight} className="w-11 px-0"><ChevronLeft size={24} /></GlassButton>} />
+      <div className="flex-1 overflow-y-auto overscroll-contain" style={topPad}>
+        <div className="max-w-2xl mx-auto px-safe [--gutter:16px] pb-16">
           <h1 className="text-[34px] font-bold tracking-tight leading-tight">{t.notesApp}</h1>
-          <label className={`flex items-center gap-2 h-10 px-3 rounded-[10px] ${isLight ? 'bg-slate-900/[0.06]' : 'bg-[#1c1c1e]'}`}>
-            <Search size={17} className={muted} />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.notesSearch} aria-label={t.notesSearch} className="flex-1 bg-transparent outline-none text-[16px]" />
-            {q && (
-              <button onClick={() => setQ('')} aria-label={t.clear} className={muted}>
-                <X size={16} />
-              </button>
-            )}
-          </label>
+          <div className={`text-[15px] ${muted}`}>{t.notesCount.replace('{n}', (notes || []).length)}</div>
+
+          {/* Search (glass capsule) with New note beside it */}
+          <div className="mt-4 flex items-center gap-2.5">
+            <label className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} flex-1 h-12 px-4 rounded-full flex items-center gap-2.5`} data-notes-search>
+              <Search size={19} className={muted} />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.notesSearch} aria-label={t.notesSearch} className="flex-1 min-w-0 bg-transparent outline-none text-[17px]" />
+              {q && (
+                <button onClick={() => setQ('')} aria-label={t.clear} className={muted}>
+                  <X size={17} />
+                </button>
+              )}
+            </label>
+            <GlassButton onClick={() => setOpenId('new')} label={t.notesNew} isLight={isLight} className="w-12 h-12 px-0" color={NOTES_YELLOW}>
+              <SquarePen size={21} />
+            </GlassButton>
+          </div>
+
           {notes == null ? (
-            <Loader2 size={18} className={`animate-spin ${muted}`} />
+            <Loader2 size={18} className={`mt-6 animate-spin ${muted}`} />
           ) : filtered.length === 0 ? (
-            <p className={`text-center text-[15px] pt-10 ${muted}`}>{q ? t.noResults.replace('{q}', q.trim()) : t.notesEmpty}</p>
+            <p className={`text-center text-[15px] pt-12 ${muted}`}>{q ? t.noResults.replace('{q}', q.trim()) : t.notesEmpty}</p>
           ) : (
-            <>
-              {section(t.notesPinned, pinned)}
-              {section(pinned.length ? t.notesOthers : t.notesAll, others)}
-            </>
+            sections.map((sec) => (
+              <section key={sec.key} className="mt-6">
+                <h2 className="text-[20px] font-bold px-1 mb-2">{sec.title}</h2>
+                <ul className={card}>
+                  {sec.items.map((n, i) => {
+                    const { title, preview } = noteParts(n.body);
+                    return (
+                      <li key={n.id} className="px-4">
+                        <button onClick={() => setOpenId(n.id)} className={`w-full text-left py-3 min-w-0 block ${i ? `border-t ${line}` : ''}`} data-note={n.id}>
+                          <span className="block text-[16.5px] font-semibold truncate">{title || t.notesUntitled}</span>
+                          <span className={`block text-[14.5px] truncate mt-0.5 ${muted}`}>
+                            <span className={isLight ? 'text-slate-600' : 'text-slate-300'}>{relTime(n.updatedAt, lang)}</span>
+                            {'  '}
+                            {preview || t.notesNoText}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))
           )}
         </div>
-      </div>
-      <div
-        className={`absolute bottom-0 inset-x-0 flex items-center justify-between px-safe pt-2 ${isLight ? 'bg-[#f2f2f7]/90' : 'bg-black/85'} backdrop-blur-xl border-t ${isLight ? 'border-slate-900/10' : 'border-white/10'}`}
-        style={{ paddingBottom: 'calc(var(--safe-bottom) + 8px)' }}
-      >
-        <span className="w-10" />
-        <span className={`text-[12px] ${muted}`}>{t.notesCount.replace('{n}', (notes || []).length)}</span>
-        <button onClick={() => setOpenId('new')} aria-label={t.notesNew} className={iconBtn} style={{ color: NOTES_YELLOW }}>
-          <SquarePen size={23} />
-        </button>
       </div>
     </AppScreen>
   );
@@ -540,10 +632,9 @@ function NoteEditor({ note, onBack, onCreated, t, lang, isLight }) {
       <TopBar
         isLight={isLight}
         left={
-          <button onClick={back} className={textBtn} style={{ color: NOTES_YELLOW }}>
+          <GlassButton onClick={back} label={t.notesApp} isLight={isLight} className="w-11 px-0" color={NOTES_YELLOW}>
             <ChevronLeft size={24} />
-            {t.notesApp}
-          </button>
+          </GlassButton>
         }
         right={
           <>
@@ -554,25 +645,25 @@ function NoteEditor({ note, onBack, onCreated, t, lang, isLight }) {
                 onClick={() => saveNote({ ...note, body: saved.current, pinned: !note.pinned }).catch(() => setState('error'))}
                 aria-label={note.pinned ? t.notesUnpin : t.notesPin}
                 aria-pressed={note.pinned}
-                className={iconBtn}
+                className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} w-11 h-11 rounded-full flex items-center justify-center`}
                 style={{ color: NOTES_YELLOW }}
               >
-                {note.pinned ? <PinOff size={20} /> : <Pin size={20} />}
+                {note.pinned ? <PinOff size={19} /> : <Pin size={19} />}
               </button>
             )}
             {note && (
-              <button onClick={() => setConfirmDel(true)} aria-label={t.notesDelete} className={iconBtn} style={{ color: NOTES_YELLOW }}>
-                <Trash2 size={20} />
+              <button onClick={() => setConfirmDel(true)} aria-label={t.notesDelete} className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} w-11 h-11 rounded-full flex items-center justify-center`} style={{ color: NOTES_YELLOW }}>
+                <Trash2 size={19} />
               </button>
             )}
-            <button onClick={() => document.activeElement?.blur()} className={`${textBtn} font-semibold`} style={{ color: NOTES_YELLOW }}>
+            <button onClick={() => document.activeElement?.blur()} className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} h-11 px-4 rounded-full text-[16px] font-semibold`} style={{ color: NOTES_YELLOW }}>
               {t.done}
             </button>
           </>
         }
       />
-      <div className="flex-1 overflow-y-auto overscroll-contain">
-        <div className="max-w-2xl mx-auto px-safe h-full flex flex-col">
+      <div className="flex-1 overflow-y-auto overscroll-contain" style={topPad}>
+        <div className="max-w-2xl mx-auto px-safe [--gutter:18px] h-full flex flex-col">
           <div className={`text-center text-[12.5px] pt-1 pb-2 ${muted}`}>{stamp}</div>
           <textarea
             value={body}
