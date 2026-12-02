@@ -386,3 +386,17 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 @keyframes wxi-fog { 0%,100% { transform: translateX(-1px); opacity: .6; } 50% { transform: translateX(1px); opacity: 1; } }
 .no-motion .wxi * { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .wxi * { animation: none !important; } }
+
+/* ── Home-screen pages (swipe sideways) ─────────────────────────────── */
+.home-pager {
+  display: flex; align-items: flex-start; overflow-x: auto; overflow-y: visible;
+  scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  /* room for edit-mode badges that stick out of the first row */
+  margin: -12px calc(-1 * var(--gutter, 20px)) 0; padding: 12px 0 0;
+}
+.home-pager::-webkit-scrollbar { display: none; }
+.home-page { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; padding: 0 var(--gutter, 20px); }
+@keyframes spotlight-in { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
+.animate-spotlight { animation: spotlight-in .22s cubic-bezier(.2,.8,.2,1); }
+.no-motion .animate-spotlight { animation: none; }

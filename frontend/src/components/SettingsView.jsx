@@ -59,7 +59,7 @@ const LANGUAGES = [
 const PAGE_KEYS = {
   appearance: ['accent', 'fontScale', 'uiStyle', 'iconStyle', 'glassBlur', 'glassOpacity', 'wallpaper', 'appIcon', 'appIconShape', 'customWallpaper', 'wallpaperDim'],
   clock: ['clockStyle', 'use24h', 'showSeconds', 'dateFormat', 'weatherEnabled', 'weatherUnit', 'weatherCity'],
-  layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode', 'navStyle', 'navPosition'],
+  layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode', 'navStyle', 'navPosition', 'navContent', 'dockApps'],
   language: ['lang'],
   network: ['routeOverride'],
 };
@@ -115,6 +115,10 @@ function describe(key, value, t) {
       return [t.showSearchLabel, onOff(value !== false)];
     case 'navStyle':
       return [t.navStyleLabel, value === 'collapsed' ? t.navCollapsed : t.navExpanded];
+    case 'navContent':
+      return [t.navContentLabel, value === 'apps' ? t.navContentApps : t.navContentTabs];
+    case 'dockApps':
+      return [t.dockAppsLabel, String(Array.isArray(value) ? value.length : 0)];
     case 'navPosition':
       return [t.navPositionLabel, value === 'left' ? t.posLeft : value === 'center' ? t.posCenter : t.posRight];
     case 'groupFolders':
@@ -154,6 +158,9 @@ export default function SettingsView({
   onEditWidgets,
   onCancelClose,
   docked = false,
+  apps = [],
+  renderAppIcon,
+  appLabel = (a) => a.name,
 }) {
   const [draft, setDraft] = useState(settings);
   const server = useServerConfig();
@@ -769,7 +776,7 @@ export default function SettingsView({
                 </div>
               </Section>
 
-              <Section title={t.navBar} t={t} accent={accent} changed={isChanged('navStyle') || isChanged('navPosition')}>
+              <Section title={t.navBar} t={t} accent={accent} changed={isChanged('navStyle') || isChanged('navPosition') || isChanged('navContent') || isChanged('dockApps')}>
                 <div className={`liquid-glass border p-4 space-y-4 ${cardBg}`}>
                   <NavPreview mode={draft.navStyle || 'expanded'} position={draft.navPosition || 'center'} accent={accent} isLight={isLight} />
                   <div>
@@ -785,6 +792,67 @@ export default function SettingsView({
                       isLight={isLight}
                     />
                   </div>
+                  {(draft.navStyle || 'expanded') === 'expanded' && (
+                    <div>
+                      <span className={`block text-[13px] mb-1.5 ${muted}`}>{t.navContentLabel}</span>
+                      <Segmented
+                        value={draft.navContent === 'apps' ? 'apps' : 'tabs'}
+                        onChange={(v) => update({ navContent: v })}
+                        options={[
+                          { id: 'tabs', label: t.navContentTabs },
+                          { id: 'apps', label: t.navContentApps },
+                        ]}
+                        accent={accent}
+                        isLight={isLight}
+                      />
+                    </div>
+                  )}
+                  {(draft.navStyle || 'expanded') === 'expanded' && draft.navContent === 'apps' && (() => {
+                    const chosen = Array.isArray(draft.dockApps) && draft.dockApps.length ? draft.dockApps.filter((id) => apps.some((a) => a.id === id)) : apps.slice(0, 4).map((a) => a.id);
+                    const toggle = (id) =>
+                      update({ dockApps: chosen.includes(id) ? chosen.filter((x) => x !== id) : chosen.length >= 5 ? chosen : [...chosen, id] });
+                    return (
+                      <div data-dock-picker>
+                        <span className={`block text-[13px] mb-1.5 ${muted}`}>{t.dockAppsLabel.replace('{n}', chosen.length)}</span>
+                        <div className={`flex items-center justify-around gap-2 p-2.5 mb-2 r-tile ${isLight ? 'bg-slate-900/[0.05]' : 'bg-white/[0.06]'}`}>
+                          {chosen.length === 0 && <span className={`text-[13px] ${muted}`}>{t.dockAppsEmpty}</span>}
+                          {chosen.map((id) => {
+                            const a = apps.find((x) => x.id === id);
+                            return a ? (
+                              <button key={id} onClick={() => toggle(id)} aria-label={`${t.remove} ${appLabel(a)}`} className="relative">
+                                {renderAppIcon?.(a, 'md')}
+                                <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-slate-600/95 text-white flex items-center justify-center text-[13px] font-bold ring-1 ring-white/25">−</span>
+                              </button>
+                            ) : null;
+                          })}
+                        </div>
+                        <div className="max-h-[260px] overflow-y-auto overscroll-contain space-y-1 pr-1">
+                          {apps.map((a) => {
+                            const on = chosen.includes(a.id);
+                            return (
+                              <button
+                                key={a.id}
+                                onClick={() => toggle(a.id)}
+                                disabled={!on && chosen.length >= 5}
+                                aria-pressed={on}
+                                className={`w-full flex items-center gap-3 p-1.5 r-tile text-left disabled:opacity-40 ${isLight ? 'hover:bg-slate-900/5' : 'hover:bg-white/5'}`}
+                              >
+                                {renderAppIcon?.(a, 'xs')}
+                                <span className="flex-1 min-w-0 truncate text-[14.5px]">{appLabel(a)}</span>
+                                <span
+                                  className="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0"
+                                  style={on ? { backgroundColor: accent, borderColor: accent, color: '#fff' } : { borderColor: isLight ? 'rgba(15,23,42,.25)' : 'rgba(255,255,255,.3)' }}
+                                >
+                                  {on && <Check size={12} strokeWidth={3.4} />}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <p className={`mt-2 text-[12.5px] ${muted}`}>{t.dockAppsHelp}</p>
+                      </div>
+                    );
+                  })()}
                   <div>
                     <span className={`block text-[13px] mb-1.5 ${muted}`}>{t.navPositionLabel}</span>
                     <Segmented

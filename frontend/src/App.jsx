@@ -31,6 +31,7 @@ import HistorySheet from './components/HistorySheet';
 import { StatusWidget, WidgetFrame, WidgetGallery, WolWidget } from './components/Widgets';
 import { BuiltinAppIcon, CalendarWidget, NotesWidget } from './components/PimWidgets';
 import { CalendarApp, NotesApp } from './components/BuiltinApps';
+import { AppDock, NavMenu, SearchPill, Spotlight } from './components/HomeDock';
 import { UpdatesWidget, amAppOf, loadAppManager as loadAppManagerNow, useAppManager } from './components/AppManagerUI';
 
 function useMediaQuery(query) {
@@ -54,6 +55,7 @@ function hostOf(url) {
 }
 
 const RECENT_MAX = 8;
+const MAX_PAGES = 6;
 
 // v1: older saved layouts used 2 wide cards per row; the home screen is now an icon grid.
 // v2 → v3: the glass got blurrier (iOS Control Center style); the old default
@@ -98,6 +100,7 @@ export default function App() {
   const [editingApp, setEditingApp] = useState(null);
   const [openFolder, setOpenFolder] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [showSpotlight, setShowSpotlight] = useState(false);
   // Built-in apps (Calendar, Notes): { kind, noteId?, newNote? }
   const [builtin, setBuiltin] = useState(null);
   // Lock the page behind any open sheet so swipes inside it never scroll the home screen.
@@ -365,7 +368,9 @@ export default function App() {
   // Dock destinations are exclusive: opening one closes the others, and the dock
   // stays on top of the sheet it opened with that tab highlighted.
   const dockTab = showSettings ? 'settings' : showDiscovery ? 'discover' : showSwitcher ? 'running' : 'home';
-  const dockRaised = settings.navStyle !== 'collapsed' && dockTab !== 'home';
+  // Navigation bar content: the four tabs (default) or app icons like the iOS dock.
+  const appsDock = settings.navContent === 'apps' && settings.navStyle !== 'collapsed';
+  const dockRaised = settings.navStyle !== 'collapsed' && !appsDock && dockTab !== 'home';
   const navTo = (key) => {
     const apply = () => {
       setShowSwitcher(key === 'running');
@@ -497,6 +502,48 @@ export default function App() {
     };
   }, [editMode]);
 
+  // ── Home-screen pages ──────────────────────────────────────────────────
+  const pageCount = Math.max(1, Math.min(MAX_PAGES, settings.pageCount || 1));
+  const appPage = settings.appPage || {};
+  const pageOf = (a) => Math.min(Math.max(0, appPage[a.id] || 0), pageCount - 1);
+  const pageIdxs = search.trim() ? [0] : Array.from({ length: pageCount }, (_, i) => i);
+  const pagerRef = useRef(null);
+  const [page, setPage] = useState(0);
+  const [swiping, setSwiping] = useState(false);
+  const swipeTimer = useRef(null);
+  const onPagerScroll = (e) => {
+    const el = e.currentTarget;
+    const p = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
+    if (p !== page) setPage(p);
+    setSwiping(true);
+    clearTimeout(swipeTimer.current);
+    swipeTimer.current = setTimeout(() => setSwiping(false), 900);
+  };
+  const goPage = (p) => {
+    const el = pagerRef.current;
+    if (el) el.scrollTo({ left: p * el.clientWidth, behavior: 'smooth' });
+  };
+  const addPage = () => {
+    saveSettings({ ...savedSettingsRef.current, pageCount: pageCount + 1 });
+    setTimeout(() => goPage(pageCount), 50);
+  };
+  const removePage = (p) => {
+    const cur = savedSettingsRef.current;
+    const ap = {};
+    for (const [id, n] of Object.entries(cur.appPage || {})) ap[id] = n > p ? n - 1 : n;
+    const ws = widgetsOf(cur).map((w) => ((w.page || 0) > p ? { ...w, page: w.page - 1 } : w));
+    saveSettings({ ...cur, pageCount: Math.max(1, pageCount - 1), appPage: ap, widgets: ws });
+    goPage(Math.max(0, p - 1));
+  };
+  const moveAppToPage = (id, p) => {
+    const cur = savedSettingsRef.current;
+    if (p >= pageCount) {
+      saveSettings({ ...cur, pageCount: p + 1, appPage: { ...(cur.appPage || {}), [id]: p } });
+    } else {
+      saveSettings({ ...cur, appPage: { ...(cur.appPage || {}), [id]: p } });
+    }
+  };
+
   const filteredApps = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return apps;
@@ -537,8 +584,13 @@ export default function App() {
   // Home-screen widgets: edited in place (edit mode) and saved right away.
   const widgets = widgetsOf(settings);
   const setWidgets = (next) => saveSettings({ ...savedSettings, widgets: next });
-  const moveWidget = (i, dir) => {
-    const j = i + dir;
+  // Move a widget among the widgets of its own page.
+  const moveWidget = (id, dir) => {
+    const i = widgets.findIndex((w) => w.id === id);
+    if (i < 0) return;
+    const pg = widgets[i].page || 0;
+    let j = i + dir;
+    while (j >= 0 && j < widgets.length && (widgets[j].page || 0) !== pg) j += dir;
     if (j < 0 || j >= widgets.length) return;
     const next = [...widgets];
     [next[i], next[j]] = [next[j], next[i]];
@@ -547,7 +599,7 @@ export default function App() {
   const addWidget = (type, extra = {}) => {
     const def = WIDGET_TYPES[type];
     const id = def.single ? type : `${type}-${Date.now().toString(36)}`;
-    setWidgets([...widgets, { id, type, size: def.size, ...extra }]);
+    setWidgets([...widgets, { id, type, size: def.size, page: page < pageCount ? page : 0, ...extra }]);
     setShowGallery(false);
   };
   // Calendar / Notes as icons in the app grid (built-in apps).
@@ -768,12 +820,24 @@ export default function App() {
               ) : (
                 <Cloud size={15} className="text-sky-400" />
               )}
-              <span>{effectiveMode === 'lan' ? t.lanMode : t.tunnelMode}</span>
+              <span className={appsDock ? 'hidden min-[400px]:inline' : ''}>{effectiveMode === 'lan' ? t.lanMode : t.tunnelMode}</span>
               {settings.routeOverride !== 'auto' && (
                 <span className={`text-[11px] font-medium ${muted}`}>{t.manual}</span>
               )}
             </button>
 
+            {appsDock && (
+              <NavMenu
+                chip={chip}
+                isLight={isLight}
+                t={t}
+                items={[
+                  { key: 'running', label: t.running, badge: openApps.length || null, onClick: () => navTo('running') },
+                  { key: 'discover', label: t.discover, badge: discovered.length || null, onClick: () => navTo('discover') },
+                  { key: 'settings', label: t.settings, onClick: () => navTo('settings') },
+                ]}
+              />
+            )}
             {editMode ? (
               <button
                 onClick={() => setEditMode(false)}
@@ -797,222 +861,258 @@ export default function App() {
       </header>
 
       {/* HOME SCREEN */}
-      <main className={`relative z-10 flex-1 max-w-5xl w-full mx-auto px-safe ${navLane} pt-3 ${settings.navStyle === 'collapsed' ? 'pb-28' : 'pb-36 [@media(max-height:500px)]:pb-28'}`}>
-        {/* WIDGETS — 2 columns on phones, 4 on wide screens */}
-        {(widgets.length > 0 || editMode) && (
-          <div className={`grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-5 md:gap-x-6 items-stretch ${editMode ? 'gap-y-6' : ''}`}>
-            {widgets.map((w, i) => (
-              <WidgetFrame
-                key={w.id}
-                widget={w}
-                label={t[`widget_${w.type}`]}
-                span={WIDGET_SPAN[w.size]}
-                editMode={editMode}
-                first={i === 0}
-                last={i === widgets.length - 1}
-                onRemove={() => setWidgets(widgets.filter((x) => x.id !== w.id))}
-                onMove={(dir) => moveWidget(i, dir)}
-                onResize={(size) => setWidgets(widgets.map((x) => (x.id === w.id ? { ...x, size } : x)))}
-                onVariant={(variant) => setWidgets(widgets.map((x) => (x.id === w.id ? { ...x, variant } : x)))}
-                t={t}
-                isLight={isLight}
-              >
-                {renderWidget(w)}
-              </WidgetFrame>
-            ))}
-            {editMode && (
-              <button
-                onClick={() => setShowGallery(true)}
-                className={`col-span-2 md:col-span-4 h-12 flex items-center justify-center gap-2 text-[14px] font-semibold border-2 border-dashed transition ${
-                  isLight ? 'border-slate-900/15 hover:bg-white/40' : 'border-white/20 hover:bg-white/5'
-                }`}
-                style={{ borderRadius: 'var(--radius-control)', color: settings.accent }}
-              >
-                <Plus size={17} />
-                {t.addWidget}
-              </button>
-            )}
-          </div>
-        )}
-
-        {editMode && (
-          <p className={`mt-4 text-[13px] ${muted}`}>{t.editHint}</p>
-        )}
-
-        {/* APP GRID */}
-        {!appsLoaded ? null : apps.length === 0 ? (
-          <div className={`${glassClass} mt-6 px-6 py-10 text-center`} style={surfaceStyle}>
-            <div className="text-[17px] font-semibold">{t.noAppsTitle}</div>
-            <p className={`mt-1.5 text-[14px] max-w-xs mx-auto ${muted}`}>{t.noAppsDesc}</p>
-            <button
-              onClick={() => setShowDiscovery(true)}
-              className="mt-5 h-10 px-5 rounded-full text-[14px] font-semibold text-white"
-              style={{ backgroundColor: settings.accent }}
-            >
-              {t.addApps}
-            </button>
-          </div>
-        ) : filteredApps.length === 0 ? (
-          <p className={`mt-8 text-center text-[14px] ${muted}`}>{t.noResults.replace('{q}', search.trim())}</p>
-        ) : (
-          <div
-            className="mt-6 grid gap-x-3 gap-y-6"
-            style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
-          >
-            {filteredApps.map((app, index) => {
-              if (foldersActive && folders.has((app.groupName || '').trim())) {
-                const g = app.groupName.trim();
-                const list = folders.get(g);
-                if (list[0].id !== app.id) return null;
-                return (
-                  <FolderTile
-                    key={`folder-${g}`}
-                    name={g}
-                    apps={list}
-                    settings={settings}
-                    isLight={isLight}
-                    size={homeIconSize}
-                    showLabel={showLabels}
-                    alert={list.some((a) => problemOf(a))}
-                    onOpen={() => setOpenFolder(g)}
-                    t={t}
-                  />
-                );
-              }
-              const stopped = app.state === 'exited' || app.state === 'dead';
-              const appHealth = appHealthMap[app.id];
-              const down = !stopped && appHealth?.status === 'down';
-              const problem = stopped ? t.stopped : down ? t.notResponding : '';
-              const isOpen = openIds.has(app.id);
-              const wide = app.tileSize === '2x1' && cols >= 2;
-              const host = hostOf(app.localUrl || app.tunnelUrl);
-              const lifted = drag?.id === app.id;
-              const am = amAppOf(amStatus, app);
-              const updateBadge = !problem && am?.hasUpdate && (
-                <UpdateDot title={`${t.amUpdateAvailable}${am.remoteVersion ? `: ${am.remoteVersion}` : ''}`} isLight={isLight} />
-              );
-
-              // AppManager is a core app: it can't be removed from the home screen.
-              const removeBadge = editMode && app.core !== 'apps' && (
-                <button
-                  data-no-drag
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    removeApp(app.id);
-                  }}
-                  aria-label={`${t.remove} ${appLabel(app)}`}
-                  className="absolute -top-2 -left-2 z-10 w-[22px] h-[22px] rounded-full bg-slate-600/95 text-white flex items-center justify-center shadow-md ring-1 ring-white/25 backdrop-blur"
-                >
-                  <X size={12} strokeWidth={3.2} />
-                </button>
-              );
-
-              return (
-                <div
-                  key={app.id}
-                  data-app-id={app.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => {
-                    if (suppressClick.current) return;
-                    if (longPress.current === 'fired') {
-                      longPress.current = null;
-                      return;
-                    }
-                    launchApp(app);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      launchApp(app);
-                    }
-                  }}
-                  onPointerDown={(e) => {
-                    if (editMode) onTilePointerDown(e, app);
-                    else startLongPress();
-                  }}
-                  onPointerUp={cancelLongPress}
-                  onPointerLeave={cancelLongPress}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    setEditMode(true);
-                  }}
-                  aria-label={`${appLabel(app)}${problem ? ` (${problem})` : ''}`}
-                  className={`relative select-none outline-none transition-[opacity,transform] duration-150 ${
-                    wide ? 'col-span-2' : ''
-                  } ${editMode && !lifted ? 'animate-jiggle' : ''} ${lifted ? 'opacity-25' : ''} ${
-                    editMode ? 'cursor-grab' : 'cursor-pointer active:scale-[0.92]'
-                  }`}
-                  style={editMode ? { touchAction: 'none', WebkitTouchCallout: 'none' } : { WebkitTouchCallout: 'none' }}
-                >
-                  {wide ? (
-                    <div className={`${glassClass} relative h-full flex items-center gap-3 p-3 text-left`} style={surfaceStyle}>
-                      {removeBadge}
-                      <span className="relative shrink-0">
-                        {renderAppIcon(app, homeIconSize)}
-                        {problem && <StoppedDot isLight={isLight} title={problem} warn={down} />}
-                        {updateBadge}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[15px] font-semibold truncate">{appLabel(app)}</span>
-                        <span className={`block text-[13px] truncate ${muted}`}>
-                          {problem ||
-                            (appHealth?.status === 'up' && appHealth.latencyMs != null
-                              ? `${host} · ${appHealth.latencyMs} ms`
-                              : host || app.groupName)}
-                        </span>
-                        <span className={`block text-[12px] truncate ${muted} opacity-80`}>{app.groupName}</span>
-                      </span>
-                      {isOpen && (
-                        <span className="absolute bottom-2 right-3 w-1.5 h-1.5 rounded-full" style={{ backgroundColor: settings.accent }} aria-hidden />
-                      )}
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center gap-1.5">
-                      <span className="relative">
-                        {renderAppIcon(app, homeIconSize)}
-                        {removeBadge}
-                        {problem && <StoppedDot isLight={isLight} title={problem} warn={down} />}
-                        {updateBadge}
-                      </span>
-                      {showLabels && (
-                        <span
-                          className={`text-[12.5px] leading-[1.2] font-medium text-center -mx-1.5 w-[calc(100%+12px)] line-clamp-2 break-words ${
-                            stopped ? muted : ''
-                          }`}
-                          style={!isLight ? { textShadow: '0 1px 6px rgba(0,0,0,0.45)' } : undefined}
-                        >
-                          {appLabel(app)}
-                        </span>
-                      )}
-                      {isOpen && (
-                        <span className="w-1 h-1 rounded-full -mt-0.5" style={{ backgroundColor: settings.accent }} aria-hidden />
-                      )}
-                    </div>
+      <main className={`relative z-10 flex-1 max-w-5xl w-full mx-auto px-safe ${navLane} pt-3 ${settings.navStyle === 'collapsed' ? 'pb-36' : 'pb-48 [@media(max-height:500px)]:pb-36'}`}>
+        {/* PAGES — swipe sideways between home-screen pages (scroll snap) */}
+        <div ref={pagerRef} className="home-pager" onScroll={onPagerScroll} data-pager>
+          {pageIdxs.map((p) => {
+            const pageWidgets = search.trim() ? (p === 0 ? widgets : []) : widgets.filter((w) => Math.min(w.page || 0, pageCount - 1) === p);
+            const pageApps = search.trim() ? (p === 0 ? filteredApps : []) : filteredApps.filter((a) => pageOf(a) === p);
+            return (
+              <section key={p} className="home-page" data-page={p} aria-label={t.pageN.replace('{n}', p + 1)}>
+              {/* WIDGETS — 2 columns on phones, 4 on wide screens */}
+              {(pageWidgets.length > 0 || editMode) && (
+                <div className={`grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-5 md:gap-x-6 items-stretch ${editMode ? 'gap-y-6' : ''}`}>
+                  {pageWidgets.map((w, i) => (
+                    <WidgetFrame
+                      key={w.id}
+                      widget={w}
+                      label={t[`widget_${w.type}`]}
+                      span={WIDGET_SPAN[w.size]}
+                      editMode={editMode}
+                      first={i === 0}
+                      last={i === pageWidgets.length - 1}
+                      onRemove={() => setWidgets(widgets.filter((x) => x.id !== w.id))}
+                      onMove={(dir) => moveWidget(w.id, dir)}
+                      pageLabel={pageCount > 1 ? t.pageN.replace('{n}', (w.page || 0) + 1) : ''}
+                      onPage={pageCount > 1 ? () => setWidgets(widgets.map((x) => (x.id === w.id ? { ...x, page: ((x.page || 0) + 1) % pageCount } : x))) : undefined}
+                      onResize={(size) => setWidgets(widgets.map((x) => (x.id === w.id ? { ...x, size } : x)))}
+                      onVariant={(variant) => setWidgets(widgets.map((x) => (x.id === w.id ? { ...x, variant } : x)))}
+                      t={t}
+                      isLight={isLight}
+                    >
+                      {renderWidget(w)}
+                    </WidgetFrame>
+                  ))}
+                  {editMode && (
+                    <button
+                      onClick={() => setShowGallery(true)}
+                      className={`col-span-2 md:col-span-4 h-12 flex items-center justify-center gap-2 text-[14px] font-semibold border-2 border-dashed transition ${
+                        isLight ? 'border-slate-900/15 hover:bg-white/40' : 'border-white/20 hover:bg-white/5'
+                      }`}
+                      style={{ borderRadius: 'var(--radius-control)', color: settings.accent }}
+                    >
+                      <Plus size={17} />
+                      {t.addWidget}
+                    </button>
                   )}
                 </div>
-              );
-            })}
+              )}
 
-            {editMode && (
-              <button
-                onClick={() => setShowDiscovery(true)}
-                className="flex flex-col items-center gap-1.5"
-                aria-label={t.addApps}
-              >
-                <span
-                  className={`w-[60px] h-[60px] sm:w-16 sm:h-16 ios-squircle border-2 border-dashed flex items-center justify-center ${
-                    isLight ? 'border-slate-400/60 text-slate-500' : 'border-white/25 text-slate-300'
-                  }`}
-                  style={{ boxShadow: 'none' }}
+              {editMode && p === 0 && (
+                <p className={`mt-4 text-[13px] ${muted}`}>{t.editHint}</p>
+              )}
+
+              {/* APP GRID */}
+              {!appsLoaded || (p > 0 && pageApps.length === 0 && !editMode) ? null : apps.length === 0 ? (
+                <div className={`${glassClass} mt-6 px-6 py-10 text-center`} style={surfaceStyle}>
+                  <div className="text-[17px] font-semibold">{t.noAppsTitle}</div>
+                  <p className={`mt-1.5 text-[14px] max-w-xs mx-auto ${muted}`}>{t.noAppsDesc}</p>
+                  <button
+                    onClick={() => setShowDiscovery(true)}
+                    className="mt-5 h-10 px-5 rounded-full text-[14px] font-semibold text-white"
+                    style={{ backgroundColor: settings.accent }}
+                  >
+                    {t.addApps}
+                  </button>
+                </div>
+              ) : pageApps.length === 0 && search.trim() ? (
+                <p className={`mt-8 text-center text-[14px] ${muted}`}>{t.noResults.replace('{q}', search.trim())}</p>
+              ) : (
+                <div
+                  className="mt-6 grid gap-x-3 gap-y-6"
+                  style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
                 >
-                  <Plus size={24} />
-                </span>
-                <span className={`text-[12.5px] font-medium ${muted}`}>{t.addApps}</span>
+                  {pageApps.map((app, index) => {
+                    if (foldersActive && folders.has((app.groupName || '').trim())) {
+                      const g = app.groupName.trim();
+                      const list = folders.get(g);
+                      if (list[0].id !== app.id) return null;
+                      return (
+                        <FolderTile
+                          key={`folder-${g}`}
+                          name={g}
+                          apps={list}
+                          settings={settings}
+                          isLight={isLight}
+                          size={homeIconSize}
+                          showLabel={showLabels}
+                          alert={list.some((a) => problemOf(a))}
+                          onOpen={() => setOpenFolder(g)}
+                          t={t}
+                        />
+                      );
+                    }
+                    const stopped = app.state === 'exited' || app.state === 'dead';
+                    const appHealth = appHealthMap[app.id];
+                    const down = !stopped && appHealth?.status === 'down';
+                    const problem = stopped ? t.stopped : down ? t.notResponding : '';
+                    const isOpen = openIds.has(app.id);
+                    const wide = app.tileSize === '2x1' && cols >= 2;
+                    const host = hostOf(app.localUrl || app.tunnelUrl);
+                    const lifted = drag?.id === app.id;
+                    const am = amAppOf(amStatus, app);
+                    const updateBadge = !problem && am?.hasUpdate && (
+                      <UpdateDot title={`${t.amUpdateAvailable}${am.remoteVersion ? `: ${am.remoteVersion}` : ''}`} isLight={isLight} />
+                    );
+
+                    // AppManager is a core app: it can't be removed from the home screen.
+                    const removeBadge = editMode && app.core !== 'apps' && (
+                      <button
+                        data-no-drag
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeApp(app.id);
+                        }}
+                        aria-label={`${t.remove} ${appLabel(app)}`}
+                        className="absolute -top-2 -left-2 z-10 w-[22px] h-[22px] rounded-full bg-slate-600/95 text-white flex items-center justify-center shadow-md ring-1 ring-white/25 backdrop-blur"
+                      >
+                        <X size={12} strokeWidth={3.2} />
+                      </button>
+                    );
+
+                    return (
+                      <div
+                        key={app.id}
+                        data-app-id={app.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
+                          if (suppressClick.current) return;
+                          if (longPress.current === 'fired') {
+                            longPress.current = null;
+                            return;
+                          }
+                          launchApp(app);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            launchApp(app);
+                          }
+                        }}
+                        onPointerDown={(e) => {
+                          if (editMode) onTilePointerDown(e, app);
+                          else startLongPress();
+                        }}
+                        onPointerUp={cancelLongPress}
+                        onPointerLeave={cancelLongPress}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          setEditMode(true);
+                        }}
+                        aria-label={`${appLabel(app)}${problem ? ` (${problem})` : ''}`}
+                        className={`relative select-none outline-none transition-[opacity,transform] duration-150 ${
+                          wide ? 'col-span-2' : ''
+                        } ${editMode && !lifted ? 'animate-jiggle' : ''} ${lifted ? 'opacity-25' : ''} ${
+                          editMode ? 'cursor-grab' : 'cursor-pointer active:scale-[0.92]'
+                        }`}
+                        style={editMode ? { touchAction: 'none', WebkitTouchCallout: 'none' } : { WebkitTouchCallout: 'none' }}
+                      >
+                        {wide ? (
+                          <div className={`${glassClass} relative h-full flex items-center gap-3 p-3 text-left`} style={surfaceStyle}>
+                            {removeBadge}
+                            <span className="relative shrink-0">
+                              {renderAppIcon(app, homeIconSize)}
+                              {problem && <StoppedDot isLight={isLight} title={problem} warn={down} />}
+                              {updateBadge}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[15px] font-semibold truncate">{appLabel(app)}</span>
+                              <span className={`block text-[13px] truncate ${muted}`}>
+                                {problem ||
+                                  (appHealth?.status === 'up' && appHealth.latencyMs != null
+                                    ? `${host} · ${appHealth.latencyMs} ms`
+                                    : host || app.groupName)}
+                              </span>
+                              <span className={`block text-[12px] truncate ${muted} opacity-80`}>{app.groupName}</span>
+                            </span>
+                            {isOpen && (
+                              <span className="absolute bottom-2 right-3 w-1.5 h-1.5 rounded-full" style={{ backgroundColor: settings.accent }} aria-hidden />
+                            )}
+                          </div>
+                        ) : (
+                          <div className="flex flex-col items-center gap-1.5">
+                            <span className="relative">
+                              {renderAppIcon(app, homeIconSize)}
+                              {removeBadge}
+                              {problem && <StoppedDot isLight={isLight} title={problem} warn={down} />}
+                              {updateBadge}
+                            </span>
+                            {showLabels && (
+                              <span
+                                className={`text-[12.5px] leading-[1.2] font-medium text-center -mx-1.5 w-[calc(100%+12px)] line-clamp-2 break-words ${
+                                  stopped ? muted : ''
+                                }`}
+                                style={!isLight ? { textShadow: '0 1px 6px rgba(0,0,0,0.45)' } : undefined}
+                              >
+                                {appLabel(app)}
+                              </span>
+                            )}
+                            {isOpen && (
+                              <span className="w-1 h-1 rounded-full -mt-0.5" style={{ backgroundColor: settings.accent }} aria-hidden />
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  {editMode && (
+                    <button
+                      onClick={() => setShowDiscovery(true)}
+                      className="flex flex-col items-center gap-1.5"
+                      aria-label={t.addApps}
+                    >
+                      <span
+                        className={`w-[60px] h-[60px] sm:w-16 sm:h-16 ios-squircle border-2 border-dashed flex items-center justify-center ${
+                          isLight ? 'border-slate-400/60 text-slate-500' : 'border-white/25 text-slate-300'
+                        }`}
+                        style={{ boxShadow: 'none' }}
+                      >
+                        <Plus size={24} />
+                      </span>
+                      <span className={`text-[12.5px] font-medium ${muted}`}>{t.addApps}</span>
+                    </button>
+                  )}
+                </div>
+              )}
+                {editMode && p > 0 && pageWidgets.length === 0 && pageApps.length === 0 && (
+                  <button
+                    onClick={() => removePage(p)}
+                    className="mt-6 w-full h-12 flex items-center justify-center gap-2 text-[14px] font-semibold border-2 border-dashed"
+                    style={{ borderRadius: 'var(--radius-control)', color: 'var(--bad)', borderColor: 'color-mix(in srgb, var(--bad) 40%, transparent)' }}
+                  >
+                    <Trash2 size={16} />
+                    {t.removePage}
+                  </button>
+                )}
+              </section>
+            );
+          })}
+          {editMode && !search.trim() && pageCount < MAX_PAGES && (
+            <section className="home-page" data-page="new">
+              <button
+                onClick={addPage}
+                className={`w-full min-h-[240px] flex flex-col items-center justify-center gap-2 text-[15px] font-semibold border-2 border-dashed ${isLight ? 'border-slate-900/15' : 'border-white/20'}`}
+                style={{ borderRadius: 'var(--radius-card)', color: settings.accent }}
+              >
+                <Plus size={26} />
+                {t.addPage}
+                <span className={`text-[12.5px] font-normal max-w-[16rem] text-center ${muted}`}>{t.addPageHelp}</span>
               </button>
-            )}
-          </div>
-        )}
+            </section>
+          )}
+        </div>
       </main>
 
       {/* Icon being dragged follows the finger */}
@@ -1048,23 +1148,81 @@ export default function App() {
           );
         })()}
 
-      {/* NAVIGATION — collapsed button in the bottom-right corner */}
-      <QuickNav
-        label={t.navigation}
-        mode={settings.navStyle === 'collapsed' ? 'collapsed' : 'expanded'}
-        position={settings.navPosition || 'center'}
-        glassClass={glassClass}
-        surfaceStyle={surfaceStyle}
-        accent={settings.accent}
+      {/* SEARCH pill above the dock: turns into page dots while swiping */}
+      <SearchPill
+        pageCount={pageCount}
+        page={page}
+        showDots={swiping || editMode}
+        onSearch={() => setShowSpotlight(true)}
+        onPage={goPage}
         isLight={isLight}
-        raised={dockRaised}
-        items={[
-          { key: 'home', icon: <Home size={19} />, label: t.home, active: dockTab === 'home', onClick: () => navTo('home') },
-          { key: 'running', icon: <Layers size={19} />, label: t.running, badge: openApps.length || null, active: dockTab === 'running', onClick: () => navTo('running') },
-          { key: 'discover', icon: <Plus size={20} />, label: t.discover, badge: discovered.length || null, active: dockTab === 'discover', onClick: () => navTo('discover') },
-          { key: 'settings', icon: <Settings size={19} />, label: t.settings, active: dockTab === 'settings', onClick: () => navTo('settings') },
-        ]}
+        t={t}
+        hidden={sheetOpen || showSpotlight || !!activeAppId || (!editMode && search.trim() !== '')}
       />
+      {showSpotlight && (
+        <Spotlight
+          apps={apps}
+          recentIds={recentIds}
+          renderIcon={renderAppIcon}
+          appLabel={appLabel}
+          lang={settings.lang}
+          isLight={isLight}
+          t={t}
+          onClose={() => setShowSpotlight(false)}
+          onLaunch={(a) => {
+            setShowSpotlight(false);
+            launchApp(a, true);
+          }}
+          onOpenNote={(id) => {
+            setShowSpotlight(false);
+            setBuiltin({ kind: 'notes', noteId: id });
+          }}
+          onOpenCalendar={() => {
+            setShowSpotlight(false);
+            setBuiltin({ kind: 'calendar' });
+          }}
+        />
+      )}
+
+      {appsDock ? (
+        !sheetOpen && (
+          <AppDock
+            apps={(Array.isArray(settings.dockApps) && settings.dockApps.length ? settings.dockApps.map((id) => apps.find((x) => x.id === id)).filter(Boolean) : apps.slice(0, 4)).slice(0, 5)}
+            renderIcon={renderAppIcon}
+            appLabel={appLabel}
+            badgeOf={(a) => {
+              const pr = problemOf(a);
+              if (pr) return <StoppedDot isLight={isLight} title={pr.text} warn={pr.warn} />;
+              const am = amAppOf(amStatus, a);
+              return am?.hasUpdate ? <UpdateDot title={t.amUpdateAvailable} isLight={isLight} /> : null;
+            }}
+            onLaunch={(a) => launchApp(a, true)}
+            onLongPress={() => setEditMode(true)}
+            isLight={isLight}
+            glassClass={glassClass}
+            surfaceStyle={surfaceStyle}
+            label={t.navigation}
+          />
+        )
+      ) : (
+        // NAVIGATION — the tab bar, or one floating button (collapsed)
+        <QuickNav
+          label={t.navigation}
+          mode={settings.navStyle === 'collapsed' ? 'collapsed' : 'expanded'}
+          position={settings.navPosition || 'center'}
+          glassClass={glassClass}
+          surfaceStyle={surfaceStyle}
+          accent={settings.accent}
+          isLight={isLight}
+          raised={dockRaised}
+          items={[
+            { key: 'home', icon: <Home size={19} />, label: t.home, active: dockTab === 'home', onClick: () => navTo('home') },
+            { key: 'running', icon: <Layers size={19} />, label: t.running, badge: openApps.length || null, active: dockTab === 'running', onClick: () => navTo('running') },
+            { key: 'discover', icon: <Plus size={20} />, label: t.discover, badge: discovered.length || null, active: dockTab === 'discover', onClick: () => navTo('discover') },
+            { key: 'settings', icon: <Settings size={19} />, label: t.settings, active: dockTab === 'settings', onClick: () => navTo('settings') },
+          ]}
+        />
+      )}
 
       {/* RUNNING APPS SHEET */}
       {showSwitcher && (
@@ -1282,6 +1440,9 @@ export default function App() {
 
       {showSettings && (
         <SettingsView
+          apps={apps}
+          renderAppIcon={renderAppIcon}
+          appLabel={appLabel}
           settings={savedSettings}
           onSave={commitSettings}
           onDraftChange={setDraftSettings}
@@ -1375,6 +1536,13 @@ export default function App() {
           onOpenManager={openAppManager}
           onSave={saveApp}
           onRemove={editingApp.core === 'apps' ? null : () => removeApp(editingApp.id)}
+          page={pageOf(editingApp)}
+          pageCount={pageCount}
+          onMovePage={(p) => {
+            moveAppToPage(editingApp.id, p);
+            setEditingApp(null);
+            setTimeout(() => goPage(p), 80);
+          }}
           onClose={() => setEditingApp(null)}
           settings={settings}
           t={t}

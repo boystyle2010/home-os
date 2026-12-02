@@ -37,7 +37,7 @@ const SIZE_LABEL = { sm: 'S', md: 'M', lg: 'L' };
 
 // Wraps a widget on the home screen. In edit mode the widget stops reacting to
 // taps and shows remove / move / resize controls.
-export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onMove, onResize, onVariant, t, isLight, children, label }) {
+export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onMove, onResize, onVariant, onPage, pageLabel, t, isLight, children, label }) {
   const sizes = WIDGET_TYPES[widget.type].sizes;
   const variants = WIDGET_TYPES[widget.type].variants;
   const variant = widget.variant || variants?.[0];
@@ -94,6 +94,11 @@ export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onM
                 className={btn}
               >
                 {variant === 'month' ? <CalendarRange size={16} /> : variant === 'week' ? <CalendarDays size={16} /> : variant === 'hourly' ? <Clock size={16} /> : <CalendarDays size={16} />}
+              </button>
+            )}
+            {onPage && (
+              <button onClick={onPage} aria-label={`${t.moveToNextPage} (${pageLabel})`} title={t.moveToNextPage} className={`h-8 px-2.5 rounded-full text-[12px] font-bold ${isLight ? 'hover:bg-slate-900/5' : 'hover:bg-white/10'}`}>
+                {pageLabel}
               </button>
             )}
             <button onClick={() => onMove(1)} disabled={last} aria-label={t.widgetMoveDown} title={t.widgetMoveDown} className={btn}>

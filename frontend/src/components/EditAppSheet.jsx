@@ -6,7 +6,7 @@ import { AppManagerActions } from './AppManagerUI';
 import { BuiltinAppIcon } from './PimWidgets';
 
 
-export default function EditAppSheet({ app, health, appManagerUrl, onOpenManager, onSave, onRemove, onClose, settings, t, isLight }) {
+export default function EditAppSheet({ app, health, appManagerUrl, onOpenManager, onSave, onRemove, onClose, settings, t, isLight, page = 0, pageCount = 1, onMovePage }) {
   const builtin = app.openMode === 'builtin';
   const [form, setForm] = useState({
     name: app.name || '',
@@ -163,6 +163,17 @@ export default function EditAppSheet({ app, health, appManagerUrl, onOpenManager
           muted={muted}
         />
         </>
+        )}
+        {onMovePage && (
+          <Choice
+            label={t.homePage}
+            value={String(page)}
+            options={[...Array.from({ length: pageCount }, (_, i) => ({ id: String(i), label: String(i + 1) })), ...(pageCount < 6 ? [{ id: String(pageCount), label: `+ ${t.newPageShort}` }] : [])]}
+            onChange={(v) => onMovePage(Number(v))}
+            accent={settings.accent}
+            isLight={isLight}
+            muted={muted}
+          />
         )}
         <Choice
           label={t.tileSize}
