@@ -2,6 +2,8 @@
 
 Ideas agreed for upcoming Home OS releases. Items move to `CHANGELOG.md` when they ship.
 
+Hand-off notes for the next work session (state, release steps, rules, 0.7 plan): [`docs/DEV_NOTES.md`](docs/DEV_NOTES.md).
+
 ## Next release (0.7)
 
 - **AppManager Pro as a core app** — fixed *Apps* entry, seamless full-screen view, single sign-on, update badges on tiles, an "updates" widget and container actions in the edit sheet (uses AppManager's existing API tokens).
