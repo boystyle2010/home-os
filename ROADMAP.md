@@ -4,7 +4,10 @@ Ideas agreed for upcoming Home OS releases. Items move to `CHANGELOG.md` when th
 
 Hand-off notes for the next work session (state, release steps, rules, 0.7 plan): [`docs/DEV_NOTES.md`](docs/DEV_NOTES.md).
 
-## Next release (0.8) — OmniDrive Pro as a core app (see docs/DEV_NOTES.md → Start here)
+## Next release (0.8.0)
+
+- First: every leftover bug / untested item from 0.7.x — list in [`docs/DEV_NOTES.md` → 0.8.0 backlog](docs/DEV_NOTES.md).
+- Then: OmniDrive Pro as a core *Files* app, SSO between the Home OS apps, calendar reminders, more widgets.
 
 ## Shipped in 0.7.0
 

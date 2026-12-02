@@ -60,6 +60,54 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
   `page.route`. Check: dock tabs, Settings save/discard, weather, widgets
   edit/add/resize/move, Recent, cache purge, clock alignment.
 
+## ⏭️ 0.8.0 backlog — everything left over from 0.7.x (written 2026-12-02)
+
+State: **Home OS 0.7.4** and **AppManager Pro 0.28.1** are released; `main` = released code.
+The owner decided: every remaining bug / gap below moves to **0.8.0**. Start the 0.8
+session by asking the owner which of these they saw on the iPhone, then fix those first,
+then the 0.8 feature (OmniDrive Pro as a core app, see further down).
+
+### A. Not tested on a real device yet (ask the owner first)
+- Fixed iPhone-like pages (`pageMode: 'fixed'`): real swipe, pull-down-to-search, iPhone SE
+  height, landscape, PWA safe areas; whether the last icon row sits too close to the Search pill
+  or one row too few/many is computed.
+- Calendar / Notes apps: the status-bar colour fix (theme-color switched to the app background
+  in `AppScreen`, `BuiltinApps.jsx`) — owner saw a "cut off" strip before 0.7.4.
+- GPS permission prompt only once (`weather.js` rules), weather effects smoothness on older
+  iPhones, Search pill / page-dots glass, update badges and AppManager actions on real apps
+  (a real *Update* through Home OS was only tested against a fake AppManager).
+
+### B. Known limitations / bugs to fix
+- Fixed pages: only **apps** flow to the next page — widgets stay on their page and are cut
+  (`overflow: hidden`) if widgets alone are taller than a screen; with *folders* on, the flow
+  counts apps, not folder tiles (capacity wrong); auto-added pages can't hold widgets and a widget
+  added while on an auto page goes to page 1 (`addWidget`: `page < pageCount ? page : 0`);
+  edit-mode drag only reorders the global order (no dragging an icon to the screen edge to change
+  page — use the Edit sheet's *Home screen page*).
+- Search pill hides itself with `elementFromPoint` checks (scroll + every 1.2 s) — fine but a
+  candidate for an IntersectionObserver rewrite.
+- Notes: first line isn't bold in the editor (plain textarea), no folders, no rich text,
+  the Notes widget can't be pinned to one specific note (only via 0.6 migration / `noteId`).
+- Calendar: no reminders (planned: Bark), no week/day/list view, no search inside the app,
+  multi-day events show a chip on every day; lunar dates use UTC+7 (Vietnamese calendar) and
+  *every lunar year* repeats skip leap months.
+- AppManager link: no single sign-on (AppManager asks for its own login once inside the frame);
+  failed update job messages (`result.message`) not verified against a real failure; status is
+  cached 60 s.
+- Dock with app icons: max 5 apps, chosen in Settings only (no drag into the dock).
+- Spotlight: apps / notes / events only (no web search, no keyboard navigation).
+- Icons: when `assets/gen-app-icons.py` is re-run, bump `HOS_ICON_REV` in `AppIcon.jsx`
+  (Safari kept old SVGs before 0.7.1).
+- Clock widget: sizes S / M only (old L maps to M via `legacy`); the forecast card lives in the
+  separate Weather widget.
+
+### C. 0.8.0 feature plan (unchanged)
+- OmniDrive Pro as a core *Files* app (token API, deep links, storage widget, file picker,
+  Home OS backups into OmniDrive) — needs push access to `boystyle2010/omnidrive-pro-docker`.
+- Then: SSO between Home OS and AppManager / OmniDrive (signed header or OIDC — never trust an
+  unsigned header), calendar reminders, more widgets (per-container CPU/RAM, network, uptime,
+  bookmarks).
+
 ## Start here (state after 0.7.0, written 2026-12-02)
 
 - Released: **Home OS 0.7.1** (0.7.0 + fixes) (GitHub Release + ghcr image) and **AppManager Pro 0.28.0**
