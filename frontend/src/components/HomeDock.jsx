@@ -6,17 +6,52 @@ import { CalendarDays, Compass, Layers, LayoutGrid, Search, Settings, X } from '
 import { noteParts, usePim } from '../pim';
 import { NotesGlyph } from './PimWidgets';
 
-// "Search" pill ⇄ page dots.
+// "Search" pill ⇄ page dots, in its own space between the last row and the
+// dock (like iOS). It steps aside while an icon or widget is underneath it.
 export function SearchPill({ pageCount, page, showDots, onSearch, onPage, isLight, t, hidden }) {
+  const ref = useRef(null);
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    if (hidden) return undefined;
+    let raf = 0;
+    const check = () => {
+      raf = 0;
+      const el = ref.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const pad = 10; // keep some air around it
+      const xs = [r.left + 6, r.left + r.width / 2, r.right - 6];
+      const ys = [r.top - pad, r.top + r.height / 2, r.bottom + 2];
+      el.style.visibility = 'hidden';
+      const covered = ys.some((y) => xs.some((x) => document.elementFromPoint(x, y)?.closest?.('[data-app-id], [data-widget]')));
+      el.style.visibility = '';
+      setAway(covered);
+    };
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(check);
+    };
+    schedule();
+    const timer = setInterval(schedule, 1200);
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    document.addEventListener('scroll', schedule, { passive: true, capture: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      clearInterval(timer);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      document.removeEventListener('scroll', schedule, { capture: true });
+    };
+  }, [hidden, pageCount]);
   if (hidden) return null;
   const dots = showDots && pageCount > 1;
   return (
-    <div className="fixed inset-x-0 z-20 flex justify-center pointer-events-none" style={{ bottom: 'calc(var(--dock-space) + 12px)' }}>
+    <div className="fixed inset-x-0 z-20 flex justify-center pointer-events-none" style={{ bottom: 'calc(var(--dock-space) + 16px)' }}>
       <div
+        ref={ref}
         data-search-pill={dots ? 'dots' : 'search'}
-        className={`pointer-events-auto h-9 min-w-[104px] px-4 rounded-full border flex items-center justify-center gap-2 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_6px_18px_rgba(0,0,0,0.18)] transition-[width,background-color] duration-300 ${
-          isLight ? 'bg-white/45 border-white/70 text-slate-700' : 'bg-white/[0.1] border-white/20 text-white/85'
-        }`}
+        data-away={away && !dots ? 'true' : 'false'}
+        className={`page-pill ${isLight ? 'page-pill-light' : ''} pointer-events-auto h-9 min-w-[100px] px-4 rounded-full flex items-center justify-center gap-2`}
       >
         {dots ? (
           <div className="flex items-center gap-2" role="tablist" aria-label={t.pages}>

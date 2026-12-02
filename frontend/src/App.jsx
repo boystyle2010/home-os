@@ -861,7 +861,7 @@ export default function App() {
       </header>
 
       {/* HOME SCREEN */}
-      <main className={`relative z-10 flex-1 max-w-5xl w-full mx-auto px-safe ${navLane} pt-3 ${settings.navStyle === 'collapsed' ? 'pb-36' : 'pb-48 [@media(max-height:500px)]:pb-36'}`}>
+      <main className={`relative z-10 flex-1 max-w-5xl w-full mx-auto px-safe ${navLane} pt-3`} style={{ paddingBottom: 'calc(var(--dock-space) + 92px)' }}>
         {/* PAGES — swipe sideways between home-screen pages (scroll snap) */}
         <div ref={pagerRef} className="home-pager" onScroll={onPagerScroll} data-pager>
           {pageIdxs.map((p) => {

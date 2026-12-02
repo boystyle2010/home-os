@@ -400,3 +400,35 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 @keyframes spotlight-in { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
 .animate-spotlight { animation: spotlight-in .22s cubic-bezier(.2,.8,.2,1); }
 .no-motion .animate-spotlight { animation: none; }
+
+/* Home OS icons (0.7): opaque, full-bleed, no glass frame — just depth. */
+.ios-squircle.hos-solid { box-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.55), 0 2px 5px -2px rgba(0, 0, 0, 0.3); }
+
+/* Search pill / page dots above the dock: iOS "liquid glass" capsule. */
+.page-pill {
+  -webkit-backdrop-filter: blur(24px) saturate(190%) brightness(1.06);
+  backdrop-filter: blur(24px) saturate(190%) brightness(1.06);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.1)),
+    rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+    inset 1.5px 1.5px 0.5px -1px rgba(255, 255, 255, 0.75),
+    inset -1.5px -1.5px 0.5px -1px rgba(255, 255, 255, 0.4),
+    inset 0 -6px 10px -6px rgba(0, 0, 0, 0.25),
+    0 8px 22px -6px rgba(0, 0, 0, 0.35);
+  color: rgba(255, 255, 255, 0.9);
+  transition: opacity .25s ease, transform .25s ease, width .3s ease;
+}
+.page-pill-light {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.35) 55%, rgba(255, 255, 255, 0.55)),
+    rgba(255, 255, 255, 0.3);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.8),
+    inset 1.5px 1.5px 0.5px -1px #fff,
+    inset 0 -6px 10px -6px rgba(15, 23, 42, 0.15),
+    0 8px 22px -8px rgba(15, 23, 42, 0.3);
+  color: #334155;
+}
+.page-pill[data-away='true'] { opacity: 0; transform: translateY(6px) scale(0.96); pointer-events: none; }

@@ -74,7 +74,8 @@ export default function AppIcon({
   // 0a. Home OS's own icons fill the whole squircle (they bring their own background).
   if (src && name.startsWith('hos:') && broken !== src) {
     return (
-      <div className={`${boxSize} ios-squircle ${isLight ? 'glass-tile-light' : 'glass-tile'} relative flex shrink-0 overflow-hidden`}>
+      // Opaque, full-bleed like an iOS app icon: no glass tile, no frame.
+      <div className={`${boxSize} ios-squircle hos-solid relative flex shrink-0 overflow-hidden`}>
         <img
           src={src}
           alt=""
@@ -83,7 +84,6 @@ export default function AppIcon({
           className="w-full h-full"
           style={style === 'mono' ? { filter: 'grayscale(1) contrast(1.1)' } : undefined}
         />
-        <span className="hos-gloss" aria-hidden />
       </div>
     );
   }
@@ -115,16 +115,15 @@ export default function AppIcon({
   // 1. iOS Native Squircle (Gradient chiều sâu + viền sáng chuẩn Apple)
   if (style === 'ios') {
     return (
-      // Coloured glass: a see-through gradient in the icon's colours (the wallpaper
-      // blurs through it) with the shared rim light and sheen (.hos-gloss).
+      // Solid, vivid gradient with a soft top light and a bold white glyph
+      // (like iOS app icons) — opaque so it stays crisp on any wallpaper.
       <div
-        className={`${boxSize} ios-squircle ${isLight ? 'glass-tile-light' : 'glass-tile'} relative flex items-center justify-center text-white shrink-0 overflow-hidden`}
+        className={`${boxSize} ios-squircle hos-solid relative flex items-center justify-center text-white shrink-0 overflow-hidden`}
         style={{
-          background: `linear-gradient(145deg, color-mix(in srgb, ${entry.from} 82%, transparent), color-mix(in srgb, ${entry.to} 62%, transparent))`,
+          background: `radial-gradient(120% 90% at 30% 0%, rgba(255,255,255,0.32), rgba(255,255,255,0) 60%), linear-gradient(150deg, ${entry.from}, ${entry.to})`,
         }}
       >
-        <Icon size={glyphSize} strokeWidth={2.1} className="relative drop-shadow-[0_2px_3px_rgba(0,0,0,0.3)]" />
-        <span className="hos-gloss" aria-hidden />
+        <Icon size={Math.round(glyphSize * 1.12)} strokeWidth={2.4} className="relative drop-shadow-[0_2px_4px_rgba(0,0,0,0.28)]" />
       </div>
     );
   }
