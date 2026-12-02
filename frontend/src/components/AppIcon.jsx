@@ -13,16 +13,16 @@ import {
 } from 'lucide-react';
 
 const ICON_MAP = {
-  home: { Icon: Home, grad: 'from-sky-400 to-blue-600', color: '#38bdf8' },
-  shield: { Icon: Shield, grad: 'from-emerald-400 to-teal-600', color: '#10b981' },
-  camera: { Icon: Camera, grad: 'from-indigo-400 to-purple-600', color: '#818cf8' },
-  'hard-drive': { Icon: HardDrive, grad: 'from-amber-400 to-orange-600', color: '#f59e0b' },
-  globe: { Icon: Globe, grad: 'from-cyan-400 to-blue-600', color: '#06b6d4' },
-  play: { Icon: Play, grad: 'from-rose-400 to-pink-600', color: '#f43f5e' },
-  activity: { Icon: Activity, grad: 'from-violet-400 to-fuchsia-600', color: '#a855f7' },
-  cpu: { Icon: Cpu, grad: 'from-orange-400 to-red-600', color: '#fb923c' },
-  server: { Icon: Server, grad: 'from-slate-400 to-slate-700', color: '#94a3b8' },
-  box: { Icon: Box, grad: 'from-pink-400 to-rose-600', color: '#ec4899' },
+  home: { Icon: Home, grad: 'from-sky-400 to-blue-600', color: '#38bdf8', from: '#38bdf8', to: '#2563eb' },
+  shield: { Icon: Shield, grad: 'from-emerald-400 to-teal-600', color: '#10b981', from: '#34d399', to: '#0d9488' },
+  camera: { Icon: Camera, grad: 'from-indigo-400 to-purple-600', color: '#818cf8', from: '#818cf8', to: '#9333ea' },
+  'hard-drive': { Icon: HardDrive, grad: 'from-amber-400 to-orange-600', color: '#f59e0b', from: '#fbbf24', to: '#ea580c' },
+  globe: { Icon: Globe, grad: 'from-cyan-400 to-blue-600', color: '#06b6d4', from: '#22d3ee', to: '#2563eb' },
+  play: { Icon: Play, grad: 'from-rose-400 to-pink-600', color: '#f43f5e', from: '#fb7185', to: '#db2777' },
+  activity: { Icon: Activity, grad: 'from-violet-400 to-fuchsia-600', color: '#a855f7', from: '#a78bfa', to: '#c026d3' },
+  cpu: { Icon: Cpu, grad: 'from-orange-400 to-red-600', color: '#fb923c', from: '#fb923c', to: '#dc2626' },
+  server: { Icon: Server, grad: 'from-slate-400 to-slate-700', color: '#94a3b8', from: '#94a3b8', to: '#334155' },
+  box: { Icon: Box, grad: 'from-pink-400 to-rose-600', color: '#ec4899', from: '#f472b6', to: '#e11d48' },
 };
 
 // Home OS's own full-bleed icons ("hos:<id>", public/icons/apps): the Home OS
@@ -115,10 +115,16 @@ export default function AppIcon({
   // 1. iOS Native Squircle (Gradient chiều sâu + viền sáng chuẩn Apple)
   if (style === 'ios') {
     return (
+      // Coloured glass: a see-through gradient in the icon's colours (the wallpaper
+      // blurs through it) with the shared rim light and sheen (.hos-gloss).
       <div
-        className={`${boxSize} ios-squircle bg-gradient-to-br ${entry.grad} flex items-center justify-center text-white shrink-0`}
+        className={`${boxSize} ios-squircle ${isLight ? 'glass-tile-light' : 'glass-tile'} relative flex items-center justify-center text-white shrink-0 overflow-hidden`}
+        style={{
+          background: `linear-gradient(145deg, color-mix(in srgb, ${entry.from} 82%, transparent), color-mix(in srgb, ${entry.to} 62%, transparent))`,
+        }}
       >
-        <Icon size={glyphSize} strokeWidth={2.1} />
+        <Icon size={glyphSize} strokeWidth={2.1} className="relative drop-shadow-[0_2px_3px_rgba(0,0,0,0.3)]" />
+        <span className="hos-gloss" aria-hidden />
       </div>
     );
   }

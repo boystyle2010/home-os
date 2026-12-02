@@ -5,9 +5,10 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.5] - 2026-12-02
 
 ### Changed
+- **The 10 built-in icons are glass too** (home, shield, camera, hard drive, globe, play, activity, CPU, server, box — *iOS* icon style): a see-through gradient in each icon's colours with the same rim light and sheen.
 - **Home OS app icons are glass:** each icon's background is now tinted, see-through glass in the app's colour (the wallpaper blurs through it) with the same rim light and sheen as the other glass tiles, and the artwork is drawn larger so it reads clearly at home-screen size, in dark and light mode.
 
 ## [0.6.4] - 2026-12-02
