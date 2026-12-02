@@ -671,6 +671,8 @@ func setStaticCacheHeaders(w http.ResponseWriter, path string) {
 	switch {
 	case strings.HasPrefix(path, "assets/"):
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	case strings.HasPrefix(path, "icons/apps/"):
+		w.Header().Set("Cache-Control", "no-cache") // redrawn icons show up at once
 	case path == "index.html", path == "sw.js", path == "sw-bypass.js", path == "registerSW.js",
 		path == "manifest.webmanifest", strings.HasPrefix(path, "workbox-"):
 		w.Header().Set("Cache-Control", "no-cache")

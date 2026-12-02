@@ -58,7 +58,7 @@ const LANGUAGES = [
 // Which settings keys live on which sub-page (used for "changed" markers).
 const PAGE_KEYS = {
   appearance: ['accent', 'fontScale', 'uiStyle', 'iconStyle', 'glassBlur', 'glassOpacity', 'wallpaper', 'appIcon', 'appIconShape', 'customWallpaper', 'wallpaperDim'],
-  clock: ['clockStyle', 'use24h', 'showSeconds', 'dateFormat', 'weatherEnabled', 'weatherUnit', 'weatherCity'],
+  clock: ['clockStyle', 'use24h', 'showSeconds', 'dateFormat', 'weatherEnabled', 'weatherUnit', 'weatherCity', 'clockWeather'],
   layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode', 'navStyle', 'navPosition', 'navContent', 'dockApps'],
   language: ['lang'],
   network: ['routeOverride'],
@@ -115,6 +115,8 @@ function describe(key, value, t) {
       return [t.showSearchLabel, onOff(value !== false)];
     case 'navStyle':
       return [t.navStyleLabel, value === 'collapsed' ? t.navCollapsed : t.navExpanded];
+    case 'clockWeather':
+      return [t.clockWeatherLabel, onOff(value !== false)];
     case 'navContent':
       return [t.navContentLabel, value === 'apps' ? t.navContentApps : t.navContentTabs];
     case 'dockApps':

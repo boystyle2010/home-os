@@ -5,6 +5,15 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Clock & weather is back to the classic layout** (clock with the weather beside it); the forecast card is no longer attached under the clock (it could overlap the next widget) — add the separate *Weather* widget for it. New switch in Settings → Clock & Date: *Weather next to the clock*. Clock sizes are now S and M (an L clock becomes M).
+- **Small Calendar widgets look like iOS:** weekday / month, the big day number and the lunar date (or the month grid) scale with the tile instead of sitting small in the middle.
+
+### Fixed
+- **New Home OS icons didn't show** after updating, even after clearing the cache: the icon files are now versioned (`?v=`) and always revalidated.
+
 ## [0.7.0] - 2026-12-02
 
 ### Added

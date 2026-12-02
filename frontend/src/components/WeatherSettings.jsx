@@ -43,6 +43,9 @@ export default function WeatherSettings({ draft, update, t, isLight, accent, car
     <div className={`liquid-glass border p-4 space-y-4 ${cardBg}`}>
       <Toggle label={t.weatherShow} checked={draft.weatherEnabled !== false} onToggle={() => update({ weatherEnabled: draft.weatherEnabled === false })} />
       {draft.weatherEnabled !== false && (
+        <Toggle label={t.clockWeatherLabel} checked={draft.clockWeather !== false} onToggle={() => update({ clockWeather: draft.clockWeather === false })} />
+      )}
+      {draft.weatherEnabled !== false && (
         <>
           <div>
             <span className={`block text-[13px] mb-1.5 ${muted}`}>{t.weatherUnit}</span>

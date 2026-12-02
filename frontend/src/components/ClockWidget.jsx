@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Droplets, MapPin, Sun } from 'lucide-react';
 import { useWeather } from '../weather';
-import { WeatherCard, WxIcon } from './WeatherWidget';
+import { WxIcon } from './WeatherWidget';
 
 function formatDate(now, format, lang) {
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
@@ -335,17 +335,9 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 // M = the big clock with weather beside it, L = M plus the next hours' forecast.
 export default function ClockWidget({ settings, isLight, wide = false, size = 'md', onFix, ready = true, glassClass = '', surfaceStyle, t }) {
   const weather = useWeather(settings, onFix, ready);
-  if (size === 'sm') return <SmallClock settings={settings} weather={weather} glassClass={glassClass} surfaceStyle={surfaceStyle} />;
-  // At L the forecast card below shows the weather, so the clock stands alone.
-  const face = <ClockFace settings={settings} isLight={isLight} wide={wide} weather={size === 'lg' ? null : weather} />;
-  if (size !== 'lg' || !weather) return face;
-  // L: the clock plus the Apple-style forecast card.
-  return (
-    <div className="space-y-3">
-      {face}
-      <WeatherCard weather={weather} size="md" lang={settings.lang} use24h={settings.use24h} t={t || {}} />
-    </div>
-  );
+  if (size === 'sm') return <SmallClock settings={settings} weather={settings.clockWeather === false ? null : weather} glassClass={glassClass} surfaceStyle={surfaceStyle} />;
+  // Clock & weather side by side (as before 0.7); Settings → Clock can hide the weather.
+  return <ClockFace settings={settings} isLight={isLight} wide={wide} weather={settings.clockWeather === false ? null : weather} />;
 }
 
 function SmallClock({ settings, weather, glassClass, surfaceStyle }) {

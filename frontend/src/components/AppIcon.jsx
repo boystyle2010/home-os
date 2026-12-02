@@ -37,9 +37,13 @@ export const HOS_ICONS = [
 
 // Real logos: "di:<slug>" (dashboard-icons, cached by Home OS) or "img:<file>"
 // (favicon / upload). Everything else is a built-in glyph name.
+export const HOS_ICON_REV = '070b';
+
 export function iconSrc(name) {
   if (typeof name !== 'string') return null;
-  if (name.startsWith('hos:')) return `/icons/apps/${encodeURIComponent(name.slice(4))}.svg`;
+  // ?v= changes whenever the icon set is redrawn (assets/gen-app-icons.py), so
+  // browsers and the home-screen app never keep showing an old drawing.
+  if (name.startsWith('hos:')) return `/icons/apps/${encodeURIComponent(name.slice(4))}.svg?v=${HOS_ICON_REV}`;
   if (name.startsWith('di:')) return `/api/icons/di/${encodeURIComponent(name.slice(3))}.png`;
   if (name.startsWith('img:')) return `/api/icons/file/${encodeURIComponent(name.slice(4))}`;
   return null;

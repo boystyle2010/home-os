@@ -662,7 +662,7 @@ export default function App() {
               settings={settings}
               isLight={isLight}
               size={w.size}
-              wide={isDesktop && w.size === 'lg'}
+              wide={isDesktop}
               glassClass={glassClass}
               surfaceStyle={surfaceStyle}
               onFix={shareWeatherFix}

@@ -1,5 +1,6 @@
 export const translations = {
   vi: {
+    clockWeatherLabel: 'Thời tiết cạnh đồng hồ',
     pages: 'Các trang',
     pageN: 'Trang {n}',
     searchShort: 'Tìm kiếm',
@@ -410,6 +411,7 @@ export const translations = {
     backupSuccess: 'Đã khôi phục cấu hình thành công!',
   },
   en: {
+    clockWeatherLabel: 'Weather next to the clock',
     pages: 'Pages',
     pageN: 'Page {n}',
     searchShort: 'Search',

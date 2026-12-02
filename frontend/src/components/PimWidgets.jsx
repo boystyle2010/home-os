@@ -56,13 +56,17 @@ function WidgetShell({ glassClass, surfaceStyle, className = '', onOpen, label, 
   );
 }
 
-function MiniMonth({ now, events, lang, compact, showLunar, isLight }) {
+function MiniMonth({ now, events, lang, compact, showLunar, isLight, fluid = false }) {
   const cells = monthCells(now.getFullYear(), now.getMonth(), lang);
   const heads = weekdayHeads(lang);
   return (
-    <div className={`grid grid-cols-7 text-center tabular-nums ${compact ? 'gap-y-[1px] text-[10.5px]' : 'gap-y-1 text-[12.5px]'}`}>
+    // fluid: sizes follow the tile (cqmin of the @container), like the iOS small Month widget.
+    <div
+      className={`grid grid-cols-7 text-center tabular-nums ${fluid ? '' : compact ? 'gap-y-[1px] text-[10.5px]' : 'gap-y-1 text-[12.5px]'}`}
+      style={fluid ? { fontSize: '8.4cqmin', rowGap: '0.4cqmin' } : undefined}
+    >
       {heads.map((h, i) => (
-        <div key={`h${i}`} className={`font-semibold ${compact ? 'text-[9.5px]' : 'text-[11px]'} opacity-55`}>
+        <div key={`h${i}`} className={`font-semibold ${fluid ? '' : compact ? 'text-[9.5px]' : 'text-[11px]'} opacity-55`} style={fluid ? { fontSize: '7cqmin', marginBottom: '1.2cqmin' } : undefined}>
           {h}
         </div>
       ))}
@@ -72,17 +76,17 @@ function MiniMonth({ now, events, lang, compact, showLunar, isLight }) {
         const has = events && eventsOn(events, d).length > 0;
         const lunar = showLunar && !compact ? lunarOf(d) : null;
         return (
-          <div key={i} className="flex flex-col items-center justify-start" style={{ minHeight: compact ? 17 : lunar ? 40 : 24 }}>
+          <div key={i} className="flex flex-col items-center justify-start" style={{ minHeight: fluid ? '11.6cqmin' : compact ? 17 : lunar ? 40 : 24 }}>
             <span
-              className={`relative flex items-center justify-center rounded-full font-semibold ${compact ? 'w-[17px] h-[17px]' : 'w-[24px] h-[24px]'} ${
+              className={`relative flex items-center justify-center rounded-full font-semibold ${fluid ? '' : compact ? 'w-[17px] h-[17px]' : 'w-[24px] h-[24px]'} ${
                 today ? 'text-white' : isWeekend(d) ? 'opacity-50' : ''
               }`}
-              style={today ? { backgroundColor: CAL_RED } : undefined}
+              style={{ ...(today ? { backgroundColor: CAL_RED } : {}), ...(fluid ? { width: '11.4cqmin', height: '11.4cqmin' } : {}) }}
             >
               {d.getDate()}
               {/* Without lunar dates: a short red line under the day (Apple style). */}
               {has && !today && !lunar && (
-                <span className="absolute left-1/2 -translate-x-1/2 rounded-full" style={{ bottom: compact ? -1 : -2, width: compact ? 8 : 12, height: 2, backgroundColor: CAL_RED }} aria-hidden />
+                <span className="absolute left-1/2 -translate-x-1/2 rounded-full" style={{ bottom: compact ? -1 : -2, width: fluid ? '5cqmin' : compact ? 8 : 12, height: 2, backgroundColor: CAL_RED }} aria-hidden />
               )}
             </span>
             {lunar && (
@@ -136,14 +140,12 @@ export function CalendarWidget({ size, variant = 'date', glassClass, surfaceStyl
 
   if (size === 'sm' && variant === 'month') {
     return (
-      <WidgetShell {...shell} className="p-3 aspect-square flex flex-col">
-        <div className="flex items-baseline gap-1.5 text-[12.5px] font-bold uppercase tracking-wide mb-1 px-0.5">
+      <WidgetShell {...shell} className="@container aspect-square flex flex-col justify-center p-3">
+        <div className="flex items-baseline font-bold uppercase tracking-wide px-[1cqmin]" style={{ fontSize: '9.6cqmin', gap: '2cqmin', marginBottom: '2.5cqmin' }}>
           <span style={{ color: CAL_RED }}>{monShort.replace('.', '')}</span>
           {lunar && <span className={`font-semibold normal-case ${muted}`}>| {lunar}</span>}
         </div>
-        <div className="flex-1">
-          <MiniMonth now={now} events={events} lang={lang} compact isLight={isLight} />
-        </div>
+        <MiniMonth now={now} events={events} lang={lang} compact fluid isLight={isLight} />
       </WidgetShell>
     );
   }
@@ -151,12 +153,14 @@ export function CalendarWidget({ size, variant = 'date', glassClass, surfaceStyl
   if (size === 'sm') {
     const next = upcoming(events, now, 1, 1)[0];
     return (
-      <WidgetShell {...shell} className="p-3 aspect-square flex flex-col items-center justify-center text-center">
-        <div className="text-[15px] font-bold leading-none">
+      <WidgetShell {...shell} className="@container aspect-square flex flex-col items-center justify-center text-center p-3">
+        <div className="font-bold leading-none whitespace-nowrap" style={{ fontSize: '14cqmin' }}>
           <span style={{ color: CAL_RED }}>{cap(wdShort)}</span> <span className={muted}>{cap(monShort)}</span>
         </div>
-        <div className="font-display text-[64px] leading-[0.95] font-bold tabular-nums tracking-tight my-1">{now.getDate()}</div>
-        <div className={`text-[14px] font-semibold leading-tight max-w-full truncate ${muted}`}>
+        <div className="font-semibold leading-[0.9] tabular-nums tracking-tight" style={{ fontSize: '58cqmin', margin: '3cqmin 0 3.5cqmin', fontFamily: 'system-ui, -apple-system, "SF Pro Rounded", sans-serif' }}>
+          {now.getDate()}
+        </div>
+        <div className={`font-semibold leading-tight max-w-full truncate ${muted}`} style={{ fontSize: '13.5cqmin' }}>
           {lunar || (next ? next.event.title : '')}
         </div>
       </WidgetShell>

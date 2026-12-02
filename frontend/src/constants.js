@@ -189,7 +189,8 @@ export function photoWallpaper(settings, base) {
 // phones / half on wide screens, lg = full width everywhere.
 export const WIDGET_TYPES = {
   // S = small tile, M = full width (phones), L = full width with more detail.
-  clock: { sizes: ['sm', 'md', 'lg'], size: 'md', single: true },
+  // Clock: S = small tile, M = the classic clock with the weather beside it (L from 0.7.0 = M).
+  clock: { sizes: ['sm', 'md'], size: 'md', single: true, legacy: { lg: 'md' } },
   // Apple-style weather card: S = now, M = + next hours, L = + next days.
   weather: { sizes: ['sm', 'md', 'lg'], size: 'md', single: false, variants: ['hourly', 'week'], variantSize: 'md' },
   system: { sizes: ['sm', 'md', 'lg'], size: 'md', single: true },
