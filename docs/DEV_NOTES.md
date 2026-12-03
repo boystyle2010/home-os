@@ -5,7 +5,7 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 ## Current state
 
-- Latest release: **0.7.6** (2026-12-03: Weather app + server weather API `/api/weather` (+ `/air`), XS widgets, drag widgets, clock without weather, solid widget background everywhere except Weather). Before: 0.7.5 (bottom search sheet, apps on the wallpaper), 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
+- Latest release: **0.7.7** (2026-12-03: each widget keeps its own size — XS short tile / S square, no row stretching; Clock + Server get XS and a new square S; bigger clock without weather; Notes title no longer wraps). Before: 0.7.6 (2026-12-03: Weather app + server weather API `/api/weather` (+ `/air`), XS widgets, drag widgets, clock without weather, solid widget background everywhere except Weather). Before: 0.7.5 (bottom search sheet, apps on the wallpaper), 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
 - Previous notes: latest was **0.6.3** (widgets you can edit + gallery, Running → Recent,
   PWA cache fixes). Previous: 0.6.2, 0.6.1, 0.6.0, 0.5.x.
 - `main` is the release branch. Work happens on a feature branch, is pushed,
@@ -62,7 +62,7 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 ## ⏭️ 0.8.0 backlog — everything left over from 0.7.x (written 2026-12-02)
 
-State: **Home OS 0.7.6** and **AppManager Pro 0.28.1** are released; `main` = released code.
+State: **Home OS 0.7.7** and **AppManager Pro 0.28.1** are released; `main` = released code.
 The owner decided: every remaining bug / gap below moves to **0.8.0**. Start the 0.8
 session by asking the owner which of these they saw on the iPhone, then fix those first,
 then the 0.8 feature (OmniDrive Pro as a core app, see further down).

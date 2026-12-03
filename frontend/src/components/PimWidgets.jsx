@@ -252,10 +252,10 @@ export function NotesWidget({ widget, size, glassClass, surfaceStyle, t, lang, i
   const pinned = widget.noteId ? (notes || []).find((n) => n.id === widget.noteId) : null;
   const list = pinned ? [pinned] : (notes || []).slice(0, size === 'sm' || size === 'xs' ? 1 : size === 'md' ? 3 : 6);
   const header = (
-    <div className="flex items-center justify-between gap-2">
-      <div className="flex items-center gap-1.5 text-[13px] font-bold" style={{ color: NOTES_YELLOW }}>
-        <NotesGlyph size={16} />
-        {t.notesApp}
+    <div className="flex items-center justify-between gap-1">
+      <div className="flex items-center gap-1 text-[13px] font-bold min-w-0" style={{ color: NOTES_YELLOW }}>
+        <span className="shrink-0 flex"><NotesGlyph size={16} /></span>
+        <span className="truncate whitespace-nowrap">{t.notesApp}</span>
       </div>
       <button
         onClick={(e) => {
@@ -263,7 +263,7 @@ export function NotesWidget({ widget, size, glassClass, surfaceStyle, t, lang, i
           onOpen({ newNote: true });
         }}
         aria-label={t.notesNew}
-        className="w-7 h-7 -mr-1 rounded-full flex items-center justify-center"
+        className="w-6 h-6 -mr-1 shrink-0 rounded-full flex items-center justify-center"
         style={{ color: NOTES_YELLOW }}
       >
         <Plus size={18} strokeWidth={2.4} />
@@ -273,7 +273,7 @@ export function NotesWidget({ widget, size, glassClass, surfaceStyle, t, lang, i
 
   if (list.length === 0) {
     return (
-      <WidgetShell glassClass={glassClass} surfaceStyle={surfaceStyle} onOpen={() => onOpen({ newNote: true })} label={t.notesApp} className={`p-3.5 flex flex-col ${size === 'sm' ? 'aspect-square' : ''}`}>
+      <WidgetShell glassClass={glassClass} surfaceStyle={surfaceStyle} onOpen={() => onOpen({ newNote: true })} label={t.notesApp} className={`p-3.5 flex flex-col ${size === 'sm' ? 'min-h-[9.5rem]' : ''}`}>
         {header}
         <p className={`mt-2 text-[13px] leading-snug ${muted}`}>{notes ? t.notesEmpty : ''}</p>
       </WidgetShell>
@@ -284,10 +284,10 @@ export function NotesWidget({ widget, size, glassClass, surfaceStyle, t, lang, i
     const n = list[0];
     const { title, preview } = noteParts(n.body);
     return (
-      <WidgetShell glassClass={glassClass} surfaceStyle={surfaceStyle} onOpen={() => onOpen({ noteId: n.id })} label={`${t.notesApp}: ${title}`} className={`p-3.5 flex flex-col ${size === 'sm' ? 'aspect-square' : ''}`}>
+      <WidgetShell glassClass={glassClass} surfaceStyle={surfaceStyle} onOpen={() => onOpen({ noteId: n.id })} label={`${t.notesApp}: ${title}`} className={`p-3.5 flex flex-col ${size === 'sm' ? 'min-h-[9.5rem]' : ''}`}>
         {header}
         <div className={`mt-1.5 text-[14.5px] font-bold leading-snug break-words ${size === 'xs' ? 'line-clamp-1' : 'line-clamp-2'}`}>{title || t.notesUntitled}</div>
-        <p className={`mt-0.5 text-[13px] leading-snug break-words ${muted} ${size === 'xs' ? 'line-clamp-1' : size === 'sm' ? 'line-clamp-3' : size === 'md' ? 'line-clamp-3' : 'line-clamp-[10]'}`}>{preview}</p>
+        <p className={`mt-0.5 text-[13px] leading-snug break-words ${muted} ${size === 'xs' ? 'line-clamp-1' : size === 'sm' ? 'line-clamp-2' : size === 'md' ? 'line-clamp-3' : 'line-clamp-[10]'}`}>{preview}</p>
         <div className={`mt-auto pt-1 text-[11.5px] font-medium ${muted}`}>{relTime(n.updatedAt, lang)}</div>
       </WidgetShell>
     );

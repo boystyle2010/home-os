@@ -5,7 +5,7 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.7.7] - 2026-12-03
 
 ### Changed
 - **Each widget keeps its own size:** a widget no longer stretches to the height of the one next to it. XS is a short tile and S a square (like iOS); M / L, Notes and Updates follow their content.
@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - The clock's *With weather / Clock only* button in edit mode showed an off-centre icon.
+- Notes widget: the *Notes* title wrapped onto two lines on small tiles, and the S tile could cut the note text; the title now stays on one line and the tile grows to fit.
 
 ## [0.7.6] - 2026-12-03
 
