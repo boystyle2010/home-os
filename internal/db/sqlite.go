@@ -49,6 +49,9 @@ func Init(dataDir string) (*sql.DB, error) {
 	if _, err := conn.Exec(pimSchema); err != nil {
 		return nil, fmt.Errorf("migrate calendar/notes schema: %w", err)
 	}
+	if _, err := conn.Exec(clockSchema); err != nil {
+		return nil, fmt.Errorf("migrate clock schema: %w", err)
+	}
 
 	return conn, nil
 }

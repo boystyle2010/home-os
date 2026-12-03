@@ -24,7 +24,7 @@ import { CAL_RED, NOTES_YELLOW, monthCells, weekdayHeads } from './PimWidgets';
 
 // Full-screen app frame over the Home OS wallpaper (dimmed for legibility), so
 // the status-bar area and the app share one background — no black band on iPhone.
-function AppScreen({ isLight, children, label, wallpaper }) {
+export function AppScreen({ isLight, children, label, wallpaper }) {
   useEffect(() => {
     document.documentElement.classList.add('sheet-open');
     return () => document.documentElement.classList.remove('sheet-open');
@@ -74,7 +74,7 @@ function GlassGroup({ children, isLight }) {
 
 // Floating top bar: the content scrolls under a progressive blur (strong at the
 // top, fading out), like iOS 26 apps.
-function TopBar({ left, right, children, isLight }) {
+export function TopBar({ left, right, children, isLight }) {
   return (
     <div className="absolute top-0 inset-x-0 z-20 pointer-events-none">
       <div

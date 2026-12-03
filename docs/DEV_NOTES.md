@@ -128,6 +128,22 @@ then the 0.8 feature (OmniDrive Pro as a core app, see further down).
   to the right edge); Clock with weather stays left-aligned (not centred) — only the 2-line plain
   clock is centred.
 
+### B4. Added after 0.7.8 (not released yet) — check in 0.8.0
+- **Clock app** (`ClockApp.jsx`, icon `ClockIcon.jsx`, backend `internal/db/clock.go` + `cmd/server/clock.go`,
+  table `clock_items` kind city / timer / countdown / stopwatch, data as JSON). Owner asked to replace
+  Alarms because a web app can't ring while closed → *Countdowns* tab. Times are integer Unix ms (the
+  server rejects floats — round anything derived from `skew`). Writes are queued in the app and the
+  15 s re-read is skipped while writes are pending (else a stale read dropped laps). Timer alerts:
+  `useTimerAlerts` in `App.jsx` polls every 60 s + the `homeos:clock` event; sound via Web Audio is
+  unlocked on the first tap (iOS rule). Not tested on the iPhone: sound / vibration, wheel picker feel.
+  Ideas: timer + stopwatch widgets, analog world-clock view, reorder cities by drag (API exists:
+  `PUT /api/clock/{kind}/order`), Web Push when a timer ends with Home OS closed.
+- **Weather places** (`WeatherPlaces.jsx`): `settings.weatherPlaces` [{name, region, lat, lon}] (max 20);
+  each saved place keeps its own device cache (`placeStore`). Place search goes through
+  `/api/weather/search` (Open-Meteo geocoding, cached) — untested against the real service. No swipe
+  between places yet (iOS has page dots).
+- App status widget XS / S now share one layout (title on top, ring centred).
+
 ### C. 0.8.0 feature plan (unchanged)
 - OmniDrive Pro as a core *Files* app (token API, deep links, storage widget, file picker,
   Home OS backups into OmniDrive) — needs push access to `boystyle2010/omnidrive-pro-docker`.

@@ -1,6 +1,7 @@
 // Calendar and Notes widgets (Apple-style) and their home-screen app icons.
 import { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
+import { ClockIcon } from './ClockIcon';
 import { lunarLabel, lunarOf } from '../lunar';
 import { cap, eventColor, eventsOn, localeOf, noteParts, relTime, sameDay, saveNote, timeLabel, upcoming, usePim } from '../pim';
 
@@ -353,6 +354,7 @@ export function BuiltinAppIcon({ kind, size = 'xl', lang, isLight }) {
   const style = responsive ? undefined : { width: px, height: px };
   const face = isLight ? '#ffffff' : '#1c1c1e';
   const ink = isLight ? '#111' : '#fff';
+  if (kind === 'clock') return <ClockIcon className={responsive} style={style} />;
   if (kind === 'weather') {
     // Weather app icon: blue sky gradient with a sun and a white cloud (iOS-like).
     return (

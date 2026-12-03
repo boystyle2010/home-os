@@ -3,8 +3,9 @@
 // rain / wind), the 10-day forecast, air quality, wind compass, moon phase and
 // detail tiles. Data: useWeather (→ /api/weather) and /api/weather/air.
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, CloudSun, Droplets, Eye, Gauge, Moon, Navigation, RefreshCw, Sun, Sunrise, Thermometer, Umbrella, Wind } from 'lucide-react';
-import { useWeather } from '../weather';
+import { ChevronLeft, CloudSun, List, Droplets, Eye, Gauge, Moon, Navigation, RefreshCw, Sun, Sunrise, Thermometer, Umbrella, Wind } from 'lucide-react';
+import { placeStore, useWeather } from '../weather';
+import WeatherPlaces from './WeatherPlaces';
 import { WxFx, WxIcon, sky, summary, wxLabel } from './WeatherWidget';
 
 const T = {
@@ -18,7 +19,7 @@ const T = {
     feels: 'Cảm giác như', feelsWind: 'Gió làm trời có cảm giác lạnh hơn.', feelsHumid: 'Độ ẩm làm trời có cảm giác nóng hơn.', feelsSame: 'Gần với nhiệt độ thật.',
     precip: 'Lượng mưa', today24: 'hôm nay', next24: (v) => `Dự kiến ${v} trong 24 giờ tới.`,
     visibility: 'Tầm nhìn', visClear: 'Tầm nhìn rất tốt.', visHaze: 'Có sương / mù nhẹ.', visPoor: 'Tầm nhìn kém.',
-    humidity: 'Độ ẩm', dew: (v) => `Điểm sương hiện là ${v}°.`, pressure: 'Áp suất', back: 'Trang chủ', refresh: 'Làm mới', loading: 'Đang tải thời tiết…',
+    humidity: 'Độ ẩm', dew: (v) => `Điểm sương hiện là ${v}°.`, pressure: 'Áp suất', back: 'Trang chủ', refresh: 'Làm mới', places: 'Địa điểm', loading: 'Đang tải thời tiết…',
     dirs: ['B', 'BĐB', 'ĐB', 'ĐĐB', 'Đ', 'ĐĐN', 'ĐN', 'NĐN', 'N', 'NTN', 'TN', 'TTN', 'T', 'TTB', 'TB', 'BTB'],
   },
   en: {
@@ -31,7 +32,7 @@ const T = {
     feels: 'Feels Like', feelsWind: 'Wind is making it feel cooler.', feelsHumid: 'Humidity is making it feel warmer.', feelsSame: 'Similar to the actual temperature.',
     precip: 'Precipitation', today24: 'today', next24: (v) => `${v} expected in the next 24h.`,
     visibility: 'Visibility', visClear: 'Perfectly clear view.', visHaze: 'Light haze or fog.', visPoor: 'Poor visibility.',
-    humidity: 'Humidity', dew: (v) => `The dew point is ${v}° right now.`, pressure: 'Pressure', back: 'Home', refresh: 'Refresh', loading: 'Loading weather…',
+    humidity: 'Humidity', dew: (v) => `The dew point is ${v}° right now.`, pressure: 'Pressure', back: 'Home', refresh: 'Refresh', places: 'Places', loading: 'Loading weather…',
     dirs: ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'],
   },
 };
@@ -140,10 +141,10 @@ function Tile({ icon, title, value, sub, children, note }) {
   );
 }
 
-function WeatherAppInner({ settings, onClose, onFix, onRefresh }) {
+function WeatherAppInner({ settings, onClose, onFix, onRefresh, onPlaces, store, place }) {
   const lang = settings.lang === 'en' ? 'en' : 'vi';
   const L = T[lang];
-  const weather = useWeather(settings, onFix, true);
+  const weather = useWeather(settings, onFix, true, store);
   const [air, setAir] = useState(null);
   const [tab, setTab] = useState('temp');
   const [scrolled, setScrolled] = useState(0);
@@ -226,7 +227,7 @@ function WeatherAppInner({ settings, onClose, onFix, onRefresh }) {
                     {L.myLocation}
                   </div>
                 )}
-                <h1 className="text-[34px] font-normal leading-tight">{weather.place || L.myLocation}</h1>
+                <h1 className="text-[34px] font-normal leading-tight">{place?.name || weather.place || L.myLocation}</h1>
                 <div className="text-[96px] font-extralight leading-[0.95] tabular-nums pl-6">{weather.temp}°</div>
                 <div className="text-[20px] font-medium mt-1">{label}</div>
                 {weather.hi != null && (
@@ -419,34 +420,62 @@ function WeatherAppInner({ settings, onClose, onFix, onRefresh }) {
         <button onClick={onClose} aria-label={L.back} className="ios-glass-btn pointer-events-auto w-12 h-12 rounded-full flex items-center justify-center">
           <ChevronLeft size={24} />
         </button>
-        <button
-          onClick={onRefresh}
-          aria-label={L.refresh}
-          className="ios-glass-btn pointer-events-auto w-12 h-12 rounded-full flex items-center justify-center"
-        >
-          <RefreshCw size={19} />
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onRefresh}
+            aria-label={L.refresh}
+            className="ios-glass-btn pointer-events-auto w-12 h-12 rounded-full flex items-center justify-center"
+          >
+            <RefreshCw size={19} />
+          </button>
+          <button onClick={onPlaces} aria-label={L.places} data-weather-list className="ios-glass-btn pointer-events-auto w-12 h-12 rounded-full flex items-center justify-center">
+            <List size={21} />
+          </button>
+        </div>
       </div>
     </div>
   );
 }
 
 // Refresh = drop the device copy and mount again (the hook then fetches anew).
-export default function WeatherApp(props) {
+// `place` = a saved place being viewed (null = My Location, what the widgets show).
+export default function WeatherApp({ settings, onSettings, ...props }) {
   const [k, setK] = useState(0);
+  const [place, setPlace] = useState(null);
+  const [list, setList] = useState(false);
+  const store = place ? placeStore(place) : 'homeos_weather2';
   return (
-    <WeatherAppInner
-      key={k}
-      {...props}
-      onRefresh={() => {
-        try {
-          localStorage.removeItem('homeos_weather2');
-        } catch {
-          // storage unavailable
-        }
-        setK((n) => n + 1);
-      }}
-    />
+    <>
+      <WeatherAppInner
+        key={`${k}:${store}`}
+        {...props}
+        onFix={place ? undefined : props.onFix}
+        settings={place ? { ...settings, weatherEnabled: true, weatherCity: place } : settings}
+        store={store}
+        place={place}
+        onPlaces={() => setList(true)}
+        onRefresh={() => {
+          try {
+            localStorage.removeItem(store);
+          } catch {
+            // storage unavailable
+          }
+          setK((n) => n + 1);
+        }}
+      />
+      {list && (
+        <WeatherPlaces
+          settings={settings}
+          onSettings={onSettings}
+          current={place}
+          onPick={(p) => {
+            setPlace(p);
+            setList(false);
+          }}
+          onClose={() => setList(false)}
+        />
+      )}
+    </>
   );
 }
 

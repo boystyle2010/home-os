@@ -1,5 +1,7 @@
 export const translations = {
   vi: {
+    clockApp: 'Đồng hồ',
+    iconDesc_clock: 'Mở app Đồng hồ: giờ thế giới, đếm ngày, bấm giờ, hẹn giờ. Kim giây chạy trực tiếp.',
     weatherApp: 'Thời tiết',
     iconDesc_weather: 'Mở app Thời tiết: theo giờ, 10 ngày, gió, không khí, mặt trăng.',
     widgetVariant_weather: 'Có thời tiết',
@@ -426,6 +428,8 @@ export const translations = {
     backupSuccess: 'Đã khôi phục cấu hình thành công!',
   },
   en: {
+    clockApp: 'Clock',
+    iconDesc_clock: 'Opens the Clock app: world clock, countdowns, stopwatch, timers. Live second hand.',
     weatherApp: 'Weather',
     iconDesc_weather: 'Opens the Weather app: hourly, 10 days, wind, air quality, moon.',
     widgetVariant_weather: 'With weather',

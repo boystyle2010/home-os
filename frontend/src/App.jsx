@@ -20,6 +20,7 @@ import AppIcon from './components/AppIcon';
 import ClockWidget from './components/ClockWidget';
 import WeatherWidget from './components/WeatherWidget';
 import WeatherApp from './components/WeatherApp';
+import ClockApp, { TimerAlert, useTimerAlerts } from './components/ClockApp';
 import ProBadge from './components/ProBadge';
 import DiscoveryModal from './components/DiscoveryModal';
 import EditAppSheet from './components/EditAppSheet';
@@ -672,6 +673,7 @@ export default function App() {
     setShowGallery(false);
   };
   const amStatus = useAppManager();
+  const timerAlerts = useTimerAlerts(true);
   const managerApp = apps.find((a) => a.core === 'apps');
   // Opens AppManager full screen, optionally on one app (?app=) or the update list.
   const [managerQuery, setManagerQuery] = useState('');
@@ -697,7 +699,7 @@ export default function App() {
     ) : (
       <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size={size} />
     );
-  const builtinName = (kind) => (kind === 'notes' ? t.notesApp : kind === 'weather' ? t.weatherApp : t.calendarApp);
+  const builtinName = (kind) => (kind === 'notes' ? t.notesApp : kind === 'weather' ? t.weatherApp : kind === 'clock' ? t.clockApp : t.calendarApp);
   const appLabel = (app) => (app.openMode === 'builtin' && app.id.startsWith('hos-') ? builtinName(app.id.slice(4)) : app.name);
   // A GPS position found on one address (e.g. Cloudflare, HTTPS) is shared
   // through the settings, so the LAN address (http, no GPS) shows the same place.
@@ -1578,7 +1580,7 @@ export default function App() {
           widgets={widgets}
           onAdd={addWidget}
           onAddIcon={addBuiltinIcon}
-          iconsAdded={{ calendar: apps.some((a) => a.id === 'hos-calendar'), notes: apps.some((a) => a.id === 'hos-notes'), weather: apps.some((a) => a.id === 'hos-weather') }}
+          iconsAdded={{ calendar: apps.some((a) => a.id === 'hos-calendar'), notes: apps.some((a) => a.id === 'hos-notes'), weather: apps.some((a) => a.id === 'hos-weather'), clock: apps.some((a) => a.id === 'hos-clock') }}
           renderIcon={(kind) => <BuiltinAppIcon kind={kind} size="md" lang={settings.lang} isLight={isLight} />}
           onClose={() => setShowGallery(false)}
           t={t}
@@ -1600,7 +1602,9 @@ export default function App() {
           onToggleLunar={() => saveSettings({ ...savedSettingsRef.current, calLunar: settings.calLunar === false })}
         />
       )}
-      {builtin?.kind === 'weather' && <WeatherApp settings={settings} onClose={() => setBuiltin(null)} onFix={shareWeatherFix} />}
+      {builtin?.kind === 'clock' && <ClockApp wallpaper={currentWallpaper} onClose={() => setBuiltin(null)} lang={settings.lang} use24h={!!settings.use24h} />}
+      <TimerAlert timer={timerAlerts.done} onDismiss={timerAlerts.dismiss} lang={settings.lang} />
+      {builtin?.kind === 'weather' && <WeatherApp settings={settings} onSettings={saveSettings} onClose={() => setBuiltin(null)} onFix={shareWeatherFix} />}
       {builtin?.kind === 'notes' && <NotesApp wallpaper={currentWallpaper} onClose={() => setBuiltin(null)} t={t} lang={settings.lang} isLight={isLight} initial={builtin} />}
 
       {showHistory && (

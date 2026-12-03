@@ -157,10 +157,32 @@ async function deviceLocation(lang, shared) {
   return null;
 }
 
+// Device-copy key for a saved place in the Weather app.
+export const placeStore = (p) => `homeos_wx_${Number(p.lat).toFixed(2)},${Number(p.lon).toFixed(2)}`;
+
+// "Hà Nội, Hanoi, Vietnam" style label for a geocoding result.
+export const placeLabel = (r) => [r.name, r.admin1, r.country].filter(Boolean).join(', ');
+
+// Place search: through the Home OS server (cached), straight to Open-Meteo if it can't help.
+export async function searchPlaces(q, lang, signal) {
+  const l = lang === 'vi' ? 'vi' : 'en';
+  const get = async (url) => {
+    const r = await fetch(url, { signal });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
+  };
+  const d = await get(`/api/weather/search?q=${encodeURIComponent(q)}&lang=${l}`).catch((e) => {
+    if (e?.name === 'AbortError') throw e;
+    return get(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=${l}&format=json`);
+  });
+  return d?.results || [];
+}
+
 // Hook: { temp, code, feels, humidity, hi, lo, place, hours: [{t, temp, code}] } or null.
-export function useWeather({ weatherEnabled = true, weatherUnit = 'c', weatherCity = null, weatherFix = null, lang = 'vi' }, onFix, ready = true) {
+// `store` keeps a separate device copy (the Weather app's other places use their own).
+export function useWeather({ weatherEnabled = true, weatherUnit = 'c', weatherCity = null, weatherFix = null, lang = 'vi' }, onFix, ready = true, store = WX_KEY) {
   const [weather, setWeather] = useState(() => {
-    const c = read(WX_KEY);
+    const c = read(store);
     return c && c.unit === weatherUnit && Date.now() - c.at < KEEP_MS ? c.data : null;
   });
   const onFixRef = useRef(onFix);
@@ -196,7 +218,7 @@ export function useWeather({ weatherEnabled = true, weatherUnit = 'c', weatherCi
 
     const load = async (force = false) => {
       if (busy) return;
-      const cached = read(WX_KEY);
+      const cached = read(store);
       const wanted = lat != null ? `city:${lat},${lon}` : null;
       const sameSource = cached && (wanted ? cached.src === wanted : !String(cached.src).startsWith('city:'));
       if (!force && sameSource && cached.unit === weatherUnit && Date.now() - cached.at < FRESH_MS) {
@@ -275,7 +297,7 @@ export function useWeather({ weatherEnabled = true, weatherUnit = 'c', weatherCi
           days,
         };
         failures = 0;
-        write(WX_KEY, { at: Date.now(), unit: weatherUnit, src: loc.key === 'city' ? `city:${lat},${lon}` : loc.key, data });
+        write(store, { at: Date.now(), unit: weatherUnit, src: loc.key === 'city' ? `city:${lat},${lon}` : loc.key, data });
         if (alive) setWeather(data);
       } catch {
         // Keep showing the last weather; try again soon (1, 2, 4… up to 10 min).
@@ -301,7 +323,7 @@ export function useWeather({ weatherEnabled = true, weatherUnit = 'c', weatherCi
       window.removeEventListener('online', wake);
       window.removeEventListener('pageshow', wake);
     };
-  }, [weatherEnabled, weatherUnit, lat, lon, cityName, lang, ready]);
+  }, [weatherEnabled, weatherUnit, lat, lon, cityName, lang, ready, store]);
 
   return weather;
 }

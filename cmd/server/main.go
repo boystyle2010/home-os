@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	_ "time/tzdata" // world clocks work in minimal images without zoneinfo
 
 	"github.com/boystyle2010/home-os/internal/appmanager"
 	"github.com/boystyle2010/home-os/internal/auth"
@@ -492,8 +493,22 @@ func main() {
 		_, _ = w.Write(body)
 	}))
 
+	mux.HandleFunc("GET /api/weather/search", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+		defer cancel()
+		body, err := weatherSvc.Search(ctx, r.URL.Query().Get("q"), r.URL.Query().Get("lang"))
+		if err != nil {
+			writeError(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(body)
+	}))
+
 	// 3b. Calendar & Notes (built-in apps)
 	registerPIM(mux, authMgr.Protect, database)
+	registerClock(mux, authMgr.Protect, database)
 
 	// 4. UI Settings
 	mux.HandleFunc("GET /api/settings", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {

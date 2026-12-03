@@ -62,3 +62,28 @@ func TestCacheAndStale(t *testing.T) {
 		t.Fatal("too-old copy should not be served")
 	}
 }
+
+func TestSearch(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.URL.Query().Get("name") != "Hà Nội" || r.URL.Query().Get("language") != "vi" {
+			t.Errorf("unexpected query %s", r.URL.RawQuery)
+		}
+		_, _ = w.Write([]byte(`{"results":[{"name":"Hà Nội"}]}`))
+	}))
+	defer srv.Close()
+	s := New()
+	s.geoURL = srv.URL
+	if _, err := s.Search(context.Background(), "x", "vi"); err == nil {
+		t.Fatal("1-letter query accepted")
+	}
+	for i := 0; i < 2; i++ {
+		if b, err := s.Search(context.Background(), " Hà Nội ", "vi"); err != nil || string(b) == "" {
+			t.Fatalf("search: %s %v", b, err)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("cache not used, calls=%d", calls)
+	}
+}

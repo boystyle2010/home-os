@@ -154,22 +154,40 @@ export function StatusWidget({ size, total, problems, glassClass, surfaceStyle, 
   const color = problems.length === 0 ? 'var(--ok)' : problems.some((p) => !p.warn) ? 'var(--bad)' : 'var(--warn)';
   const R = 22;
   const C = 2 * Math.PI * R;
-  if (size === 'xs') {
-    // XS: one compact row — ring and count.
+  const ring = (px, stroke) => (
+    <svg width={px} height={px} viewBox="0 0 54 54" className="-rotate-90 shrink-0" aria-hidden>
+      <circle cx="27" cy="27" r={R} fill="none" stroke="currentColor" strokeOpacity="0.12" strokeWidth={stroke} />
+      <circle cx="27" cy="27" r={R} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${C * pct} ${C}`} />
+    </svg>
+  );
+  const summary = problems.length ? t.statusIssues.replace('{n}', problems.length) : t.statusAllGood;
+  // XS and S share one layout: title on top, the ring and the count centred in the rest
+  // (XS side by side, S stacked with a bigger ring).
+  if (size === 'xs' || size === 'sm') {
+    const sm = size === 'sm';
     return (
-      <Card glassClass={glassClass} surfaceStyle={surfaceStyle} aria-label={t.widget_status} className="flex flex-col justify-between gap-2" data-size="xs">
+      <Card glassClass={glassClass} surfaceStyle={surfaceStyle} aria-label={t.widget_status} className="flex flex-col" data-size={size}>
         <Title type="status" text={t.widget_status} />
-        <div className="flex items-center gap-3">
-          <svg width="44" height="44" viewBox="0 0 54 54" className="-rotate-90 shrink-0" aria-hidden>
-            <circle cx="27" cy="27" r={R} fill="none" stroke="currentColor" strokeOpacity="0.12" strokeWidth="7" />
-            <circle cx="27" cy="27" r={R} fill="none" stroke={color} strokeWidth="7" strokeLinecap="round" strokeDasharray={`${C * pct} ${C}`} />
-          </svg>
-          <div className="leading-tight min-w-0">
-            <div className="font-display text-[24px] font-semibold tabular-nums">
-              {ok}
-              <span className="text-[14px] opacity-50">/{total}</span>
+        <div className={`flex-1 min-h-0 flex items-center ${sm ? 'flex-col justify-center gap-1.5 text-center' : 'gap-3'}`}>
+          {sm ? (
+            <div className="relative grid place-items-center">
+              {ring(76, 6)}
+              <div className="absolute font-display text-[24px] font-semibold tabular-nums leading-none">
+                {ok}
+                <span className="text-[13px] opacity-50">/{total}</span>
+              </div>
             </div>
-            <div className="text-[11.5px] opacity-60 truncate">{problems.length ? t.statusIssues.replace('{n}', problems.length) : t.statusAllGood}</div>
+          ) : (
+            ring(44, 7)
+          )}
+          <div className="leading-tight min-w-0 max-w-full">
+            {!sm && (
+              <div className="font-display text-[24px] font-semibold tabular-nums">
+                {ok}
+                <span className="text-[14px] opacity-50">/{total}</span>
+              </div>
+            )}
+            <div className={`opacity-60 truncate ${sm ? 'text-[12.5px]' : 'text-[11.5px]'}`}>{summary}</div>
           </div>
         </div>
       </Card>
@@ -178,7 +196,7 @@ export function StatusWidget({ size, total, problems, glassClass, surfaceStyle, 
   return (
     <Card glassClass={glassClass} surfaceStyle={surfaceStyle} aria-label={t.widget_status}>
       <Title type="status" text={t.widget_status} />
-      <div className={`mt-2.5 flex ${size === 'sm' ? 'flex-col items-start gap-2' : 'items-center gap-4'}`}>
+      <div className="mt-2.5 flex items-center gap-4">
         <div className="flex items-center gap-3">
           <svg width="54" height="54" viewBox="0 0 54 54" className="-rotate-90 shrink-0" aria-hidden>
             <circle cx="27" cy="27" r={R} fill="none" stroke="currentColor" strokeOpacity="0.12" strokeWidth="6" />
@@ -192,8 +210,7 @@ export function StatusWidget({ size, total, problems, glassClass, surfaceStyle, 
             <div className="text-[12px] opacity-60">{problems.length ? t.statusIssues.replace('{n}', problems.length) : t.statusAllGood}</div>
           </div>
         </div>
-        {size !== 'sm' && (
-          <ul className="flex-1 min-w-0 space-y-1">
+        <ul className="flex-1 min-w-0 space-y-1">
             {problems.slice(0, 3).map((p) => (
               <li key={p.app.id}>
                 <button onClick={() => onOpenApp(p.app)} className="w-full flex items-center gap-2 text-left text-[13px] min-w-0">
@@ -205,7 +222,6 @@ export function StatusWidget({ size, total, problems, glassClass, surfaceStyle, 
             ))}
             {problems.length === 0 && <li className="text-[13px] opacity-60">{t.statusAllGoodLong}</li>}
           </ul>
-        )}
       </div>
     </Card>
   );
@@ -333,7 +349,7 @@ export function WidgetGallery({ widgets, onAdd, onAddIcon, iconsAdded = {}, rend
             {heading(t.galleryIcons)}
             <p className={`px-1 mt-1 text-[12.5px] leading-snug ${muted}`}>{t.galleryIconsHelp}</p>
             <ul className="mt-2 space-y-2">
-              {['calendar', 'notes', 'weather'].map((kind) => (
+              {['calendar', 'notes', 'weather', 'clock'].map((kind) => (
                 <li key={kind} className={row} data-gallery-icon={kind}>
                   <span className="w-11 h-11 flex items-center justify-center shrink-0 [&>*]:!w-11 [&>*]:!h-11">{renderIcon(kind)}</span>
                   <span className="flex-1 min-w-0">

@@ -13,6 +13,8 @@ type BackupPayload struct {
 	Apps       []App           `json:"apps"`
 	Events     []Event         `json:"events,omitempty"`
 	Notes      []Note          `json:"notes,omitempty"`
+	Cities     []ClockCity     `json:"worldClocks,omitempty"`
+	Countdowns []Countdown     `json:"countdowns,omitempty"`
 }
 
 func ExportBackup(conn *sql.DB, version string) (*BackupPayload, error) {
@@ -32,6 +34,10 @@ func ExportBackup(conn *sql.DB, version string) (*BackupPayload, error) {
 	if err != nil {
 		return nil, err
 	}
+	clock, err := GetClock(conn)
+	if err != nil {
+		return nil, err
+	}
 	return &BackupPayload{
 		Version:    version,
 		ExportedAt: time.Now().UTC().Format(time.RFC3339),
@@ -39,6 +45,8 @@ func ExportBackup(conn *sql.DB, version string) (*BackupPayload, error) {
 		Apps:       apps,
 		Events:     events,
 		Notes:      notes,
+		Cities:     clock.Cities,
+		Countdowns: clock.Countdowns,
 	}, nil
 }
 
@@ -86,6 +94,9 @@ func ImportBackup(conn *sql.DB, payload BackupPayload) error {
 
 	// Older backups have no events / notes: keep the current ones.
 	if err := replacePIM(tx, payload.Events, payload.Notes); err != nil {
+		return err
+	}
+	if err := replaceClock(tx, payload.Cities, payload.Countdowns); err != nil {
 		return err
 	}
 	return tx.Commit()

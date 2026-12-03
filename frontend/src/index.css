@@ -506,3 +506,7 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .min-w-14 { min-width: 3.5rem; }
+
+/* Clock app icon: the second hand sweeps once a minute (start set by a negative delay). */
+@keyframes clock-icon-sec { to { transform: rotate(360deg); } }
+.clock-icon-sec { animation: clock-icon-sec 60s linear infinite; }

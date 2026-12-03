@@ -13,8 +13,10 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -46,6 +48,7 @@ type entry struct {
 type Service struct {
 	base   string
 	airURL string
+	geoURL string
 	client *http.Client
 	mu     sync.Mutex
 	cache  map[string]entry
@@ -56,6 +59,7 @@ func New() *Service {
 	return &Service{
 		base:   "https://api.open-meteo.com/v1/forecast",
 		airURL: "https://air-quality-api.open-meteo.com/v1/air-quality",
+		geoURL: "https://geocoding-api.open-meteo.com/v1/search",
 		client: &http.Client{Timeout: 12 * time.Second},
 		cache:  map[string]entry{},
 		now:    time.Now,
@@ -155,4 +159,37 @@ func (s *Service) fetch(ctx context.Context, base string, fields url.Values, p P
 		return nil, fmt.Errorf("weather service answered %d", res.StatusCode)
 	}
 	return body, nil
+}
+
+// Search finds places by name (Open-Meteo geocoding) for the Weather app and Settings.
+// Answers are cached like forecasts; lang is "vi" or "en".
+func (s *Service) Search(ctx context.Context, q, lang string) ([]byte, error) {
+	q = strings.TrimSpace(q)
+	if utf8.RuneCountInString(q) < 2 || len(q) > 100 {
+		return nil, errors.New("query must be 2-100 characters")
+	}
+	if lang != "vi" {
+		lang = "en"
+	}
+	body, _, err := s.cached(ctx, "geo:"+lang+":"+strings.ToLower(q), func() ([]byte, error) {
+		v := url.Values{"name": {q}, "count": {"8"}, "language": {lang}, "format": {"json"}}
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.geoURL+"?"+v.Encode(), nil)
+		if err != nil {
+			return nil, err
+		}
+		res, err := s.client.Do(req)
+		if err != nil {
+			return nil, fmt.Errorf("place search unreachable: %w", err)
+		}
+		defer res.Body.Close()
+		b, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+		if err != nil {
+			return nil, err
+		}
+		if res.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("place search answered %d", res.StatusCode)
+		}
+		return b, nil
+	})
+	return body, err
 }

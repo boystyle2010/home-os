@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Loader2, LocateFixed, MapPin, Navigation, Search } from 'lucide-react';
-import { canUseGps, locateNow } from '../weather';
+import { canUseGps, locateNow, placeLabel, searchPlaces } from '../weather';
 
 // Weather options inside Settings → Clock & Date. Changes go to the draft like
 // every other UI setting (previewed live, saved with the Save bar).
@@ -20,14 +20,8 @@ export default function WeatherSettings({ draft, update, t, isLight, accent, car
     setLoading(true);
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
-      fetch(
-        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=${
-          draft.lang === 'vi' ? 'vi' : 'en'
-        }&format=json`,
-        { signal: ctrl.signal }
-      )
-        .then((r) => r.json())
-        .then((d) => setResults(d.results || []))
+      searchPlaces(q, draft.lang, ctrl.signal)
+        .then((list) => setResults(list.slice(0, 6)))
         .catch(() => {})
         .finally(() => setLoading(false));
     }, 300);
@@ -37,7 +31,7 @@ export default function WeatherSettings({ draft, update, t, isLight, accent, car
     };
   }, [query, draft.lang]);
 
-  const place = (r) => [r.name, r.admin1, r.country].filter(Boolean).join(', ');
+  const place = placeLabel;
 
   return (
     <div className={`liquid-glass border p-4 space-y-4 ${cardBg}`}>
