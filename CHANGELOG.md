@@ -5,6 +5,15 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Search slides up from the bottom, like iOS:** tapping the *Search* pill opens a sheet whose search field sits at the bottom (kept just above the iPhone keyboard) with a round close button, and suggested apps (recent first) stacked above it; results build up from the bottom. The pull-down gesture is gone.
+- **Calendar and Notes sit on the Home OS wallpaper** (dimmed) instead of plain black, with an iOS-style progressive blur under the floating top buttons and translucent cards — the status-bar area and the app now share one background on iPhone.
+
+### Removed
+- The *Fixed like iPhone* page style from 0.7.4: locking vertical scrolling made rearranging the home screen hard, so pages always scroll vertically again (and swipe sideways).
+
 ## [0.7.4] - 2026-12-02
 
 ### Added

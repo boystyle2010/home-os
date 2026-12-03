@@ -22,36 +22,23 @@ import {
 } from '../pim';
 import { CAL_RED, NOTES_YELLOW, monthCells, weekdayHeads } from './PimWidgets';
 
-// Full-screen app frame. The iOS status bar takes the page's theme-color, so
-// while an app is open it is switched to the app's own background (otherwise
-// a strip of the Home OS colour shows above the app).
-function AppScreen({ isLight, children, label }) {
+// Full-screen app frame over the Home OS wallpaper (dimmed for legibility), so
+// the status-bar area and the app share one background — no black band on iPhone.
+function AppScreen({ isLight, children, label, wallpaper }) {
   useEffect(() => {
-    const root = document.documentElement;
-    root.classList.add('sheet-open');
-    const meta = document.querySelector('meta[name="theme-color"]');
-    const prevMeta = meta?.getAttribute('content');
-    const prevBg = root.style.background;
-    const prevBody = document.body.style.background;
-    const bg = isLight ? '#f2f2f7' : '#000000';
-    meta?.setAttribute('content', bg);
-    root.style.background = bg;
-    document.body.style.background = bg;
-    return () => {
-      root.classList.remove('sheet-open');
-      if (meta && prevMeta) meta.setAttribute('content', prevMeta);
-      root.style.background = prevBg;
-      document.body.style.background = prevBody;
-    };
-  }, [isLight]);
+    document.documentElement.classList.add('sheet-open');
+    return () => document.documentElement.classList.remove('sheet-open');
+  }, []);
   return (
     <div
       role="dialog"
       aria-label={label}
       className={`fixed inset-0 z-40 flex flex-col animate-app-open ${isLight ? 'text-slate-900' : 'text-slate-50'}`}
-      style={{ background: isLight ? '#f2f2f7' : '#000' }}
+      style={{ background: 'var(--base)' }}
     >
-      {children}
+      <div className="absolute inset-0" style={{ background: wallpaper || 'var(--base)' }} aria-hidden />
+      <div className="absolute inset-0" style={{ background: isLight ? 'rgba(242,242,247,0.55)' : 'rgba(0,0,0,0.45)' }} aria-hidden />
+      <div className="relative flex-1 min-h-0 flex flex-col">{children}</div>
     </div>
   );
 }
@@ -77,17 +64,21 @@ function GlassGroup({ children, isLight }) {
   return <div className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} h-11 rounded-full flex items-center px-1`}>{children}</div>;
 }
 
-// Floating top bar: transparent, content scrolls under a soft fade.
+// Floating top bar: the content scrolls under a progressive blur (strong at the
+// top, fading out), like iOS 26 apps.
 function TopBar({ left, right, children, isLight }) {
-  const fade = isLight ? '242,242,247' : '0,0,0';
   return (
-    <div
-      className="absolute top-0 inset-x-0 z-20 flex items-center gap-2 px-safe [--gutter:14px] pb-3 pointer-events-none"
-      style={{ paddingTop: 'calc(var(--bar-top) - 2px)', background: `linear-gradient(rgba(${fade},0.92) 55%, rgba(${fade},0))` }}
-    >
-      <div className="flex-1 min-w-0 flex items-center gap-2 pointer-events-auto">{left}</div>
-      {children}
-      <div className="flex-1 min-w-0 flex items-center justify-end gap-2 pointer-events-auto">{right}</div>
+    <div className="absolute top-0 inset-x-0 z-20 pointer-events-none">
+      <div
+        className="absolute inset-x-0 top-0 ios-top-blur"
+        style={{ height: 'calc(var(--bar-top) + 84px)', '--tint': isLight ? 'rgba(242,242,247,0.55)' : 'rgba(10,12,20,0.5)' }}
+        aria-hidden
+      />
+      <div className="relative flex items-center gap-2 px-safe [--gutter:14px] pb-3" style={{ paddingTop: 'calc(var(--bar-top) - 2px)' }}>
+        <div className="flex-1 min-w-0 flex items-center gap-2 pointer-events-auto">{left}</div>
+        {children}
+        <div className="flex-1 min-w-0 flex items-center justify-end gap-2 pointer-events-auto">{right}</div>
+      </div>
     </div>
   );
 }
@@ -98,7 +89,7 @@ const iconBtn = 'w-10 h-10 rounded-full flex items-center justify-center';
 
 // ── Calendar ─────────────────────────────────────────────────────────────
 
-export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLunar, onToggleLunar }) {
+export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLunar, onToggleLunar, wallpaper }) {
   const events = usePim('events');
   const today = new Date();
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
@@ -137,7 +128,7 @@ export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLun
   const lunarSel = lunarOf(selected);
 
   return (
-    <AppScreen isLight={isLight} label={t.calendarApp}>
+    <AppScreen isLight={isLight} label={t.calendarApp} wallpaper={wallpaper}>
       <TopBar
         isLight={isLight}
         left={
@@ -251,7 +242,7 @@ export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLun
             ) : dayEvents.length === 0 ? (
               <p className={`mt-3 text-[15px] ${muted}`}>{t.calNoEventsDay}</p>
             ) : (
-              <ul className={`mt-2 rounded-[22px] overflow-hidden divide-y ${isLight ? 'bg-white divide-slate-900/8' : 'bg-[#1c1c1e] divide-white/[0.08]'}`}>
+              <ul className={`mt-2 rounded-[22px] overflow-hidden divide-y backdrop-blur-xl ${isLight ? 'bg-white/70 divide-slate-900/8' : 'bg-white/[0.09] divide-white/[0.08]'}`}>
                 {dayEvents.map((e) => (
                   <li key={e.id}>
                     <button onClick={() => setEditing(e)} className="w-full text-left flex items-stretch gap-3 px-4 py-3">
@@ -464,7 +455,7 @@ function EventSheet({ event, onClose, t, isLight }) {
 
 // ── Notes ────────────────────────────────────────────────────────────────
 
-export function NotesApp({ onClose, t, lang, isLight, initial }) {
+export function NotesApp({ onClose, t, lang, isLight, initial, wallpaper }) {
   const notes = usePim('notes');
   const [openId, setOpenId] = useState(initial?.noteId || (initial?.newNote ? 'new' : null));
   const [q, setQ] = useState('');
@@ -502,7 +493,7 @@ export function NotesApp({ onClose, t, lang, isLight, initial }) {
     const order = { pinned: 0, today: 1, yesterday: 2, week: 3 };
     return out.sort((a, b) => (order[a.key] ?? 9) - (order[b.key] ?? 9));
   }, [filtered, lang, t]);
-  const card = `rounded-[22px] overflow-hidden ${isLight ? 'bg-white' : 'bg-[#1c1c1e]'}`;
+  const card = `rounded-[22px] overflow-hidden backdrop-blur-xl ${isLight ? 'bg-white/70' : 'bg-white/[0.09]'}`;
   const line = isLight ? 'border-slate-900/8' : 'border-white/[0.1]';
 
   if (openId) {
@@ -512,14 +503,14 @@ export function NotesApp({ onClose, t, lang, isLight, initial }) {
       setTimeout(() => setOpenId(null));
     }
     return (
-      <AppScreen isLight={isLight} label={t.notesApp}>
+      <AppScreen isLight={isLight} label={t.notesApp} wallpaper={wallpaper}>
         <NoteEditor key="editor" note={note} onBack={() => setOpenId(null)} onCreated={(n) => setOpenId(n.id)} t={t} lang={lang} isLight={isLight} />
       </AppScreen>
     );
   }
 
   return (
-    <AppScreen isLight={isLight} label={t.notesApp}>
+    <AppScreen isLight={isLight} label={t.notesApp} wallpaper={wallpaper}>
       <TopBar isLight={isLight} left={<GlassButton onClick={onClose} label={t.home} isLight={isLight} className="w-11 px-0"><ChevronLeft size={24} /></GlassButton>} />
       <div className="flex-1 overflow-y-auto overscroll-contain" style={topPad}>
         <div className="max-w-2xl mx-auto px-safe [--gutter:16px] pb-16">

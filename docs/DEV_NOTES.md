@@ -68,22 +68,18 @@ session by asking the owner which of these they saw on the iPhone, then fix thos
 then the 0.8 feature (OmniDrive Pro as a core app, see further down).
 
 ### A. Not tested on a real device yet (ask the owner first)
-- Fixed iPhone-like pages (`pageMode: 'fixed'`): real swipe, pull-down-to-search, iPhone SE
-  height, landscape, PWA safe areas; whether the last icon row sits too close to the Search pill
-  or one row too few/many is computed.
-- Calendar / Notes apps: the status-bar colour fix (theme-color switched to the app background
-  in `AppScreen`, `BuiltinApps.jsx`) — owner saw a "cut off" strip before 0.7.4.
+- Search sheet (slides up, field above the iOS keyboard via `visualViewport` in `HomeDock.jsx`)
+  and the keyboard opening on tap.
+- Calendar / Notes apps now draw the Home OS wallpaper (`AppScreen` gets `wallpaper` from App,
+  dim layer, `.ios-top-blur` progressive blur) — check on iPhone that no black/navy strip remains.
 - GPS permission prompt only once (`weather.js` rules), weather effects smoothness on older
   iPhones, Search pill / page-dots glass, update badges and AppManager actions on real apps
   (a real *Update* through Home OS was only tested against a fake AppManager).
 
 ### B. Known limitations / bugs to fix
-- Fixed pages: only **apps** flow to the next page — widgets stay on their page and are cut
-  (`overflow: hidden`) if widgets alone are taller than a screen; with *folders* on, the flow
-  counts apps, not folder tiles (capacity wrong); auto-added pages can't hold widgets and a widget
-  added while on an auto page goes to page 1 (`addWidget`: `page < pageCount ? page : 0`);
-  edit-mode drag only reorders the global order (no dragging an icon to the screen edge to change
-  page — use the Edit sheet's *Home screen page*).
+- Fixed iPhone-like pages (0.7.4) were **removed** after owner feedback (rearranging got hard);
+  pages scroll vertically again. Don't bring it back without asking. Leftover limits: no dragging
+  an icon to the screen edge to change page (use the Edit sheet's *Home screen page*).
 - Search pill hides itself with `elementFromPoint` checks (scroll + every 1.2 s) — fine but a
   candidate for an IntersectionObserver rewrite.
 - Notes: first line isn't bold in the editor (plain textarea), no folders, no rich text,

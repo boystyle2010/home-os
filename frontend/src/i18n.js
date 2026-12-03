@@ -1,9 +1,5 @@
 export const translations = {
   vi: {
-    pageModeLabel: 'Kiểu trang',
-    pageModeScroll: 'Cuộn dọc',
-    pageModeFixed: 'Cố định như iPhone',
-    pageModeHelp: 'Cố định: mỗi trang vừa đúng một màn hình, chỉ vuốt ngang; app không vừa tự sang trang sau (tự thêm trang khi cần). Kéo xuống trên màn hình chính để tìm kiếm. Chỉ áp dụng trên điện thoại; máy tính vẫn cuộn dọc.',
     notesYesterday: 'Hôm qua',
     notesPrev7: '7 ngày trước',
     widgetsPage: 'Widget',
@@ -426,10 +422,6 @@ export const translations = {
     backupSuccess: 'Đã khôi phục cấu hình thành công!',
   },
   en: {
-    pageModeLabel: 'Page style',
-    pageModeScroll: 'Scroll',
-    pageModeFixed: 'Fixed like iPhone',
-    pageModeHelp: 'Fixed: every page fits exactly one screen and only swipes sideways; apps that don\'t fit move on to the next page (pages are added when needed). Pull down on the home screen to search. Phones only; wide screens keep scrolling.',
     notesYesterday: 'Yesterday',
     notesPrev7: 'Previous 7 Days',
     widgetsPage: 'Widgets',

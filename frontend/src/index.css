@@ -479,6 +479,17 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 }
 .min-w-11 { min-width: 2.75rem; }
 
-/* Fixed pages (like iPhone): the home screen itself never scrolls vertically. */
-html.pages-fixed:not(.sheet-open), html.pages-fixed:not(.sheet-open) body { overflow: hidden; overscroll-behavior: none; }
-html.pages-fixed .home-pager { touch-action: pan-x; overscroll-behavior: contain; }
+@keyframes spotlight-up { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.animate-spotlight-up { animation: spotlight-up .28s cubic-bezier(.2,.9,.25,1); }
+.animate-fade { animation: fade-in .2s ease-out; }
+.no-motion .animate-spotlight-up, .no-motion .animate-fade { animation: none; }
+
+/* Progressive blur under floating top bars (Calendar / Notes), like iOS. */
+.ios-top-blur {
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  background: linear-gradient(to bottom, var(--tint) 0%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+}

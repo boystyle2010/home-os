@@ -84,7 +84,23 @@ export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onO
   const input = useRef(null);
   const notes = usePim('notes');
   const events = usePim('events');
+  // Keep the search field just above the iOS keyboard (the keyboard shrinks the
+  // visual viewport, not the layout viewport fixed elements are placed in).
+  const [kb, setKb] = useState(0);
   useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return undefined;
+    const fit = () => setKb(Math.max(0, window.innerHeight - vv.height - vv.offsetTop));
+    fit();
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+    return () => {
+      vv.removeEventListener('resize', fit);
+      vv.removeEventListener('scroll', fit);
+    };
+  }, []);
+  useEffect(() => {
+    input.current?.focus();
     const id = setTimeout(() => input.current?.focus(), 60);
     const onKey = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -99,7 +115,10 @@ export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onO
   const fold = (x) => (x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
   const sf = fold(s);
   const appHits = useMemo(() => {
-    if (!sf) return recentIds.map((id) => apps.find((a) => a.id === id)).filter(Boolean).slice(0, 8);
+    if (!sf) {
+      const recent = recentIds.map((id) => apps.find((a) => a.id === id)).filter(Boolean);
+      return [...recent, ...apps.filter((a) => !recent.includes(a))].slice(0, 8);
+    }
     return apps.filter((a) => fold(appLabel(a)).includes(sf) || fold(a.groupName).includes(sf)).slice(0, 12);
   }, [sf, apps, recentIds]);
   const noteHits = sf ? (notes || []).filter((n) => fold(n.body).includes(sf)).slice(0, 4) : [];
@@ -112,34 +131,17 @@ export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onO
   };
 
   return (
-    <div className="fixed inset-0 z-50 animate-spotlight" role="dialog" aria-label={t.spotlight} onClick={onClose}>
-      <div className="absolute inset-0 backdrop-blur-2xl" style={{ background: isLight ? 'rgba(240,244,250,0.55)' : 'rgba(8,10,18,0.55)' }} />
-      <div className={`relative h-full overflow-y-auto overscroll-contain px-safe ${isLight ? 'text-slate-900' : 'text-white'}`} style={{ paddingTop: 'calc(var(--bar-top) + 4px)' }} onClick={(e) => e.stopPropagation()}>
-        <div className="max-w-xl mx-auto space-y-4 pb-10">
-          <div className="flex items-center gap-2">
-            <label className={`flex-1 h-12 px-4 rounded-full flex items-center gap-2.5 border shadow-lg ${isLight ? 'bg-white/80 border-white' : 'bg-black/55 border-white/15'}`}>
-              <Search size={18} className={muted} />
-              <input
-                ref={input}
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder={t.spotlightPlaceholder}
-                aria-label={t.spotlightPlaceholder}
-                enterKeyHint="search"
-                onKeyDown={(e) => e.key === 'Enter' && appHits[0] && onLaunch(appHits[0])}
-                className="flex-1 bg-transparent outline-none text-[17px] min-w-0"
-              />
-              {q && (
-                <button onClick={() => setQ('')} aria-label={t.clear} className={muted}>
-                  <X size={17} />
-                </button>
-              )}
-            </label>
-            <button onClick={onClose} className="h-12 px-2 text-[16px] font-medium">
-              {t.cancel}
-            </button>
-          </div>
-
+    // iOS-style: results stack up from the bottom, the search field sits at the
+    // bottom (above the keyboard), the whole sheet slides up.
+    <div className="fixed inset-0 z-50 flex flex-col" role="dialog" aria-label={t.spotlight} onClick={onClose}>
+      <div className="absolute inset-0 backdrop-blur-2xl animate-fade" style={{ background: isLight ? 'rgba(240,244,250,0.55)' : 'rgba(8,10,18,0.55)' }} />
+      <div
+        className={`relative flex-1 min-h-0 overflow-y-auto overscroll-contain px-safe animate-spotlight-up ${isLight ? 'text-slate-900' : 'text-white'}`}
+        style={{ paddingTop: 'calc(var(--bar-top) + 8px)' }}
+        onClick={(e) => e.stopPropagation()}
+        data-spotlight
+      >
+        <div className="max-w-xl mx-auto min-h-full flex flex-col justify-end space-y-4 pb-3">
           {appHits.length > 0 && (
             <section className={card}>
               <div className={`px-1 pb-2 text-[13px] font-semibold ${muted}`}>{sf ? t.spotlightApps : t.spotlightSuggested}</div>
@@ -197,6 +199,36 @@ export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onO
           {sf && appHits.length + noteHits.length + eventHits.length === 0 && (
             <p className={`text-center text-[15px] pt-8 ${muted}`}>{t.noResults.replace('{q}', q.trim())}</p>
           )}
+        </div>
+      </div>
+      <div
+        className={`relative px-safe pt-2 animate-spotlight-up ${isLight ? 'text-slate-900' : 'text-white'}`}
+        style={{ paddingBottom: kb ? kb + 8 : 'calc(var(--safe-bottom) + 14px)' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="max-w-xl mx-auto flex items-center gap-2.5">
+          <label className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} flex-1 h-12 px-4 rounded-full flex items-center gap-2.5`}>
+            <Search size={18} className={muted} />
+            <input
+              ref={input}
+              autoFocus
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={t.spotlightPlaceholder}
+              aria-label={t.spotlightPlaceholder}
+              enterKeyHint="search"
+              onKeyDown={(e) => e.key === 'Enter' && appHits[0] && onLaunch(appHits[0])}
+              className="flex-1 bg-transparent outline-none text-[17px] min-w-0"
+            />
+            {q && (
+              <button onClick={() => setQ('')} aria-label={t.clear} className={muted}>
+                <X size={17} />
+              </button>
+            )}
+          </label>
+          <button onClick={onClose} aria-label={t.cancel} className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} w-12 h-12 rounded-full flex items-center justify-center shrink-0`}>
+            <X size={20} />
+          </button>
         </div>
       </div>
     </div>
