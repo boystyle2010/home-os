@@ -94,6 +94,14 @@ bugs in 0.8.0* — no new features. Everything new goes to 0.9.0.
     cross-site iframe, so HA will ask to log in once inside Home OS (its own PWA login isn't shared)
     unless HA is served same-origin through Home OS. Don't navigate the Home OS PWA itself to HA's URL
     as a fallback: iOS then shows the out-of-scope Safari bar (the owner wants no address bar).
+  - **Agreed with the owner (2026-12-03), do this first in 0.9.0:** the owner's HA "PWA" is HA added
+    from Safari to the home screen — a standalone top-level window, not an iframe, so it proves
+    nothing about framing. Plan: run a **real Home Assistant container in the sandbox** and try
+    (1) Home OS proxying HA itself (same origin: no framing block, maybe no second login — check
+    absolute paths `/frontend_latest/`, `/auth/`, `/api/websocket`; a dedicated port / host may be
+    needed) and (2) iframe to HA's own URL with `http: use_x_frame_options: false` in HA's
+    `configuration.yaml` (one extra login inside Home OS). Pick what works, explain the HA-side step
+    on the settings page if one is needed, and send the owner screenshots before releasing.
   - Login: HA has its own login (long-lived tokens / trusted networks). Iframe login on iPhone
     PWA must work (cookies → HA uses localStorage tokens, so same-origin matters).
   - Address check: test button (`GET /api/` with no token answers 401 = reachable HA).
