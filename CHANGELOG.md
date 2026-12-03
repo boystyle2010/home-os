@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-03
+
 ### Added
 - **Timers ring the phone through Bark:** when a Clock timer ends, the Home OS server sends a Bark alarm (alarm sound repeated for 30 s, time-sensitive), so the iPhone rings and vibrates even when Home OS is closed. On by default when Bark is set up; toggle in Settings → Notifications → *A Clock timer ends*.
 - **Weather app: swipe between places** (My Location first, then the saved cities) with iOS-style page dots in the bottom bar; the hourly strip keeps its own sideways scroll.

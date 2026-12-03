@@ -4,11 +4,14 @@ Ideas agreed for upcoming Home OS releases. Items move to `CHANGELOG.md` when th
 
 Hand-off notes for the next work session (state, release steps, rules, 0.7 plan): [`docs/DEV_NOTES.md`](docs/DEV_NOTES.md).
 
-## Next release (0.8.0)
+## Next release (0.9.0)
 
-- First: every leftover bug / untested item from 0.7.x — list in [`docs/DEV_NOTES.md` → 0.8.0 backlog](docs/DEV_NOTES.md).
-- In progress on the branch: iPhone fixes (timer alarm via Bark, banner, drags, weather swipe / reorder) and OmniDrive Pro as the core *Files* app (read-only token, Storage widget, open a folder). Next for Files: OmniDrive embed mode (back to Home OS, theme), file picker for wallpapers / icons, Home OS backups into OmniDrive.
-- Then: Weather polish (real-data check, precipitation map), OmniDrive Pro as a core *Files* app, SSO between the Home OS apps, calendar reminders, more widgets.
+- **Home Assistant as a core app:** Settings → Home Assistant with an on / off switch and the address of any Home Assistant server (web address or LAN IP + port). When on, a Home Assistant icon appears on the home screen and opens full screen inside Home OS like AppManager Pro (no address bar, back button to Home OS). Details in [`docs/DEV_NOTES.md` → 0.9.0](docs/DEV_NOTES.md).
+- Leftovers from 0.8.0 (iPhone checks, OmniDrive embed mode / SSO, file picker, backups into OmniDrive, more widgets) — same section.
+
+## Shipped in 0.8.0
+
+- OmniDrive Pro as the core *Files* app + Storage widget, SSO Home OS → AppManager, calendar alerts and timer alarms via Bark, Timer & Stopwatch widget, Notes widget note picker, Weather swipe / reorder / glass look. Full list in `CHANGELOG.md`.
 
 ## Shipped in 0.7.0
 
