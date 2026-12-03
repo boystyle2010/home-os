@@ -304,6 +304,12 @@ function Row({ label, children, isLight }) {
   );
 }
 
+// Reminder choices (minutes before; all-day events count from 09:00 of the day).
+const ALERTS_TIMED = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
+const ALERTS_ALLDAY = [0, 1440, 2880, 10080];
+const alertLabel = (t, m, allDay) =>
+  allDay ? t[{ 0: 'calAlert_day0', 1440: 'calAlert_day1', 2880: 'calAlert_day2', 10080: 'calAlert_week' }[m]] || t[`calAlert_${m}`] : m === 0 ? t.calAlert_at : t[`calAlert_${m}`];
+
 function EventSheet({ event, onClose, t, isLight }) {
   const [f, setF] = useState(() => ({
     title: '',
@@ -340,6 +346,9 @@ function EventSheet({ event, onClose, t, isLight }) {
         body.start = '';
         body.end = '';
       }
+      if (body.alert === undefined || body.alert === null || body.alert === '') delete body.alert;
+      else body.alert = Number(body.alert);
+      body.tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
       await saveEvent(body);
       onClose();
     } catch (e) {
@@ -401,6 +410,29 @@ function EventSheet({ event, onClose, t, isLight }) {
                 ))}
               </select>
             </Row>
+          </div>
+          <div>
+            <div className={group}>
+              <Row label={t.calAlert} isLight={isLight}>
+                <select
+                  value={f.alert ?? ''}
+                  onChange={(e) => set('alert', e.target.value === '' ? null : Number(e.target.value))}
+                  aria-label={t.calAlert}
+                  data-cal-alert
+                  className={`${input} ${muted} appearance-none pr-1`}
+                >
+                  <option value="">{t.calAlert_none}</option>
+                  {[...new Set([...(f.allDay ? ALERTS_ALLDAY : ALERTS_TIMED), ...(f.alert != null ? [f.alert] : [])])]
+                    .sort((a, b) => a - b)
+                    .map((m) => (
+                      <option key={m} value={m}>
+                        {alertLabel(t, m, f.allDay)}
+                      </option>
+                    ))}
+                </select>
+              </Row>
+            </div>
+            {f.alert != null && <p className={`px-4 pt-1.5 text-[12.5px] leading-snug ${muted}`}>{t.calAlertNote}</p>}
           </div>
           <div className={`${group} px-4 py-3`}>
             <div className={`text-[13px] mb-2 ${muted}`}>{t.calColor}</div>

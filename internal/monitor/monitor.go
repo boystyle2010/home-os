@@ -353,6 +353,19 @@ func (m *Monitor) Alarm(title, body string) (bool, error) {
 	return true, m.alarmFn(n, title, body)
 }
 
+// Remind sends a Calendar event reminder through Bark (time-sensitive, so it
+// shows through Focus); false when event reminders or Bark are off.
+func (m *Monitor) Remind(title, body string) (bool, error) {
+	n := m.notify()
+	if !n.Enabled || !n.Events || strings.TrimSpace(n.DeviceKey) == "" {
+		return false, nil
+	}
+	if strings.TrimSpace(n.BarkServer) == "" {
+		n.BarkServer = "https://api.day.app"
+	}
+	return true, m.sendBark(n, title, body, map[string]string{"level": "timeSensitive", "sound": "bell", "group": "Calendar"})
+}
+
 func (m *Monitor) sendBark(n serverconf.Notify, title, body string, extra map[string]string) error {
 	fields := map[string]string{
 		"device_key": n.DeviceKey,

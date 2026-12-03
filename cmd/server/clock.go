@@ -181,15 +181,7 @@ func checkTimers(conn *sql.DB, alarm timerAlarm, fired map[string]int64, now int
 
 // timerText is the alarm text in the language chosen in Home OS settings.
 func timerText(conn *sql.DB, t db.ClockTimer) (string, string) {
-	lang := "vi"
-	if raw, err := db.GetSettingsJSON(conn); err == nil {
-		var s struct {
-			Lang string `json:"lang"`
-		}
-		if json.Unmarshal([]byte(raw), &s) == nil && s.Lang == "en" {
-			lang = "en"
-		}
-	}
+	lang := settingsLang(conn)
 	d := time.Duration(t.DurationMs) * time.Millisecond
 	if lang == "en" {
 		label := t.Label

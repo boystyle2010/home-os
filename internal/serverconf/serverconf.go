@@ -29,6 +29,8 @@ type Notify struct {
 	// Timers: a Bark alarm (sound + vibration, time-sensitive) when a Clock timer
 	// ends, so it rings even when Home OS is closed on the phone.
 	Timers bool `json:"timers"`
+	// Events: a Bark notification at the reminder time of a Calendar event.
+	Events bool `json:"events"`
 }
 
 type WakeDevice struct {
@@ -74,7 +76,7 @@ func Load(conn *sql.DB) (*Store, error) {
 
 func defaults() Config {
 	return Config{
-		Notify:      Notify{BarkServer: "https://api.day.app", ContainerDown: true, AppDown: true, DiskPercent: 90, TempC: 80, Timers: true},
+		Notify:      Notify{BarkServer: "https://api.day.app", ContainerDown: true, AppDown: true, DiskPercent: 90, TempC: 80, Timers: true, Events: true},
 		WakeDevices: []WakeDevice{},
 	}
 }

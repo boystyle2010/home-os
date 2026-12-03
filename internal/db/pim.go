@@ -28,7 +28,9 @@ CREATE TABLE IF NOT EXISTS cal_events (
 	location TEXT NOT NULL DEFAULT '',
 	notes TEXT NOT NULL DEFAULT '',
 	created_at INTEGER NOT NULL,
-	updated_at INTEGER NOT NULL
+	updated_at INTEGER NOT NULL,
+	alert INTEGER NOT NULL DEFAULT -1,
+	tz TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS cal_events_date ON cal_events(date);
 
@@ -48,20 +50,29 @@ var ErrNotFound = errors.New("not found")
 // Event is a calendar entry. Dates are local calendar dates (YYYY-MM-DD) so an
 // all-day event never shifts with the time zone; times are HH:MM.
 type Event struct {
-	ID        string `json:"id"`
-	Title     string `json:"title"`
-	Date      string `json:"date"`
-	EndDate   string `json:"endDate"`
-	AllDay    bool   `json:"allDay"`
-	Start     string `json:"start"`
-	End       string `json:"end"`
-	Repeat    string `json:"repeat"` // none | daily | weekly | monthly | yearly | lunar-yearly
-	Color     string `json:"color"`
-	Location  string `json:"location"`
-	Notes     string `json:"notes"`
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	Date     string `json:"date"`
+	EndDate  string `json:"endDate"`
+	AllDay   bool   `json:"allDay"`
+	Start    string `json:"start"`
+	End      string `json:"end"`
+	Repeat   string `json:"repeat"` // none | daily | weekly | monthly | yearly | lunar-yearly
+	Color    string `json:"color"`
+	Location string `json:"location"`
+	Notes    string `json:"notes"`
+	// Alert is the reminder in minutes before the start (all-day events: before
+	// 09:00 of the day); nil = no reminder. Sent through Bark by the server.
+	Alert *int `json:"alert,omitempty"`
+	// TZ is the IANA time zone of the device that saved the event, so the server
+	// rings at the right local time even when its own clock runs in UTC.
+	TZ        string `json:"tz,omitempty"`
 	CreatedAt int64  `json:"createdAt"`
 	UpdatedAt int64  `json:"updatedAt"`
 }
+
+// AlertChoices are the reminder offsets (minutes) the Calendar app offers.
+var AlertChoices = map[int]bool{0: true, 5: true, 10: true, 15: true, 30: true, 60: true, 120: true, 1440: true, 2880: true, 10080: true}
 
 // Note is a plain-text note; the first line is its title (like Apple Notes).
 type Note struct {
@@ -137,6 +148,14 @@ func ValidateEvent(e *Event) error {
 	if !reColor.MatchString(e.Color) {
 		return errors.New("invalid colour")
 	}
+	if e.Alert != nil && !AlertChoices[*e.Alert] {
+		return errors.New("invalid reminder")
+	}
+	if e.TZ != "" {
+		if _, err := time.LoadLocation(e.TZ); err != nil || len(e.TZ) > 64 {
+			return errors.New("invalid time zone")
+		}
+	}
 	return nil
 }
 
@@ -148,14 +167,43 @@ func validDate(s string) bool {
 	return err == nil
 }
 
-const eventCols = `id, title, date, end_date, all_day, start_time, end_time, repeat, color, location, notes, created_at, updated_at`
+const eventCols = `id, title, date, end_date, all_day, start_time, end_time, repeat, color, location, notes, created_at, updated_at, alert, tz`
 
 func scanEvent(row interface{ Scan(...any) error }) (Event, error) {
 	var e Event
-	var allDay int
-	err := row.Scan(&e.ID, &e.Title, &e.Date, &e.EndDate, &allDay, &e.Start, &e.End, &e.Repeat, &e.Color, &e.Location, &e.Notes, &e.CreatedAt, &e.UpdatedAt)
+	var allDay, alert int
+	err := row.Scan(&e.ID, &e.Title, &e.Date, &e.EndDate, &allDay, &e.Start, &e.End, &e.Repeat, &e.Color, &e.Location, &e.Notes, &e.CreatedAt, &e.UpdatedAt, &alert, &e.TZ)
 	e.AllDay = allDay == 1
+	if alert >= 0 {
+		e.Alert = &alert
+	}
 	return e, err
+}
+
+func alertCol(a *int) int {
+	if a == nil {
+		return -1
+	}
+	return *a
+}
+
+// migratePIM adds columns that newer versions need to an older database.
+func migratePIM(conn *sql.DB) error {
+	for _, c := range []struct{ name, def string }{
+		{"alert", "INTEGER NOT NULL DEFAULT -1"},
+		{"tz", "TEXT NOT NULL DEFAULT ''"},
+	} {
+		var n int
+		if err := conn.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('cal_events') WHERE name = ?`, c.name).Scan(&n); err != nil {
+			return err
+		}
+		if n == 0 {
+			if _, err := conn.Exec(`ALTER TABLE cal_events ADD COLUMN ` + c.name + ` ` + c.def); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // ListEvents returns every event (a home calendar is small; repeats are
@@ -208,8 +256,8 @@ func SaveEvent(conn *sql.DB, e Event) (*Event, error) {
 		}
 		e.ID = newID("ev_")
 		e.CreatedAt, e.UpdatedAt = now, now
-		_, err := conn.Exec(`INSERT INTO cal_events (`+eventCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			e.ID, e.Title, e.Date, e.EndDate, allDay, e.Start, e.End, e.Repeat, e.Color, e.Location, e.Notes, e.CreatedAt, e.UpdatedAt)
+		_, err := conn.Exec(`INSERT INTO cal_events (`+eventCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			e.ID, e.Title, e.Date, e.EndDate, allDay, e.Start, e.End, e.Repeat, e.Color, e.Location, e.Notes, e.CreatedAt, e.UpdatedAt, alertCol(e.Alert), e.TZ)
 		if err != nil {
 			return nil, err
 		}
@@ -220,8 +268,8 @@ func SaveEvent(conn *sql.DB, e Event) (*Event, error) {
 		return nil, err
 	}
 	e.CreatedAt, e.UpdatedAt = old.CreatedAt, now
-	_, err = conn.Exec(`UPDATE cal_events SET title=?, date=?, end_date=?, all_day=?, start_time=?, end_time=?, repeat=?, color=?, location=?, notes=?, updated_at=? WHERE id=?`,
-		e.Title, e.Date, e.EndDate, allDay, e.Start, e.End, e.Repeat, e.Color, e.Location, e.Notes, e.UpdatedAt, e.ID)
+	_, err = conn.Exec(`UPDATE cal_events SET title=?, date=?, end_date=?, all_day=?, start_time=?, end_time=?, repeat=?, color=?, location=?, notes=?, updated_at=?, alert=?, tz=? WHERE id=?`,
+		e.Title, e.Date, e.EndDate, allDay, e.Start, e.End, e.Repeat, e.Color, e.Location, e.Notes, e.UpdatedAt, alertCol(e.Alert), e.TZ, e.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -350,8 +398,8 @@ func replacePIM(tx *sql.Tx, events []Event, notes []Note) error {
 			if e.AllDay {
 				allDay = 1
 			}
-			if _, err := tx.Exec(`INSERT INTO cal_events (`+eventCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-				e.ID, e.Title, e.Date, e.EndDate, allDay, e.Start, e.End, e.Repeat, e.Color, e.Location, e.Notes, e.CreatedAt, e.UpdatedAt); err != nil {
+			if _, err := tx.Exec(`INSERT INTO cal_events (`+eventCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+				e.ID, e.Title, e.Date, e.EndDate, allDay, e.Start, e.End, e.Repeat, e.Color, e.Location, e.Notes, e.CreatedAt, e.UpdatedAt, alertCol(e.Alert), e.TZ); err != nil {
 				return err
 			}
 		}

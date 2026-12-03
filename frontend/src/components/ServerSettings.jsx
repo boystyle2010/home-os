@@ -394,6 +394,7 @@ export function NotificationsPage({ server, accent, isLight, t, Toggle }) {
         <Toggle label={t.notifyContainerDown} checked={n.containerDown} onToggle={() => set({ containerDown: !n.containerDown })} />
         <Toggle label={t.notifyAppDown} checked={n.appDown} onToggle={() => set({ appDown: !n.appDown })} />
         <Toggle label={t.notifyTimers} checked={n.timers !== false} onToggle={() => set({ timers: n.timers === false })} />
+        <Toggle label={t.notifyEvents} checked={n.events !== false} onToggle={() => set({ events: n.events === false })} />
         <Threshold
           label={t.notifyDisk}
           value={n.diskPercent}

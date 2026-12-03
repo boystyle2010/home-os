@@ -154,4 +154,13 @@ func TestAlarmPayload(t *testing.T) {
 	if sent, _ := m.Alarm("x", "y"); sent || got != nil {
 		t.Fatal("alarm sent with timer alerts off")
 	}
+	n.Events = true
+	if sent, err := m.Remind("Họp", "09:00"); err != nil || !sent || got["level"] != "timeSensitive" || got["group"] != "Calendar" || got["call"] != "" {
+		t.Fatalf("remind sent=%v err=%v payload %v", sent, err, got)
+	}
+	got = nil
+	n.Events = false
+	if sent, _ := m.Remind("x", "y"); sent || got != nil {
+		t.Fatal("reminder sent with event reminders off")
+	}
 }

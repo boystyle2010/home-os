@@ -341,6 +341,7 @@ func main() {
 	)
 	go mon.Run(context.Background())
 	go watchTimers(context.Background(), database, mon.Alarm)
+	go watchReminders(context.Background(), database, mon.Remind)
 
 	mux.HandleFunc("GET /api/apps/health", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, mon.Statuses())
