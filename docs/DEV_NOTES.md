@@ -60,6 +60,34 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
   `page.route`. Check: dock tabs, Settings save/discard, weather, widgets
   edit/add/resize/move, Recent, cache purge, clock alignment.
 
+## 0.8.0 — progress (session of 2026-12-03, branch `claude/roadmap-dev-notes-review-zdf8o0`, not released)
+
+Owner's iPhone report after 0.7.9: timer doesn't ring / vibrate, the "Time's up" banner covers the top bar,
+world clocks can't be reordered, widget drag is hard; Weather can't swipe between places or reorder them
+(GPS place must stay first). All fixed on the branch (see CHANGELOG → Unreleased):
+- Timer alarm through **Bark** from the server (`watchTimers` in `cmd/server/clock.go`, `monitor.Alarm`:
+  sound `alarm`, `call=1`, `level=timeSensitive`; setting `notify.timers`, default on). iOS Safari has no
+  vibration API and suspends JS in the background, so Bark is the only way to ring a closed PWA. In-page
+  chime: `unlockAudio` on every gesture + `navigator.audioSession.type = 'playback'`, repeats every 3 s.
+- `TimerAlert` banner now at the bottom (`--dock-space`).
+- `components/DragSort.jsx` (`useDragSort` + `DragHandle`): pointer-event list reorder used by world
+  clocks (`PUT /api/clock/cities/order`) and Weather places (`settings.weatherPlaces`).
+- Widget drag: touch events bound on the widget element (iOS lost pointer events after React moved it).
+- Weather pager in `WeatherApp` (touch swipe, rubber band, page dots; ignores the hourly strip).
+- **OmniDrive Pro = core Files app** (owner chose it first): OmniDrive branch adds read-only tokens
+  (`odp_…`, `/__wpro_api/v1/info|storage|list`, nginx location without auth_request, Python checks the
+  token; management in Security modal, admins with a web session only). Home OS: `internal/omnidrive`,
+  `cmd/server/omnidrive.go`, `coreOf` → "files", serverconf `omniDriveUrl/omniDriveToken`, Settings →
+  OmniDrive Pro, `StorageWidget` (`components/OmniDriveUI.jsx`), `openFiles(path)` opens
+  `/proxy/{id}/<folder>/`.
+- Tested in the sandbox: Go tests, real Bark payload against a fake Bark server, Playwright touch drags
+  (CDP touch events) for widgets / world clocks / places / weather swipe, OmniDrive's real `wpro_api.py`
+  in a python:3.13-alpine container (tokens, path escape, token refused on non-v1 routes), Home OS ↔
+  that API. **Not tested:** the OmniDrive image itself (sandbox can't reach Alpine's apk mirror, so nginx
+  + fancyindex UI, the token UI and OmniDrive inside the Home OS proxy were not run), anything on the iPhone.
+- Next: owner tests on iPhone + merges OmniDrive branch (its bot bumps the version on `main`); then
+  OmniDrive embed mode (back button, theme), SSO Home OS ↔ AppManager / OmniDrive, remaining B/B2 items.
+
 ## 0.8.0 — start here (written 2026-12-03, after 0.7.9)
 
 v0.7 ended at **0.7.9** (owner's decision). Everything still open from 0.7.x is listed in the
