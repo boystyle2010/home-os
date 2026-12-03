@@ -107,6 +107,20 @@ bugs in 0.8.0* — no new features. Everything new goes to 0.9.0.
   - Address check: test button (`GET /api/` with no token answers 401 = reachable HA).
   - i18n vi + en, vector icons only, Playwright screenshots, Go tests.
 
+### Bug fixes after the 0.8.0 release (owner's iPhone, 2026-12-03)
+- Owner's iPhone (iOS, Home OS PWA): Settings → About shows `bar black · safe-area 62px` — iOS draws
+  the page under the status bar even with `apple-mobile-web-app-status-bar-style=black`, and a frame
+  gets the same `env(safe-area-inset-top)`. So the core AppManager viewer no longer pads the top
+  (AppManager pads itself: 62 + 8). Never pad the status bar in both the host and the frame.
+- Core apps: `findMovedContainer` (cmd/server/appmanager.go) re-links a pinned app whose container
+  was recreated and that no longer matches by name (same host:port, else core kind from icon / name);
+  `coreName` gives fixed names (**App Manager**, **Files**); a hand-pinned link to a core container
+  becomes the core app. Reproduced the owner's bug on 0.8.0 (renamed + recreated → not core + a
+  duplicate "Appmanager Pro" icon) and checked the fix in the sandbox.
+- Files (OmniDrive) viewer is seamless now (`data-core-viewer="files"`, status area `#0b162c`,
+  round back button `data-core-back`). OmniDrive's own embed mode (back button in its header, theme)
+  is still for 0.9.0.
+
 ### Left over from 0.8.0 (do / check in 0.9.0)
 - **Not tested on the owner's iPhone yet** (ask first): Bark timer alarm and calendar alerts on a
   real phone; widget drag by finger; Weather swipe between places; the lower nav bar (22 pt from

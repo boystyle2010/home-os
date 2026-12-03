@@ -257,20 +257,44 @@ func main() {
 		}
 
 		existingIDs := make(map[string]bool, len(savedApps))
+		// Containers that a pinned app still points at by ID: never hand them to another app.
+		claimed := make(map[string]bool, len(savedApps))
+		for _, a := range savedApps {
+			if a.ContainerID != "" {
+				claimed[a.ContainerID] = true
+			}
+		}
 		for i := range savedApps {
 			app := &savedApps[i]
 			existingIDs[app.ID] = true
 			if app.ContainerID == "" {
-				continue
+				// A link pinned by hand to AppManager / OmniDrive still makes it the core app
+				// (instead of a second, automatic icon next to it).
+				if c := findMovedContainer(containers, *app, claimed); c != nil && coreOf(*c) != "" && app.OpenMode != "builtin" {
+					app.ContainerID = c.ID
+					if err := db.UpsertApp(database, *app); err != nil {
+						log.Printf("link core app %s: %v", app.ID, err)
+					}
+				} else {
+					continue
+				}
 			}
 			c := docker.FindContainer(containers, app.ContainerID, app.Name)
 			if c == nil {
+				// Recreated container (new ID, e.g. after an update) of an app that was renamed.
+				c = findMovedContainer(containers, *app, claimed)
+			}
+			if c == nil {
 				continue
 			}
+			claimed[c.ID] = true
 			existingIDs[c.ID] = true
 			app.State = c.State
 			app.Container = c.RawName
 			app.Core = coreOf(*c)
+			if n := coreName(app.Core); n != "" {
+				app.Name = n
+			}
 			changed := false
 			if c.ID != app.ContainerID {
 				app.ContainerID = c.ID // container was recreated (e.g. updated)
@@ -299,7 +323,7 @@ func main() {
 			// AppManager Pro is a core app: always on the home screen.
 			if !c.AutoEnabled && !existingIDs[c.ID] && coreOf(c) != "" && !c.Hidden && c.LocalURL != "" {
 				savedApps = append(savedApps, db.App{
-					ID: c.ID, Name: c.Name, ContainerID: c.ID, GroupName: c.GroupName, Icon: c.Icon,
+					ID: c.ID, Name: coreName(coreOf(c)), ContainerID: c.ID, GroupName: c.GroupName, Icon: c.Icon,
 					LocalURL: c.LocalURL, TunnelURL: c.TunnelURL, OpenMode: "proxy", TileSize: "1x1",
 					State: c.State, ManagedBy: "core", Container: c.RawName, Core: coreOf(c),
 				})

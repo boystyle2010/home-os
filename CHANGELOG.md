@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **AppManager opened too low inside Home OS** (big empty band under the status bar): on iPhones where iOS lets the page draw under the status bar even with the opaque style (Settings → About shows *safe-area 62px*), Home OS and AppManager both left room for it. Home OS now leaves it to AppManager, whose own header covers the status bar area like when it runs on its own.
+- **Core apps stayed core only while their name matched the container:** after renaming AppManager (e.g. "App Manager") and an update that recreates its container, Home OS lost the link — AppManager opened as a normal web page and a second "Appmanager Pro" icon appeared. Home OS now finds the recreated container by its address and by what the app is, and links a hand-pinned AppManager / OmniDrive address to its container too.
+- **Fixed names for core apps:** AppManager is always **App Manager** and OmniDrive is always **Files** (the name field is read-only in Edit). Any spelling of an OmniDrive container (`omnidrive`, `OmniDrive Pro`, `Omnidrive pro`, `omnidrive-pro-docker` …) is the core Files app.
+- **Files (OmniDrive) opens like a core app:** full screen without the Home OS address bar, the status bar area in OmniDrive's colour and a round button back to Home OS.
+
 ## [0.8.0] - 2026-12-03
 
 ### Added

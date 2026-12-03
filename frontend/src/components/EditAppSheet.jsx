@@ -118,7 +118,15 @@ export default function EditAppSheet({ app, health, appManagerUrl, onOpenManager
 
         <label className="block">
           <span className={`block text-[13px] mb-1 ${muted}`}>{t.appName}</span>
-          <input className={field} value={form.name} onChange={set('name')} />
+          <input
+            className={`${field} ${app.core ? 'opacity-60' : ''}`}
+            value={form.name}
+            onChange={set('name')}
+            readOnly={!!app.core}
+            aria-readonly={!!app.core}
+            data-core-name={app.core || undefined}
+          />
+          {app.core && <span className={`block text-[12px] mt-1 ${muted}`}>{t.coreNameFixed}</span>}
         </label>
         <label className="block">
           <span className={`block text-[13px] mb-1 ${muted}`}>{t.localUrl}</span>

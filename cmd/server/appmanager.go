@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
 	"github.com/boystyle2010/home-os/internal/appmanager"
+	"github.com/boystyle2010/home-os/internal/db"
 	"github.com/boystyle2010/home-os/internal/docker"
 	"github.com/boystyle2010/home-os/internal/icons"
 )
@@ -29,6 +31,62 @@ func coreOf(c docker.ContainerInfo) string {
 		return "files"
 	}
 	return ""
+}
+
+// coreName is the fixed home-screen name of a core app (renaming is not offered:
+// Home OS must always find it again, also after its container is recreated).
+func coreName(core string) string {
+	switch core {
+	case "apps":
+		return "App Manager"
+	case "files":
+		return "Files"
+	}
+	return ""
+}
+
+// findMovedContainer finds the container of a pinned app whose container was
+// recreated (new ID, e.g. after an update) and whose name no longer matches the
+// container (the app was renamed): first the same published address, then the
+// same core app (AppManager / OmniDrive, recognised from the app's icon or name).
+// Containers in claimed already belong to another app.
+func findMovedContainer(containers []docker.ContainerInfo, app db.App, claimed map[string]bool) *docker.ContainerInfo {
+	if want := hostPort(app.LocalURL); want != "" {
+		for i := range containers {
+			if !claimed[containers[i].ID] && hostPort(containers[i].LocalURL) == want {
+				return &containers[i]
+			}
+		}
+	}
+	core := ""
+	switch icons.Builtin(app.Icon, app.Name) {
+	case "hos:appmanager":
+		core = "apps"
+	case "hos:omnidrive":
+		core = "files"
+	}
+	if core == "" {
+		return nil
+	}
+	var found *docker.ContainerInfo
+	for i := range containers {
+		if !claimed[containers[i].ID] && coreOf(containers[i]) == core {
+			if found != nil {
+				return nil // two candidates: don't guess
+			}
+			found = &containers[i]
+		}
+	}
+	return found
+}
+
+// hostPort is "host:port" of an http(s) URL ("" when it has no explicit port).
+func hostPort(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Port() == "" {
+		return ""
+	}
+	return strings.ToLower(u.Hostname()) + ":" + u.Port()
 }
 
 func registerAppManager(mux *http.ServeMux, protect protector, am *appmanager.Client, baseURL func(context.Context) string, token func() string) {

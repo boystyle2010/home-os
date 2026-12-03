@@ -76,6 +76,9 @@ function migrateSettings(saved) {
   return next;
 }
 
+// OmniDrive Pro's page colour (its status bar area while open in Home OS).
+const FILES_BG = '#0b162c';
+
 export default function App() {
   const [savedSettings, setSettings] = useState(DEFAULT_SETTINGS);
   // While Settings is open, the whole UI previews the unsaved draft.
@@ -1501,26 +1504,38 @@ export default function App() {
       {openApps.map((app) => {
         const isVisible = app.id === activeAppId;
         const loading = loadingApps[app.id];
-        // AppManager (core app) opens seamlessly: no Home OS bar, its own header
-        // shows "‹ Home OS" (embed mode) and follows the Home OS theme and accent.
-        if (app.core === 'apps') {
+        // Core apps open seamlessly: no Home OS bar.
+        // AppManager: its own header shows "‹ Home OS" (embed mode), follows the Home OS
+        // theme and accent, and pads the status bar itself (iOS gives the frame the same
+        // safe area), so Home OS adds no top padding (it would count twice).
+        // OmniDrive: its page has no safe-area padding, so Home OS keeps the status bar
+        // area in OmniDrive's own colour and adds a round button back to Home OS.
+        if (app.core === 'apps' || app.core === 'files') {
+          const isManager = app.core === 'apps';
           const q = new URLSearchParams({ embed: 'homeos', theme: isLight ? 'light' : 'dark', accent: settings.accent, lang: settings.lang });
+          const src = isManager
+            ? `/api/appmanager/sso?${new URLSearchParams({ app: app.id, next: `/?${q.toString()}${managerQuery ? `&${managerQuery}` : ''}` })}`
+            : filesPath
+            ? `/proxy/${app.id}${filesPath.split('/').map(encodeURIComponent).join('/')}`
+            : `/proxy/${app.id}/`;
+          const showBack = !isManager || (!embedReady[app.id] && !loading);
           return (
             <div
               key={app.id}
-              data-core-viewer
-              className={`fixed inset-0 z-40 flex-col bg-[var(--base)] ${isVisible ? 'flex animate-app-open' : 'hidden'}`}
-              style={{ paddingTop: 'env(safe-area-inset-top)' }}
+              data-core-viewer={app.core}
+              className={`fixed inset-0 z-40 flex-col ${isVisible ? 'flex animate-app-open' : 'hidden'}`}
+              style={{ background: isManager ? 'var(--base)' : FILES_BG, paddingTop: isManager ? 0 : 'var(--safe-top)' }}
               aria-hidden={!isVisible}
             >
               <div className="relative flex-1">
                 <iframe
                   key={iframeKeys[app.id] || 0}
-                  src={`/api/appmanager/sso?${new URLSearchParams({ app: app.id, next: `/?${q.toString()}${managerQuery ? `&${managerQuery}` : ''}` })}`}
+                  src={src}
                   title={appLabel(app)}
                   onLoad={() => setLoadingApps((prev) => ({ ...prev, [app.id]: false }))}
-                  allow="clipboard-read; clipboard-write; fullscreen"
-                  className="absolute inset-0 w-full h-full border-0 bg-[var(--base)]"
+                  allow="clipboard-read; clipboard-write; fullscreen; autoplay"
+                  className="absolute inset-0 w-full h-full border-0"
+                  style={{ background: isManager ? 'var(--base)' : FILES_BG }}
                 />
                 {loading && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[var(--base)]">
@@ -1528,13 +1543,14 @@ export default function App() {
                     <div className="text-[14px] text-slate-400">{t.loadingApp.replace('{name}', appLabel(app))}</div>
                   </div>
                 )}
-                {/* Older AppManager without embed mode: keep a way back home. */}
-                {!embedReady[app.id] && !loading && (
+                {/* OmniDrive, or an older AppManager without embed mode: a way back home. */}
+                {showBack && (
                   <button
                     onClick={() => setActiveAppId(null)}
                     aria-label={t.backHome}
-                    className="absolute left-3 w-11 h-11 rounded-full liquid-glass border flex items-center justify-center text-white shadow-lg"
-                    style={{ bottom: 'calc(var(--safe-bottom) + 12px)', ...surfaceStyle }}
+                    data-core-back
+                    className="absolute left-3 z-10 w-11 h-11 rounded-full border border-white/20 bg-slate-900/70 backdrop-blur-xl flex items-center justify-center text-white shadow-lg shadow-black/40"
+                    style={{ bottom: 'calc(var(--nav-bottom) + 4px)' }}
                   >
                     <Home size={19} />
                   </button>
@@ -1580,7 +1596,7 @@ export default function App() {
             <div className="relative flex-1">
               <iframe
                 key={iframeKeys[app.id] || 0}
-                src={app.core === 'files' && filesPath ? `/proxy/${app.id}${filesPath.split('/').map(encodeURIComponent).join('/')}` : `/proxy/${app.id}/`}
+                src={`/proxy/${app.id}/`}
                 title={app.name}
                 onLoad={() => setLoadingApps((prev) => ({ ...prev, [app.id]: false }))}
                 allow="clipboard-read; clipboard-write; fullscreen; autoplay"
