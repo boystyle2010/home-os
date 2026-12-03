@@ -18,6 +18,7 @@ import {
   Power,
   Search,
   StickyNote,
+  HardDrive,
   X,
 } from 'lucide-react';
 import { WIDGET_TYPES } from '../constants';
@@ -33,6 +34,7 @@ export const WIDGET_META = {
   wol: { Icon: Power, color: '#fbbf24' },
   notes: { Icon: StickyNote, color: '#facc15' },
   updates: { Icon: ArrowUpCircle, color: '#38bdf8' },
+  storage: { Icon: HardDrive, color: '#38bdf8' },
 };
 
 const SIZE_LABEL = { xs: 'XS', sm: 'S', md: 'M', lg: 'L' };

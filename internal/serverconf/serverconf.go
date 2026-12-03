@@ -42,9 +42,12 @@ type Config struct {
 	LanIP         string `json:"lanIp"`         // overrides HOMEOS_LAN_IP when set
 	AppManagerURL string `json:"appManagerUrl"` // AppManager Pro address (empty = the detected container)
 	// AppManager API token (amp_…). Stored for server-to-server calls, never sent to the browser.
-	AppManagerToken string       `json:"appManagerToken,omitempty"`
-	Notify          Notify       `json:"notify"`
-	WakeDevices     []WakeDevice `json:"wakeDevices"`
+	AppManagerToken string `json:"appManagerToken,omitempty"`
+	OmniDriveURL    string `json:"omniDriveUrl"` // OmniDrive Pro address (empty = the detected container)
+	// OmniDrive read-only API token (odp_…). Server-to-server only, never sent to the browser.
+	OmniDriveToken string       `json:"omniDriveToken,omitempty"`
+	Notify         Notify       `json:"notify"`
+	WakeDevices    []WakeDevice `json:"wakeDevices"`
 }
 
 type Store struct {
@@ -123,6 +126,15 @@ func Normalize(c *Config) error {
 		return errors.New("AppManager API token must start with amp_ (create one in AppManager → Settings → API Token)")
 	}
 
+	c.OmniDriveURL = strings.TrimRight(strings.TrimSpace(c.OmniDriveURL), "/")
+	if c.OmniDriveURL != "" && !validHTTP(c.OmniDriveURL) {
+		return errors.New("OmniDrive address must start with http:// or https://")
+	}
+	c.OmniDriveToken = strings.TrimSpace(c.OmniDriveToken)
+	if c.OmniDriveToken != "" && (!strings.HasPrefix(c.OmniDriveToken, "odp_") || len(c.OmniDriveToken) > 100 || strings.ContainsAny(c.OmniDriveToken, " \r\n\t")) {
+		return errors.New("OmniDrive API token must start with odp_ (create one in OmniDrive → Security → API Tokens)")
+	}
+
 	n := &c.Notify
 	n.BarkServer = strings.TrimRight(strings.TrimSpace(n.BarkServer), "/")
 	if n.BarkServer == "" {
@@ -176,5 +188,7 @@ func (c Config) Public() map[string]any {
 	_ = json.Unmarshal(raw, &out)
 	delete(out, "appManagerToken")
 	out["appManagerTokenSet"] = c.AppManagerToken != ""
+	delete(out, "omniDriveToken")
+	out["omniDriveTokenSet"] = c.OmniDriveToken != ""
 	return out
 }

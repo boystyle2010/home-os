@@ -202,6 +202,7 @@ export const WIDGET_TYPES = {
   wol: { sizes: ['sm', 'md', 'lg'], size: 'md', single: true },
   notes: { sizes: ['xs', 'sm', 'md', 'lg'], size: 'sm', single: false, freeHeight: true },
   updates: { sizes: ['xs', 'sm', 'md', 'lg'], size: 'md', single: true, freeHeight: true },
+  storage: { sizes: ['xs', 'sm', 'md', 'lg'], size: 'md', single: true },
 };
 
 // The widget list, built from the older show-clock / health / search switches

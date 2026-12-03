@@ -112,6 +112,7 @@ export default function EditAppSheet({ app, health, appManagerUrl, onOpenManager
           <AppManagerActions app={app} t={t} isLight={isLight} accent={settings.accent} onOpenManager={(o) => (onClose(), onOpenManager?.(o))} />
         )}
         {app.core === 'apps' && <p className={`text-[13px] leading-snug ${muted}`}>{t.amCoreHint}</p>}
+        {app.core === 'files' && <p className={`text-[13px] leading-snug ${muted}`}>{t.odCoreHint}</p>}
         {!builtin && (
         <>
 

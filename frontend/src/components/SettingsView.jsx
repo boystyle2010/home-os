@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FileText,
   Package,
+  HardDrive,
   RefreshCw,
   Eraser,
   Loader2,
@@ -34,7 +35,7 @@ import { translations } from '../i18n';
 import { clearAppCache } from '../appCache';
 import AppIcon from './AppIcon';
 import { NavPreview } from './QuickNav';
-import { AppManagerCard, LanIpCard, NotificationsPage, WakeOnLanPage, useServerConfig } from './ServerSettings';
+import { AppManagerCard, OmniDriveCard, LanIpCard, NotificationsPage, WakeOnLanPage, useServerConfig } from './ServerSettings';
 import ClockWidget from './ClockWidget';
 import ProBadge from './ProBadge';
 import WeatherSettings from './WeatherSettings';
@@ -261,6 +262,7 @@ export default function SettingsView({
     navbar: t.navBar,
     wallpaper: t.wallpaperIcons,
     appmanager: 'AppManager Pro',
+    omnidrive: 'OmniDrive Pro',
     language: t.language,
     network: t.networkTitle,
     notify: t.notifications,
@@ -433,6 +435,14 @@ export default function SettingsView({
                     subtitle={server.conf?.appManagerTokenSet ? t.amTokenOn : t.amTokenOff}
                     accent={accent}
                     onClick={() => setPage('appmanager')}
+                  />
+                  <SettingsRow
+                    icon={<HardDrive size={18} />}
+                    iconColor="#0ea5e9"
+                    title="OmniDrive Pro"
+                    subtitle={server.conf?.omniDriveTokenSet ? t.odTokenOn : t.odTokenOff}
+                    accent={accent}
+                    onClick={() => setPage('omnidrive')}
                   />
                 </div>
               </Section>
@@ -981,6 +991,7 @@ export default function SettingsView({
           )}
 
           {page === 'appmanager' && <AppManagerCard server={server} accent={accent} isLight={isLight} t={t} />}
+          {page === 'omnidrive' && <OmniDriveCard server={server} accent={accent} isLight={isLight} t={t} />}
 
           {page === 'language' && (
             <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`} role="radiogroup" aria-label={t.language}>

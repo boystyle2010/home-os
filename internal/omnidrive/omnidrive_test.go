@@ -1,0 +1,54 @@
+package omnidrive
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+func TestStatusAndList(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer odp_good" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		calls++
+		switch r.URL.Path {
+		case "/__wpro_api/v1/info":
+			_ = json.NewEncoder(w).Encode(map[string]any{"version": "1.0.43", "user": "admin"})
+		case "/__wpro_api/v1/storage":
+			_ = json.NewEncoder(w).Encode(map[string]any{"total": 1000, "used": 400, "free": 600, "folders": []map[string]any{{"name": "media", "bytes": 300}}})
+		case "/__wpro_api/v1/list":
+			if r.URL.Query().Get("path") != "/media/Phim hay" {
+				t.Errorf("path %q", r.URL.Query().Get("path"))
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"path": "/media/Phim hay", "items": []map[string]any{{"name": "a.mkv", "size": 5}}, "total": 1})
+		}
+	}))
+	defer srv.Close()
+	c := New()
+	st := c.Status(context.Background(), srv.URL, "odp_good", time.Minute, false)
+	if !st.OK || st.Version != "1.0.43" || st.Used != 400 || len(st.Folders) != 1 {
+		t.Fatalf("status %+v", st)
+	}
+	n := calls
+	c.Status(context.Background(), srv.URL, "odp_good", time.Minute, false)
+	if calls != n {
+		t.Fatal("status not cached")
+	}
+	l, err := c.List(context.Background(), srv.URL, "odp_good", "/media/Phim hay")
+	if err != nil || len(l.Items) != 1 || l.Items[0].Name != "a.mkv" {
+		t.Fatalf("list %+v %v", l, err)
+	}
+	bad := c.Status(context.Background(), srv.URL, "odp_bad", time.Minute, false)
+	if bad.OK || bad.Error == "" {
+		t.Fatalf("bad token accepted: %+v", bad)
+	}
+	if _, err := c.List(context.Background(), srv.URL, "odp_good", "../etc"); err == nil {
+		t.Fatal("relative path accepted")
+	}
+}

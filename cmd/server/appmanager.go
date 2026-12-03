@@ -13,16 +13,20 @@ import (
 )
 
 // coreOf marks the Home OS family apps that are part of Home OS itself:
-// "apps" = AppManager Pro (label `homeos.core: apps`, or detected by name / image).
+// "apps" = AppManager Pro, "files" = OmniDrive Pro (label `homeos.core: apps|files`,
+// or detected by name / image).
 func coreOf(c docker.ContainerInfo) string {
 	if v := strings.TrimSpace(strings.ToLower(c.Labels["homeos.core"])); v != "" {
-		if v == "apps" {
-			return "apps"
+		if v == "apps" || v == "files" {
+			return v
 		}
 		return ""
 	}
-	if icons.Builtin(c.RawName, c.Image) == "hos:appmanager" {
+	switch icons.Builtin(c.RawName, c.Image) {
+	case "hos:appmanager":
 		return "apps"
+	case "hos:omnidrive":
+		return "files"
 	}
 	return ""
 }

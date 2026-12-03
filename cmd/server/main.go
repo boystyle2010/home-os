@@ -20,6 +20,7 @@ import (
 	"github.com/boystyle2010/home-os/internal/icons"
 	"github.com/boystyle2010/home-os/internal/monitor"
 	"github.com/boystyle2010/home-os/internal/network"
+	"github.com/boystyle2010/home-os/internal/omnidrive"
 	"github.com/boystyle2010/home-os/internal/proxy"
 	"github.com/boystyle2010/home-os/internal/serverconf"
 	"github.com/boystyle2010/home-os/internal/system"
@@ -91,6 +92,7 @@ func main() {
 		}
 	}
 	amClient := appmanager.New()
+	odClient := omnidrive.New()
 	netDetector := network.NewDetector()
 	sysCollector := system.NewCollector()
 	proxyHandler := proxy.NewHandler(func(appID string) (string, error) {
@@ -200,6 +202,7 @@ func main() {
 		var in struct {
 			serverconf.Config
 			ClearAppManagerToken bool `json:"clearAppManagerToken"`
+			ClearOmniDriveToken  bool `json:"clearOmniDriveToken"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid json")
@@ -212,6 +215,11 @@ func main() {
 		} else if body.AppManagerToken == "" {
 			body.AppManagerToken = serverConf.Get().AppManagerToken
 		}
+		if in.ClearOmniDriveToken {
+			body.OmniDriveToken = ""
+		} else if body.OmniDriveToken == "" {
+			body.OmniDriveToken = serverConf.Get().OmniDriveToken
+		}
 		saved, err := serverConf.Save(body)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
@@ -220,6 +228,7 @@ func main() {
 		ip, _ := lanIPSource()
 		dockerClient.SetLanIP(ip)
 		amClient.Invalidate()
+		odClient.Invalidate()
 		writeJSON(w, http.StatusOK, map[string]any{"config": saved.Public(), "envLanIp": os.Getenv("HOMEOS_LAN_IP")})
 	}))
 
@@ -452,6 +461,20 @@ func main() {
 		}
 		return ""
 	}, func() string { return serverConf.Get().AppManagerToken })
+
+	// 3b. OmniDrive Pro (core "Files" app): storage widget and folder lists (read-only token).
+	registerOmniDrive(mux, authMgr.Protect, odClient, func(ctx context.Context) string {
+		if u := serverConf.Get().OmniDriveURL; u != "" {
+			return u
+		}
+		apps, _ := buildApps(ctx)
+		for _, a := range apps {
+			if a.Core == "files" && a.LocalURL != "" {
+				return strings.TrimRight(a.LocalURL, "/")
+			}
+		}
+		return ""
+	}, func() string { return serverConf.Get().OmniDriveToken })
 
 	// 3c. Weather (Open-Meteo through the server, cached) for the widgets and the Weather app.
 	weatherSvc := weather.New()

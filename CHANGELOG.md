@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Timers ring the phone through Bark:** when a Clock timer ends, the Home OS server sends a Bark alarm (alarm sound repeated for 30 s, time-sensitive), so the iPhone rings and vibrates even when Home OS is closed. On by default when Bark is set up; toggle in Settings → Notifications → *A Clock timer ends*.
 - **Weather app: swipe between places** (My Location first, then the saved cities) with iOS-style page dots in the bottom bar; the hourly strip keeps its own sideways scroll.
+- **OmniDrive Pro as the core *Files* app:** an OmniDrive container (by name / image, or label `homeos.core: files`) is always on the home screen and can't be removed. Settings → OmniDrive Pro takes the address (empty = the detected container) and a **read-only API token** (`odp_…`, created in OmniDrive → Security → API Tokens; kept on the Home OS server, never sent to the browser).
+- **Storage widget** (XS / S / M / L): disk use ring of the OmniDrive server, free space, and the biggest folders with bars (M / L). Tap a folder to open the Files app right in that folder. Backend: `GET /api/omnidrive/status` (cached 10 min; folder sizes are measured by OmniDrive), `GET /api/omnidrive/list?path=`.
 - **Reorder by drag:** world clocks (Clock → World Clock → Edit, drag the handle) and saved weather places (Weather → list → Edit). *My Location* (GPS) always stays first and can't be moved.
 
 ### Fixed

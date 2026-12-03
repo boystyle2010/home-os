@@ -35,6 +35,7 @@ import { BuiltinAppIcon, CalendarWidget, NotesWidget } from './components/PimWid
 import { CalendarApp, NotesApp } from './components/BuiltinApps';
 import { AppDock, NavMenu, SearchPill, Spotlight } from './components/HomeDock';
 import { UpdatesWidget, amAppOf, loadAppManager as loadAppManagerNow, useAppManager } from './components/AppManagerUI';
+import { StorageWidget } from './components/OmniDriveUI';
 
 function useMediaQuery(query) {
   const get = () => typeof window !== 'undefined' && window.matchMedia(query).matches;
@@ -728,6 +729,19 @@ export default function App() {
     }
     launchApp(managerApp, true);
   };
+  // OmniDrive Pro (core "Files" app), optionally opened on one folder ("/media/Movies/").
+  const filesApp = apps.find((a) => a.core === 'files');
+  const [filesPath, setFilesPath] = useState('');
+  const openFiles = (path = '') => {
+    if (!filesApp) return;
+    setFilesPath(path);
+    setEditingApp(null);
+    if (openApps.some((a) => a.id === filesApp.id)) {
+      setIframeKeys((k) => ({ ...k, [filesApp.id]: (k[filesApp.id] || 0) + 1 }));
+      setLoadingApps((prev) => ({ ...prev, [filesApp.id]: true }));
+    }
+    launchApp(filesApp, true);
+  };
   const renderAppIcon = (app, size) =>
     app.openMode === 'builtin' ? (
       <BuiltinAppIcon kind={app.id.slice(4)} size={size} lang={settings.lang} isLight={isLight} />
@@ -841,6 +855,8 @@ export default function App() {
             }}
           />
         );
+      case 'storage':
+        return <StorageWidget {...common} lang={settings.lang} onOpen={editMode ? undefined : openFiles} />;
       case 'wol':
         return <WolWidget {...common} accent={settings.accent} />;
       case 'notes':
@@ -1081,7 +1097,7 @@ export default function App() {
                     );
 
                     // AppManager is a core app: it can't be removed from the home screen.
-                    const removeBadge = editMode && app.core !== 'apps' && (
+                    const removeBadge = editMode && !app.core && (
                       <button
                         data-no-drag
                         onClick={(e) => {
@@ -1552,7 +1568,7 @@ export default function App() {
             <div className="relative flex-1">
               <iframe
                 key={iframeKeys[app.id] || 0}
-                src={`/proxy/${app.id}/`}
+                src={app.core === 'files' && filesPath ? `/proxy/${app.id}${filesPath.split('/').map(encodeURIComponent).join('/')}` : `/proxy/${app.id}/`}
                 title={app.name}
                 onLoad={() => setLoadingApps((prev) => ({ ...prev, [app.id]: false }))}
                 allow="clipboard-read; clipboard-write; fullscreen; autoplay"
@@ -1672,7 +1688,7 @@ export default function App() {
           appManagerUrl={appManagerUrl}
           onOpenManager={openAppManager}
           onSave={saveApp}
-          onRemove={editingApp.core === 'apps' ? null : () => removeApp(editingApp.id)}
+          onRemove={editingApp.core ? null : () => removeApp(editingApp.id)}
           page={pageOf(editingApp)}
           pageCount={pageCount}
           onMovePage={(p) => {
