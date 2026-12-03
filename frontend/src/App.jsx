@@ -31,7 +31,7 @@ import SystemBento from './components/SystemBento';
 import QuickNav from './components/QuickNav';
 import HistorySheet from './components/HistorySheet';
 import { StatusWidget, WidgetFrame, WidgetGallery, WolWidget } from './components/Widgets';
-import { BuiltinAppIcon, CalendarWidget, NotesWidget } from './components/PimWidgets';
+import { BuiltinAppIcon, CalendarWidget, NotePicker, NotesWidget } from './components/PimWidgets';
 import { CalendarApp, NotesApp } from './components/BuiltinApps';
 import { AppDock, NavMenu, SearchPill, Spotlight } from './components/HomeDock';
 import { UpdatesWidget, amAppOf, loadAppManager as loadAppManagerNow, useAppManager } from './components/AppManagerUI';
@@ -590,6 +590,7 @@ export default function App() {
   // Home-screen widgets: edited in place (edit mode) and saved right away.
   const widgets = widgetsOf(settings);
   // ── Drag widgets in edit mode (any direction); the order is saved on release ──
+  const [notePick, setNotePick] = useState(null); // id of the Notes widget being configured
   const [wDrag, setWDrag] = useState(null); // { id, x, y, offX, offY, w, h, list }
   const wDragRef = useRef(null);
   // Finger drags use touch events on the widget itself: iOS keeps sending them to the
@@ -1028,6 +1029,7 @@ export default function App() {
                       onPage={pageCount > 1 ? () => setWidgets(widgets.map((x) => (x.id === w.id ? { ...x, page: ((x.page || 0) + 1) % pageCount } : x))) : undefined}
                       onResize={(size) => setWidgets(widgets.map((x) => (x.id === w.id ? { ...x, size } : x)))}
                       onVariant={(variant) => setWidgets(widgets.map((x) => (x.id === w.id ? { ...x, variant } : x)))}
+                      onConfigure={w.type === 'notes' ? () => setNotePick(w.id) : undefined}
                       t={t}
                       isLight={isLight}
                     >
@@ -1661,6 +1663,16 @@ export default function App() {
           use24h={settings.use24h}
           showLunar={settings.calLunar !== false}
           onToggleLunar={() => saveSettings({ ...savedSettingsRef.current, calLunar: settings.calLunar === false })}
+        />
+      )}
+      {notePick && widgets.find((x) => x.id === notePick) && (
+        <NotePicker
+          widget={widgets.find((x) => x.id === notePick)}
+          t={t}
+          lang={settings.lang}
+          isLight={isLight}
+          onClose={() => setNotePick(null)}
+          onPick={(noteId) => setWidgets(widgets.map((x) => (x.id === notePick ? { ...x, noteId, text: undefined } : x)))}
         />
       )}
       {builtin?.kind === 'clock' && <ClockApp initialTab={builtin.tab} wallpaper={currentWallpaper} onClose={() => setBuiltin(null)} lang={settings.lang} use24h={!!settings.use24h} />}

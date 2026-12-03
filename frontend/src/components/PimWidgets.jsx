@@ -1,6 +1,6 @@
 // Calendar and Notes widgets (Apple-style) and their home-screen app icons.
 import { useEffect, useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Check, Plus, X } from 'lucide-react';
 import { ClockIcon } from './ClockIcon';
 import { lunarLabel, lunarOf } from '../lunar';
 import { cap, eventColor, eventsOn, localeOf, noteParts, relTime, sameDay, saveNote, timeLabel, upcoming, usePim } from '../pim';
@@ -396,6 +396,63 @@ export function BuiltinAppIcon({ kind, size = 'xl', lang, isLight }) {
         ))}
         <path d="M14 30 h72" stroke="rgba(0,0,0,0.12)" strokeWidth="1.5" strokeDasharray="2 3" />
       </svg>
+    </div>
+  );
+}
+
+// Edit-mode sheet: which note a Notes widget shows (or the latest notes).
+export function NotePicker({ widget, t, lang, isLight, onPick, onClose }) {
+  const notes = usePim('notes');
+  const muted = isLight ? 'text-slate-500' : 'text-slate-400';
+  const row = `w-full flex items-center gap-3 px-4 py-3 text-left ${isLight ? 'active:bg-slate-900/5' : 'active:bg-white/5'}`;
+  const pick = (id) => {
+    onPick(id);
+    onClose();
+  };
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-3" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-label={t.notesPickTitle}
+        onClick={(e) => e.stopPropagation()}
+        className={`animate-sheet w-full max-w-md max-h-[80dvh] flex flex-col r-sheet border shadow-2xl ${isLight ? 'bg-white text-slate-900 border-slate-900/10' : 'bg-[#151a2a] text-slate-100 border-white/10'}`}
+        style={{ marginBottom: 'var(--safe-bottom)' }}
+      >
+        <div className="flex items-center gap-2 p-4 pb-2">
+          <h2 className="flex-1 pl-1 text-[19px] font-semibold tracking-tight">{t.notesPickTitle}</h2>
+          <button onClick={onClose} aria-label={t.closeApp} className={`w-9 h-9 rounded-full flex items-center justify-center ${isLight ? 'bg-slate-900/5' : 'bg-white/10'}`}>
+            <X size={16} />
+          </button>
+        </div>
+        <ul className={`overflow-y-auto overscroll-contain divide-y pb-3 ${isLight ? 'divide-slate-900/8' : 'divide-white/8'}`} data-note-picker>
+          <li>
+            <button className={row} onClick={() => pick(undefined)} data-note-pick="latest">
+              <span className="flex-1 min-w-0">
+                <span className="block text-[15px] font-semibold">{t.notesPickLatest}</span>
+                <span className={`block text-[12.5px] ${muted}`}>{t.notesPickLatestDesc}</span>
+              </span>
+              {!widget.noteId && <Check size={18} style={{ color: NOTES_YELLOW }} />}
+            </button>
+          </li>
+          {(notes || []).map((n) => {
+            const { title, preview } = noteParts(n.body);
+            return (
+              <li key={n.id}>
+                <button className={row} onClick={() => pick(n.id)} data-note-pick={n.id}>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-[15px] font-semibold truncate">{title || t.notesUntitled}</span>
+                    <span className={`block text-[12.5px] truncate ${muted}`}>
+                      {relTime(n.updatedAt, lang)}
+                      {preview ? ` · ${preview}` : ''}
+                    </span>
+                  </span>
+                  {widget.noteId === n.id && <Check size={18} style={{ color: NOTES_YELLOW }} />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </div>
   );
 }

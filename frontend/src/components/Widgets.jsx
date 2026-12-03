@@ -20,6 +20,8 @@ import {
   StickyNote,
   HardDrive,
   Hourglass,
+  Timer,
+  CalendarClock,
   X,
 } from 'lucide-react';
 import { WIDGET_TYPES } from '../constants';
@@ -43,7 +45,7 @@ const SIZE_LABEL = { xs: 'XS', sm: 'S', md: 'M', lg: 'L' };
 
 // Wraps a widget on the home screen. In edit mode the widget stops reacting to
 // taps and shows remove / move / resize controls.
-export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onMove, onResize, onVariant, onPage, pageLabel, t, isLight, children, label, onDragStart, lifted }) {
+export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onMove, onResize, onVariant, onPage, onConfigure, pageLabel, t, isLight, children, label, onDragStart, lifted }) {
   const sizes = WIDGET_TYPES[widget.type].sizes;
   const variants = WIDGET_TYPES[widget.type].variants;
   const variant = widget.variant || variants?.[0];
@@ -116,7 +118,12 @@ export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onM
                 title={t.widgetStyle}
                 className={btn}
               >
-                {variant === 'weather' ? <Cloud size={16} /> : variant === 'plain' ? <CloudOff size={16} /> : variant === 'month' ? <CalendarRange size={16} /> : variant === 'week' ? <CalendarDays size={16} /> : variant === 'hourly' ? <Clock size={16} /> : <CalendarDays size={16} />}
+                {variant === 'weather' ? <Cloud size={16} /> : variant === 'plain' ? <CloudOff size={16} /> : variant === 'month' ? <CalendarRange size={16} /> : variant === 'week' ? <CalendarDays size={16} /> : variant === 'hourly' ? <Clock size={16} /> : variant === 'timer' ? <Hourglass size={16} /> : variant === 'stopwatch' ? <Timer size={16} /> : variant === 'countdown' ? <CalendarClock size={16} /> : <CalendarDays size={16} />}
+              </button>
+            )}
+            {onConfigure && (
+              <button onClick={onConfigure} aria-label={t.notesPickTitle} title={t.notesPickTitle} className={btn} data-widget-configure>
+                <StickyNote size={16} />
               </button>
             )}
             {onPage && (
