@@ -204,10 +204,13 @@ function summary(weather, lang) {
 }
 
 // The card itself (also used under the clock at size L).
-export function WeatherCard({ weather, size = 'md', variant = 'hourly', lang, use24h = true, t }) {
+export function WeatherCard({ weather, size = 'md', variant = 'hourly', lang, use24h = true, t, solid = false }) {
   const vi = lang !== 'en';
-  const shell = 'wxcard relative h-full overflow-hidden text-white p-3.5 isolate';
-  const style = { borderRadius: 'var(--radius-card)', background: weather ? sky(weather.code, weather.isDay) : 'linear-gradient(170deg,#334155,#475569)' };
+  // solid: the iOS-style opaque card (Settings → Widget background) instead of the sky colours.
+  const shell = `wxcard relative h-full overflow-hidden text-white p-3.5 isolate ${solid ? 'widget-solid' : ''}`;
+  const style = solid
+    ? { borderRadius: 'var(--radius-card)' }
+    : { borderRadius: 'var(--radius-card)', background: weather ? sky(weather.code, weather.isDay) : 'linear-gradient(170deg,#334155,#475569)' };
   if (!weather) {
     return (
       <section className={`${shell} ${size === 'sm' ? 'aspect-square' : ''} flex items-center justify-center text-[13px] opacity-90`} style={style} aria-label={t.widget_weather}>
@@ -225,6 +228,24 @@ export function WeatherCard({ weather, size = 'md', variant = 'hourly', lang, us
     </div>
   );
   const aria = [weather.place, `${weather.temp}°`, label, `${H} ${weather.hi}° ${L} ${weather.lo}°`].filter(Boolean).join(', ');
+
+  // XS: short tile — city, big temperature with the symbol, condition and H/L on one line.
+  if (size === 'xs') {
+    return (
+      <section data-weather="xs" className={`${shell} flex flex-col justify-between gap-1`} style={style} aria-label={aria}>
+        <WxFx code={weather.code} day={weather.isDay} />
+        {city}
+        <div className="flex items-center justify-between gap-2">
+          <div className="font-display text-[40px] leading-none font-light tracking-tight tabular-nums">{weather.temp}°</div>
+          <WxIcon code={weather.code} day={weather.isDay} size={26} />
+        </div>
+        <div className="text-[12.5px] font-semibold opacity-85 truncate tabular-nums">
+          {label}
+          {weather.hi != null && ` · ${H}:${weather.hi}° ${L}:${weather.lo}°`}
+        </div>
+      </section>
+    );
+  }
 
   if (size === 'sm') {
     return (
@@ -368,7 +389,7 @@ export function WeatherCard({ weather, size = 'md', variant = 'hourly', lang, us
   );
 }
 
-export default function WeatherWidget({ size, variant, settings, t, onFix, ready }) {
+export default function WeatherWidget({ size, variant, settings, t, onFix, ready, solid = false }) {
   const weather = useWeather(settings, onFix, ready);
   if (settings.weatherEnabled === false) {
     return (
@@ -377,5 +398,6 @@ export default function WeatherWidget({ size, variant, settings, t, onFix, ready
       </section>
     );
   }
-  return <WeatherCard weather={weather} size={size} variant={variant} lang={settings.lang} use24h={settings.use24h} t={t} />;
+  // In light mode the weather card keeps its sky colours (white text on a white card wouldn't read).
+  return <WeatherCard weather={weather} size={size} variant={variant} lang={settings.lang} use24h={settings.use24h} t={t} solid={solid && settings.themeMode !== 'light'} />;
 }

@@ -489,7 +489,8 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .ios-top-blur {
   -webkit-backdrop-filter: blur(18px) saturate(160%);
   backdrop-filter: blur(18px) saturate(160%);
-  background: linear-gradient(to bottom, var(--tint) 0%, transparent 100%);
+  /* Starts as the exact status-bar colour, then fades out with the blur. */
+  background: linear-gradient(to bottom, var(--tint) 0%, color-mix(in srgb, var(--tint) 60%, transparent) 50%, transparent 100%);
   -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
 }

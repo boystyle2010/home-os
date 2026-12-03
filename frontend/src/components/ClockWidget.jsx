@@ -275,6 +275,17 @@ function ClockFace({ settings, isLight, wide = false, weather }) {
   //   04:24          📍 Hồ Chí Minh
   //                Ít mây · 33°/25°
   //                 💧 72% · ~35°
+  // No weather (switched off on the widget or in Settings): centre the date and
+  // the clock so the block stays balanced.
+  if (!wx) {
+    return (
+      <section data-clock data-clock-plain className="@container pt-1 text-center" aria-label={dateText}>
+        <div ref={dateRef} className="text-[16px] font-medium opacity-80 truncate">{dateText}</div>
+        <div className="mt-1 flex justify-center [&>*]:!ml-0">{clockFace}</div>
+      </section>
+    );
+  }
+
   return (
     <section
       data-clock
@@ -333,11 +344,11 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // Clock & weather widget. S = a small glass tile (time, date, weather),
 // M = the big clock with weather beside it, L = M plus the next hours' forecast.
-export default function ClockWidget({ settings, isLight, wide = false, size = 'md', onFix, ready = true, glassClass = '', surfaceStyle, t }) {
+export default function ClockWidget({ settings, isLight, wide = false, size = 'md', onFix, ready = true, glassClass = '', surfaceStyle, t, showWeather = true }) {
   const weather = useWeather(settings, onFix, ready);
-  if (size === 'sm') return <SmallClock settings={settings} weather={settings.clockWeather === false ? null : weather} glassClass={glassClass} surfaceStyle={surfaceStyle} />;
+  if (size === 'sm') return <SmallClock settings={settings} weather={settings.clockWeather === false || !showWeather ? null : weather} glassClass={glassClass} surfaceStyle={surfaceStyle} />;
   // Clock & weather side by side (as before 0.7); Settings → Clock can hide the weather.
-  return <ClockFace settings={settings} isLight={isLight} wide={wide} weather={settings.clockWeather === false ? null : weather} />;
+  return <ClockFace settings={settings} isLight={isLight} wide={wide} weather={settings.clockWeather === false || !showWeather ? null : weather} />;
 }
 
 function SmallClock({ settings, weather, glassClass, surfaceStyle }) {
@@ -352,6 +363,19 @@ function SmallClock({ settings, weather, glassClass, surfaceStyle }) {
   const mm = String(now.getMinutes()).padStart(2, '0');
   const date = cap(new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' }).format(now));
   const wx = weather ? weatherInfo(weather.code, settings.lang) : null;
+  if (!wx) {
+    return (
+      <section data-clock data-size="sm" data-clock-plain className={`${glassClass} h-full p-3.5 flex flex-col items-center justify-center text-center gap-1`} style={surfaceStyle} aria-label={`${hh}:${mm}, ${date}`}>
+        <div className="text-[13px] font-semibold opacity-70 truncate">{date}</div>
+        <div className="font-display text-[50px] leading-none font-semibold tabular-nums tracking-tight whitespace-nowrap">
+          {hh}
+          <span className="clock-colon opacity-45" data-off={now.getSeconds() % 2 === 1}>:</span>
+          {mm}
+          {!settings.use24h && <span className="text-[13px] font-sans font-semibold opacity-60 ml-1">{h >= 12 ? 'PM' : 'AM'}</span>}
+        </div>
+      </section>
+    );
+  }
   return (
     <section data-clock data-size="sm" className={`${glassClass} h-full p-3.5 flex flex-col justify-between gap-1.5`} style={surfaceStyle} aria-label={`${hh}:${mm}, ${date}`}>
       <div className="text-[12.5px] font-semibold opacity-70 truncate">{date}</div>

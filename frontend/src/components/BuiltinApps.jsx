@@ -37,7 +37,15 @@ function AppScreen({ isLight, children, label, wallpaper }) {
       style={{ background: 'var(--base)' }}
     >
       <div className="absolute inset-0" style={{ background: wallpaper || 'var(--base)' }} aria-hidden />
-      <div className="absolute inset-0" style={{ background: isLight ? 'rgba(242,242,247,0.55)' : 'rgba(0,0,0,0.45)' }} aria-hidden />
+      {/* Dim for legibility, but not at the very top: the status bar shows the plain Home OS
+          colour (--base), so the top of the app must match it exactly. */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background: `linear-gradient(to bottom, transparent 0, transparent calc(var(--bar-top) + 10px), ${isLight ? 'rgba(242,242,247,0.5)' : 'rgba(0,0,0,0.4)'} calc(var(--bar-top) + 160px))`,
+        }}
+        aria-hidden
+      />
       <div className="relative flex-1 min-h-0 flex flex-col">{children}</div>
     </div>
   );
@@ -71,7 +79,7 @@ function TopBar({ left, right, children, isLight }) {
     <div className="absolute top-0 inset-x-0 z-20 pointer-events-none">
       <div
         className="absolute inset-x-0 top-0 ios-top-blur"
-        style={{ height: 'calc(var(--bar-top) + 84px)', '--tint': isLight ? 'rgba(242,242,247,0.55)' : 'rgba(10,12,20,0.5)' }}
+        style={{ height: 'calc(var(--bar-top) + 84px)', '--tint': 'var(--base)' }}
         aria-hidden
       />
       <div className="relative flex items-center gap-2 px-safe [--gutter:14px] pb-3" style={{ paddingTop: 'calc(var(--bar-top) - 2px)' }}>

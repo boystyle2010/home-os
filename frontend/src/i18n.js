@@ -1,5 +1,7 @@
 export const translations = {
   vi: {
+    widgetVariant_weather: 'Có thời tiết',
+    widgetVariant_plain: 'Chỉ đồng hồ',
     notesYesterday: 'Hôm qua',
     notesPrev7: '7 ngày trước',
     widgetsPage: 'Widget',
@@ -322,8 +324,8 @@ export const translations = {
     addWidget: 'Thêm widget',
     widgetGallery: 'Thêm widget',
     widgetAdded: 'Đã có',
-    widgetMoveUp: 'Lên trước',
-    widgetMoveDown: 'Xuống sau',
+    widgetMoveUp: 'Chuyển lên trước',
+    widgetMoveDown: 'Chuyển ra sau',
     widgetSize: 'Cỡ widget',
     widgetSize_sm: 'Nhỏ',
     widgetSize_md: 'Vừa',
@@ -422,6 +424,8 @@ export const translations = {
     backupSuccess: 'Đã khôi phục cấu hình thành công!',
   },
   en: {
+    widgetVariant_weather: 'With weather',
+    widgetVariant_plain: 'Clock only',
     notesYesterday: 'Yesterday',
     notesPrev7: 'Previous 7 Days',
     widgetsPage: 'Widgets',

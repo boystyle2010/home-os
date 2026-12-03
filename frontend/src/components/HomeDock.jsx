@@ -12,7 +12,10 @@ export function SearchPill({ pageCount, page, showDots, onSearch, onPage, isLigh
   const ref = useRef(null);
   const [away, setAway] = useState(false);
   useEffect(() => {
-    if (hidden) return undefined;
+    if (hidden || showDots) {
+      setAway(false);
+      return undefined;
+    }
     let raf = 0;
     const check = () => {
       raf = 0;
@@ -42,7 +45,7 @@ export function SearchPill({ pageCount, page, showDots, onSearch, onPage, isLigh
       window.removeEventListener('resize', schedule);
       document.removeEventListener('scroll', schedule, { capture: true });
     };
-  }, [hidden, pageCount]);
+  }, [hidden, pageCount, showDots]);
   if (hidden) return null;
   const dots = showDots && pageCount > 1;
   return (
@@ -138,7 +141,11 @@ export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onO
       <div
         className={`relative flex-1 min-h-0 overflow-y-auto overscroll-contain px-safe animate-spotlight-up ${isLight ? 'text-slate-900' : 'text-white'}`}
         style={{ paddingTop: 'calc(var(--bar-top) + 8px)' }}
-        onClick={(e) => e.stopPropagation()}
+        // Tapping empty space (outside the result cards) closes Search.
+        onClick={(e) => {
+          e.stopPropagation();
+          if (!e.target.closest('section, button, a, input, label')) onClose();
+        }}
         data-spotlight
       >
         <div className="max-w-xl mx-auto min-h-full flex flex-col justify-end space-y-4 pb-3">

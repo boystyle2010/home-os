@@ -5,6 +5,19 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **XS widget size:** half width and short (like the small Server / Clock tiles) for App status, Calendar, Notes, Weather and Updates.
+- **Drag widgets to rearrange** in edit mode, in any direction (left / right / up / down) — the order is saved when you let go. The toolbar arrows now move a widget one place earlier / later (‹ ›).
+- **Clock widget: With weather / Clock only** button in its edit toolbar; without weather the date and time are centred (M) or centred and larger (S).
+
+### Fixed
+- **Solid (iOS) widget background now applies to every widget:** the Server and Clock tiles and the Weather widget (dark mode; in light mode Weather keeps its sky colours) stayed glass before.
+- **The Search pill flickered in edit mode:** in edit mode only the page dots show (when there are two or more pages).
+- **Calendar / Notes top matches the status bar:** the dimming starts below the top bar and the progressive blur begins with the exact Home OS colour, so no darker band.
+- **Search:** tapping empty space closes it (not only the ✕ button).
+
 ## [0.7.5] - 2026-12-03
 
 ### Changed

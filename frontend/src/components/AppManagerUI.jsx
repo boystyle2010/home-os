@@ -107,7 +107,7 @@ export function UpdatesWidget({ size, glassClass, surfaceStyle, t, isLight, acce
         <span className={muted}>{t.amAllUpToDate}</span>
       </div>
     );
-  else if (size === 'sm')
+  else if (size === 'sm' || size === 'xs')
     body = (
       <div className="mt-1.5">
         <div className="font-display text-[34px] font-semibold leading-none tabular-nums" style={{ color: '#38bdf8' }}>

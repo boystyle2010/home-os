@@ -4,8 +4,9 @@ import {
   CalendarDays,
   CalendarRange,
   Check,
-  ChevronDown,
-  ChevronUp,
+  ChevronLeft,
+  ChevronRight,
+  CloudOff,
   CloudSun,
   Clock,
   Cpu,
@@ -33,17 +34,24 @@ export const WIDGET_META = {
   updates: { Icon: ArrowUpCircle, color: '#38bdf8' },
 };
 
-const SIZE_LABEL = { sm: 'S', md: 'M', lg: 'L' };
+const SIZE_LABEL = { xs: 'XS', sm: 'S', md: 'M', lg: 'L' };
 
 // Wraps a widget on the home screen. In edit mode the widget stops reacting to
 // taps and shows remove / move / resize controls.
-export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onMove, onResize, onVariant, onPage, pageLabel, t, isLight, children, label }) {
+export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onMove, onResize, onVariant, onPage, pageLabel, t, isLight, children, label, onDragStart, lifted }) {
   const sizes = WIDGET_TYPES[widget.type].sizes;
   const variants = WIDGET_TYPES[widget.type].variants;
   const variant = widget.variant || variants?.[0];
   const btn = `w-8 h-8 rounded-full flex items-center justify-center disabled:opacity-30 ${isLight ? 'hover:bg-slate-900/5' : 'hover:bg-white/10'}`;
   return (
-    <div data-widget={widget.type} className={`relative min-w-0 ${span} ${editMode ? 'pb-5' : ''}`}>
+    // In edit mode the whole widget can be dragged to a new place (left / right / up / down).
+    <div
+      data-widget={widget.type}
+      data-widget-id={widget.id}
+      className={`relative min-w-0 ${span} ${editMode ? 'pb-5 cursor-grab' : ''} ${lifted ? 'opacity-25' : ''} transition-opacity`}
+      style={editMode ? { touchAction: 'none' } : undefined}
+      onPointerDown={editMode ? (e) => !e.target.closest('[data-no-drag]') && onDragStart?.(e) : undefined}
+    >
       <div className={`h-full ${editMode ? 'pointer-events-none select-none animate-jiggle-soft' : ''}`} aria-hidden={editMode || undefined}>
         {children}
       </div>
@@ -56,6 +64,7 @@ export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onM
           />
           <button
             onClick={onRemove}
+            data-no-drag
             aria-label={`${t.remove} ${label}`}
             className="absolute -top-2 -left-2 z-10 w-[24px] h-[24px] rounded-full bg-slate-600/95 text-white flex items-center justify-center shadow-md ring-1 ring-white/25"
           >
@@ -63,6 +72,7 @@ export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onM
           </button>
           <div
             role="toolbar"
+            data-no-drag
             aria-label={label}
             className={`absolute left-1/2 -translate-x-1/2 bottom-0 z-10 flex items-center gap-0.5 p-1 rounded-full border shadow-lg ${
               isLight ? 'liquid-glass-light bg-white/80 border-white text-slate-800' : 'liquid-glass bg-[#1c2235]/80 border-white/15 text-slate-100'
@@ -70,7 +80,7 @@ export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onM
             style={{ borderRadius: 9999 }}
           >
             <button onClick={() => onMove(-1)} disabled={first} aria-label={t.widgetMoveUp} title={t.widgetMoveUp} className={btn}>
-              <ChevronUp size={16} />
+              <ChevronLeft size={16} />
             </button>
             {sizes.length > 1 && (
               <button
@@ -86,14 +96,14 @@ export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onM
                 ))}
               </button>
             )}
-            {variants && widget.size === WIDGET_TYPES[widget.type].variantSize && (
+            {variants && [].concat(WIDGET_TYPES[widget.type].variantSize).includes(widget.size) && (
               <button
                 onClick={() => onVariant(variants[(variants.indexOf(variant) + 1) % variants.length])}
                 aria-label={`${t.widgetStyle}: ${t[`widgetVariant_${variant}`]}`}
                 title={t.widgetStyle}
                 className={btn}
               >
-                {variant === 'month' ? <CalendarRange size={16} /> : variant === 'week' ? <CalendarDays size={16} /> : variant === 'hourly' ? <Clock size={16} /> : <CalendarDays size={16} />}
+                {variant === 'weather' ? <CloudSun size={16} /> : variant === 'plain' ? <CloudOff size={16} /> : variant === 'month' ? <CalendarRange size={16} /> : variant === 'week' ? <CalendarDays size={16} /> : variant === 'hourly' ? <Clock size={16} /> : <CalendarDays size={16} />}
               </button>
             )}
             {onPage && (
@@ -102,7 +112,7 @@ export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onM
               </button>
             )}
             <button onClick={() => onMove(1)} disabled={last} aria-label={t.widgetMoveDown} title={t.widgetMoveDown} className={btn}>
-              <ChevronDown size={16} />
+              <ChevronRight size={16} />
             </button>
           </div>
         </>
@@ -136,6 +146,27 @@ export function StatusWidget({ size, total, problems, glassClass, surfaceStyle, 
   const color = problems.length === 0 ? 'var(--ok)' : problems.some((p) => !p.warn) ? 'var(--bad)' : 'var(--warn)';
   const R = 22;
   const C = 2 * Math.PI * R;
+  if (size === 'xs') {
+    // XS: one compact row — ring and count.
+    return (
+      <Card glassClass={glassClass} surfaceStyle={surfaceStyle} aria-label={t.widget_status} className="flex flex-col justify-between gap-2" data-size="xs">
+        <Title type="status" text={t.widget_status} />
+        <div className="flex items-center gap-3">
+          <svg width="44" height="44" viewBox="0 0 54 54" className="-rotate-90 shrink-0" aria-hidden>
+            <circle cx="27" cy="27" r={R} fill="none" stroke="currentColor" strokeOpacity="0.12" strokeWidth="7" />
+            <circle cx="27" cy="27" r={R} fill="none" stroke={color} strokeWidth="7" strokeLinecap="round" strokeDasharray={`${C * pct} ${C}`} />
+          </svg>
+          <div className="leading-tight min-w-0">
+            <div className="font-display text-[24px] font-semibold tabular-nums">
+              {ok}
+              <span className="text-[14px] opacity-50">/{total}</span>
+            </div>
+            <div className="text-[11.5px] opacity-60 truncate">{problems.length ? t.statusIssues.replace('{n}', problems.length) : t.statusAllGood}</div>
+          </div>
+        </div>
+      </Card>
+    );
+  }
   return (
     <Card glassClass={glassClass} surfaceStyle={surfaceStyle} aria-label={t.widget_status}>
       <Title type="status" text={t.widget_status} />

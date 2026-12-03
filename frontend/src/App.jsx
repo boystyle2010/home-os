@@ -585,7 +585,58 @@ export default function App() {
   };
   // Home-screen widgets: edited in place (edit mode) and saved right away.
   const widgets = widgetsOf(settings);
-  const pageWidgetsOf = (p) => widgets.filter((w) => Math.min(w.page || 0, pageCount - 1) === p);
+  // ── Drag widgets in edit mode (any direction); the order is saved on release ──
+  const [wDrag, setWDrag] = useState(null); // { id, x, y, offX, offY, w, h, list }
+  const wDragRef = useRef(null);
+  const startWidgetDrag = (e, w) => {
+    if (e.button > 0) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    wDragRef.current = { id: w.id, sx: e.clientX, sy: e.clientY, offX: e.clientX - rect.left, offY: e.clientY - rect.top, w: rect.width, h: rect.height, moved: false, list: widgets };
+  };
+  useEffect(() => {
+    if (!editMode) return undefined;
+    const move = (e) => {
+      const st = wDragRef.current;
+      if (!st) return;
+      if (!st.moved) {
+        if (Math.hypot(e.clientX - st.sx, e.clientY - st.sy) < 8) return;
+        st.moved = true;
+        if (navigator.vibrate) navigator.vibrate(8);
+      }
+      e.preventDefault();
+      const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-widget-id]');
+      const overId = over?.getAttribute('data-widget-id');
+      if (overId && overId !== st.id) {
+        const from = st.list.findIndex((x) => x.id === st.id);
+        const to = st.list.findIndex((x) => x.id === overId);
+        if (from >= 0 && to >= 0 && (st.list[from].page || 0) === (st.list[to].page || 0)) {
+          const next = [...st.list];
+          const [m] = next.splice(from, 1);
+          next.splice(to, 0, m);
+          st.list = next;
+        }
+      }
+      setWDrag({ id: st.id, x: e.clientX, y: e.clientY, offX: st.offX, offY: st.offY, w: st.w, h: st.h, list: st.list });
+    };
+    const up = () => {
+      const st = wDragRef.current;
+      wDragRef.current = null;
+      if (st?.moved) {
+        setWDrag(null);
+        if (st.list.map((x) => x.id).join() !== widgets.map((x) => x.id).join()) setWidgets(st.list);
+      }
+    };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+  }, [editMode, widgets]);
+  const liveWidgets = wDrag ? wDrag.list : widgets;
+  const pageWidgetsOf = (p) => liveWidgets.filter((w) => Math.min(w.page || 0, pageCount - 1) === p);
   const pageIdxs = search.trim() ? [0] : Array.from({ length: pageCount }, (_, i) => i);
   const setWidgets = (next) => saveSettings({ ...savedSettings, widgets: next });
   // Move a widget among the widgets of its own page.
@@ -675,11 +726,12 @@ export default function App() {
               isLight={isLight}
               size={w.size}
               wide={isDesktop}
-              glassClass={glassClass}
-              surfaceStyle={surfaceStyle}
+              glassClass={common.glassClass}
+              surfaceStyle={common.surfaceStyle}
               onFix={shareWeatherFix}
               ready={appsLoaded}
               t={t}
+              showWeather={w.variant !== 'plain'}
             />
           </div>
         );
@@ -690,7 +742,8 @@ export default function App() {
               metrics={metrics}
               runningCount={apps.filter((a) => a.state !== 'exited').length}
               isLight={isLight}
-              surfaceStyle={surfaceStyle}
+              glassClass={common.glassClass}
+              surfaceStyle={common.surfaceStyle}
               t={t}
               fluid
               size={w.size}
@@ -736,7 +789,7 @@ export default function App() {
           />
         );
       case 'weather':
-        return <WeatherWidget size={w.size} variant={w.variant || 'hourly'} settings={settings} t={t} onFix={shareWeatherFix} ready={appsLoaded} />;
+        return <WeatherWidget size={w.size} variant={w.variant || 'hourly'} settings={settings} t={t} onFix={shareWeatherFix} ready={appsLoaded} solid={solid} />;
       case 'updates':
         return (
           <UpdatesWidget
@@ -904,6 +957,8 @@ export default function App() {
                       last={i === pageWidgets.length - 1}
                       onRemove={() => setWidgets(widgets.filter((x) => x.id !== w.id))}
                       onMove={(dir) => moveWidget(w.id, dir)}
+                      onDragStart={(e) => startWidgetDrag(e, w)}
+                      lifted={wDrag?.id === w.id}
                       pageLabel={pageCount > 1 ? t.pageN.replace('{n}', (w.page || 0) + 1) : ''}
                       onPage={pageCount > 1 ? () => setWidgets(widgets.map((x) => (x.id === w.id ? { ...x, page: ((x.page || 0) + 1) % pageCount } : x))) : undefined}
                       onResize={(size) => setWidgets(widgets.map((x) => (x.id === w.id ? { ...x, size } : x)))}
@@ -1136,6 +1191,22 @@ export default function App() {
         </div>
       </main>
 
+      {/* Widget being dragged follows the finger */}
+      {wDrag &&
+        (() => {
+          const w = widgets.find((x) => x.id === wDrag.id);
+          if (!w) return null;
+          return (
+            <div
+              className="fixed z-50 pointer-events-none"
+              style={{ left: wDrag.x - wDrag.offX, top: wDrag.y - wDrag.offY, width: wDrag.w, height: wDrag.h - 20, transform: 'scale(1.04)', filter: 'drop-shadow(0 18px 28px rgba(0,0,0,0.45))' }}
+              aria-hidden
+            >
+              {renderWidget(w)}
+            </div>
+          );
+        })()}
+
       {/* Icon being dragged follows the finger */}
       {drag &&
         (() => {
@@ -1178,7 +1249,9 @@ export default function App() {
         onPage={goPage}
         isLight={isLight}
         t={t}
-        hidden={sheetOpen || showSpotlight || !!activeAppId || (!editMode && search.trim() !== '')}
+        // In edit mode only the page dots show (no Search), like iOS — the jiggling icons
+        // made the auto-hide flicker.
+        hidden={sheetOpen || showSpotlight || !!activeAppId || search.trim() !== '' || (editMode && pageCount < 2)}
       />
       {showSpotlight && (
         <Spotlight

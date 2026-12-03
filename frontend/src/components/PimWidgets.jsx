@@ -138,6 +138,23 @@ export function CalendarWidget({ size, variant = 'date', glassClass, surfaceStyl
   const shell = { glassClass, surfaceStyle, onOpen, label, 'data-cal': `${size}-${size === 'sm' ? variant : 'x'}` };
   const muted = isLight ? 'text-slate-500' : 'text-slate-400';
 
+  // XS: a compact, short tile — weekday + month on top, the big day and the lunar date below.
+  if (size === 'xs') {
+    return (
+      <WidgetShell {...shell} className="p-3.5 flex flex-col justify-between gap-1" data-size="xs">
+        <div className="text-[13px] font-bold leading-none truncate">
+          <span style={{ color: CAL_RED }}>{cap(wdShort)}</span> <span className={muted}>{cap(monShort)}</span>
+        </div>
+        <div className="flex items-end justify-between gap-2">
+          <span className="font-semibold leading-[0.85] tabular-nums tracking-tight text-[52px]" style={{ fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+            {now.getDate()}
+          </span>
+          {lunar && <span className={`text-[14px] font-semibold pb-0.5 ${muted}`}>{lunar}</span>}
+        </div>
+      </WidgetShell>
+    );
+  }
+
   if (size === 'sm' && variant === 'month') {
     return (
       <WidgetShell {...shell} className="@container aspect-square flex flex-col justify-center p-3.5">
@@ -233,7 +250,7 @@ export function NotesWidget({ widget, size, glassClass, surfaceStyle, t, lang, i
 
   const muted = isLight ? 'text-slate-500' : 'text-slate-400';
   const pinned = widget.noteId ? (notes || []).find((n) => n.id === widget.noteId) : null;
-  const list = pinned ? [pinned] : (notes || []).slice(0, size === 'sm' ? 1 : size === 'md' ? 3 : 6);
+  const list = pinned ? [pinned] : (notes || []).slice(0, size === 'sm' || size === 'xs' ? 1 : size === 'md' ? 3 : 6);
   const header = (
     <div className="flex items-center justify-between gap-2">
       <div className="flex items-center gap-1.5 text-[13px] font-bold" style={{ color: NOTES_YELLOW }}>
@@ -263,14 +280,14 @@ export function NotesWidget({ widget, size, glassClass, surfaceStyle, t, lang, i
     );
   }
 
-  if (list.length === 1 || size === 'sm') {
+  if (list.length === 1 || size === 'sm' || size === 'xs') {
     const n = list[0];
     const { title, preview } = noteParts(n.body);
     return (
       <WidgetShell glassClass={glassClass} surfaceStyle={surfaceStyle} onOpen={() => onOpen({ noteId: n.id })} label={`${t.notesApp}: ${title}`} className={`p-3.5 flex flex-col ${size === 'sm' ? 'aspect-square' : ''}`}>
         {header}
-        <div className="mt-1.5 text-[14.5px] font-bold leading-snug line-clamp-2 break-words">{title || t.notesUntitled}</div>
-        <p className={`mt-0.5 text-[13px] leading-snug break-words ${muted} ${size === 'sm' ? 'line-clamp-3' : size === 'md' ? 'line-clamp-3' : 'line-clamp-[10]'}`}>{preview}</p>
+        <div className={`mt-1.5 text-[14.5px] font-bold leading-snug break-words ${size === 'xs' ? 'line-clamp-1' : 'line-clamp-2'}`}>{title || t.notesUntitled}</div>
+        <p className={`mt-0.5 text-[13px] leading-snug break-words ${muted} ${size === 'xs' ? 'line-clamp-1' : size === 'sm' ? 'line-clamp-3' : size === 'md' ? 'line-clamp-3' : 'line-clamp-[10]'}`}>{preview}</p>
         <div className={`mt-auto pt-1 text-[11.5px] font-medium ${muted}`}>{relTime(n.updatedAt, lang)}</div>
       </WidgetShell>
     );

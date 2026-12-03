@@ -29,8 +29,8 @@ function Gauge({ pct, color, isLight }) {
 
 const fmtPct = (v) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
 
-export default function SystemBento({ metrics, runningCount, isLight, surfaceStyle, t, onOpen, fluid = false, size = 'md' }) {
-  const glassClass = isLight ? 'liquid-glass-light border' : 'liquid-glass border';
+export default function SystemBento({ metrics, runningCount, isLight, surfaceStyle, t, onOpen, fluid = false, size = 'md', glassClass: glassOverride }) {
+  const glassClass = glassOverride || (isLight ? 'liquid-glass-light border' : 'liquid-glass border');
   const hasTemp = metrics?.tempC > 0;
 
   const items = [

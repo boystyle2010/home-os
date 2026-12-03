@@ -190,18 +190,18 @@ export function photoWallpaper(settings, base) {
 export const WIDGET_TYPES = {
   // S = small tile, M = full width (phones), L = full width with more detail.
   // Clock: S = small tile, M = the classic clock with the weather beside it (L from 0.7.0 = M).
-  clock: { sizes: ['sm', 'md'], size: 'md', single: true, legacy: { lg: 'md' } },
+  clock: { sizes: ['sm', 'md'], size: 'md', single: true, legacy: { lg: 'md' }, variants: ['weather', 'plain'], variantSize: ['sm', 'md'] },
   // Apple-style weather card: S = now, M = + next hours, L = + next days.
-  weather: { sizes: ['sm', 'md', 'lg'], size: 'md', single: false, variants: ['hourly', 'week'], variantSize: 'md' },
+  weather: { sizes: ['xs', 'sm', 'md', 'lg'], size: 'md', single: false, variants: ['hourly', 'week'], variantSize: 'md' },
   system: { sizes: ['sm', 'md', 'lg'], size: 'md', single: true },
   // Search: S = half width, L = full width (M and L looked the same on phones).
   search: { sizes: ['sm', 'lg'], size: 'lg', single: true, legacy: { md: 'lg' } },
-  status: { sizes: ['sm', 'md'], size: 'sm', single: true },
+  status: { sizes: ['xs', 'sm', 'md'], size: 'sm', single: true },
   // Calendar: S shows the date or the month (variant), M = today + month, L = month + up next.
-  calendar: { sizes: ['sm', 'md', 'lg'], size: 'sm', single: false, variants: ['date', 'month'], variantSize: 'sm' },
+  calendar: { sizes: ['xs', 'sm', 'md', 'lg'], size: 'sm', single: false, variants: ['date', 'month'], variantSize: 'sm' },
   wol: { sizes: ['sm', 'md', 'lg'], size: 'md', single: true },
-  notes: { sizes: ['sm', 'md', 'lg'], size: 'sm', single: false },
-  updates: { sizes: ['sm', 'md', 'lg'], size: 'md', single: true },
+  notes: { sizes: ['xs', 'sm', 'md', 'lg'], size: 'sm', single: false },
+  updates: { sizes: ['xs', 'sm', 'md', 'lg'], size: 'md', single: true },
 };
 
 // The widget list, built from the older show-clock / health / search switches
@@ -223,6 +223,7 @@ export function widgetsOf(settings) {
 }
 
 export const WIDGET_SPAN = {
+  xs: 'col-span-1', // half width, compact height
   sm: 'col-span-1',
   md: 'col-span-2',
   lg: 'col-span-2 md:col-span-4',
