@@ -244,7 +244,7 @@ export function TimerAlert({ timer, onDismiss, lang }) {
   const L = T[lang === 'en' ? 'en' : 'vi'];
   return (
     <div className="fixed inset-x-0 z-[70] flex justify-center px-3 pointer-events-none" style={{ bottom: 'calc(var(--dock-space) + 8px)' }} role="alert" data-timer-alert>
-      <div className="pointer-events-auto w-full max-w-md r-tile bg-[#1c1c1e]/95 backdrop-blur-xl text-white shadow-2xl px-4 py-3 flex items-center gap-3 animate-app-open">
+      <div className="pointer-events-auto w-full max-w-md rounded-[26px] bg-[#1c1c1e]/95 backdrop-blur-xl text-white shadow-2xl px-4 py-3 flex items-center gap-3 animate-app-open">
         <span className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ background: ORANGE }}>
           <Hourglass size={20} />
         </span>
@@ -252,7 +252,7 @@ export function TimerAlert({ timer, onDismiss, lang }) {
           <div className="text-[16px] font-semibold">{L.finished}</div>
           <div className="text-[13.5px] text-white/60 truncate">{timer.label || L.timerLabel}</div>
         </div>
-        <button onClick={onDismiss} className="h-10 px-4 r-control font-semibold text-[15px]" style={{ background: ORANGE, color: '#000' }}>
+        <button onClick={onDismiss} className="h-10 px-4 rounded-full font-semibold text-[15px]" style={{ background: ORANGE, color: '#000' }}>
           {L.dismiss}
         </button>
       </div>
@@ -338,17 +338,17 @@ function Sheet({ title, onClose, onDone, doneLabel, cancelLabel, children, disab
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50" onClick={onClose}>
       <div
-        className="w-full sm:max-w-md max-h-[92dvh] flex flex-col r-sheet-t bg-[#1c1c1e] text-white animate-sheet"
+        className="w-full sm:max-w-md max-h-[92dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-[#1c1c1e] text-white animate-sheet"
         onClick={(e) => e.stopPropagation()}
         style={{ paddingBottom: 'var(--safe-bottom)' }}
       >
         <div className="flex items-center justify-between px-4 h-14 shrink-0">
-          <button onClick={onClose} className="h-9 px-3 r-control bg-white/10 text-[15px]">
+          <button onClick={onClose} className="h-9 px-3 rounded-full bg-white/10 text-[15px]">
             {cancelLabel}
           </button>
           <div className="font-semibold text-[16px] truncate px-2">{title}</div>
           {onDone ? (
-            <button onClick={onDone} disabled={disabled} className="h-9 px-3 r-control text-[15px] font-semibold disabled:opacity-40" style={{ background: ORANGE, color: '#000' }}>
+            <button onClick={onDone} disabled={disabled} className="h-9 px-3 rounded-full text-[15px] font-semibold disabled:opacity-40" style={{ background: ORANGE, color: '#000' }}>
               {doneLabel}
             </button>
           ) : (
@@ -388,7 +388,7 @@ function WorldClock({ state, mutate, now, L, lang, use24h, isLight, editing }) {
         const day = dayDiff < 0 ? L.yesterday : dayDiff > 0 ? L.tomorrow : L.today;
         const h12 = z.h % 12 || 12;
         return (
-          <li key={c.id} ref={sort.ref(c.id)} style={sort.rowStyle(c.id)} className={`flex items-center gap-3 py-3.5 border-b ${line} ${sort.dragging === c.id ? 'bg-white/10 r-inner' : ''}`} data-world-city={c.name}>
+          <li key={c.id} ref={sort.ref(c.id)} style={sort.rowStyle(c.id)} className={`flex items-center gap-3 py-3.5 border-b ${line} ${sort.dragging === c.id ? 'bg-white/10 rounded-xl' : ''}`} data-world-city={c.name}>
             {editing && (
               <button onClick={() => mutate.removeCity(c)} aria-label={L.del} className="w-6 h-6 rounded-full bg-[#ff453a] text-white flex items-center justify-center shrink-0">
                 <Minus size={16} strokeWidth={3} />
@@ -440,7 +440,7 @@ function CityPicker({ onClose, onPick, L, lang }) {
   }, [q, lang]);
   return (
     <Sheet title={L.chooseCity} onClose={onClose} cancelLabel={L.cancel}>
-      <label className="h-10 px-3 r-control bg-white/10 flex items-center gap-2">
+      <label className="h-10 px-3 rounded-xl bg-white/10 flex items-center gap-2">
         {busy ? <Loader2 size={16} className="animate-spin text-white/60" /> : <Search size={16} className="text-white/60" />}
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={L.searchCity} className="flex-1 bg-transparent outline-none text-[16px]" aria-label={L.searchCity} />
       </label>
@@ -474,7 +474,7 @@ function Countdowns({ state, mutate, now, L, lang, isLight, editing, onEdit }) {
     })
     .sort((a, b) => (a.days < 0) - (b.days < 0) || Math.abs(a.days) - Math.abs(b.days));
   if (!items.length) return <p className={`pt-10 text-center text-[15px] ${muted}`}>{L.cdEmpty}</p>;
-  const card = `r-tile backdrop-blur-xl ${isLight ? 'bg-white/70' : 'bg-white/[0.09]'}`;
+  const card = `rounded-[22px] backdrop-blur-xl ${isLight ? 'bg-white/70' : 'bg-white/[0.09]'}`;
   return (
     <ul className="space-y-2.5">
       {items.map(({ c, date, target, days }) => {
@@ -527,7 +527,7 @@ function CountdownSheet({ initial, onClose, onSave, onDelete, L, lang }) {
   const tet = useMemo(() => nextTet(), []);
   const y = new Date().getFullYear();
   const newYear = `${new Date() >= new Date(y, 0, 1) ? y + 1 : y}-01-01`;
-  const field = 'w-full h-11 px-3 r-control bg-white/10 outline-none text-[16px] [color-scheme:dark]';
+  const field = 'w-full h-11 px-3 rounded-xl bg-white/10 outline-none text-[16px] [color-scheme:dark]';
   const valid = c.title.trim() && /^\d{4}-\d{2}-\d{2}$/.test(c.date);
   return (
     <Sheet title={initial ? c.title || L.countdown : L.cdNew} onClose={onClose} onDone={() => valid && onSave(c)} disabled={!valid} doneLabel={L.save} cancelLabel={L.cancel}>
@@ -541,7 +541,7 @@ function CountdownSheet({ initial, onClose, onSave, onDelete, L, lang }) {
             ]
               .filter(Boolean)
               .map((p) => (
-                <button key={p.title} onClick={() => setC({ ...c, ...p })} className="h-9 px-3 r-control bg-white/10 text-[14px]">
+                <button key={p.title} onClick={() => setC({ ...c, ...p })} className="h-9 px-3 rounded-full bg-white/10 text-[14px]">
                   {p.title}
                 </button>
               ))}
@@ -563,7 +563,7 @@ function CountdownSheet({ initial, onClose, onSave, onDelete, L, lang }) {
             <input type="time" value={c.time} onChange={(e) => setC({ ...c, time: e.target.value })} className={field} />
           </label>
         </div>
-        <button onClick={() => setC({ ...c, yearly: !c.yearly })} className="w-full h-11 px-3 r-control bg-white/10 flex items-center justify-between text-[16px]" role="switch" aria-checked={c.yearly}>
+        <button onClick={() => setC({ ...c, yearly: !c.yearly })} className="w-full h-11 px-3 rounded-xl bg-white/10 flex items-center justify-between text-[16px]" role="switch" aria-checked={c.yearly}>
           {L.yearly}
           <span className={`w-12 h-7 rounded-full p-0.5 transition-colors ${c.yearly ? 'bg-[#30d158]' : 'bg-white/20'}`}>
             <span className={`block w-6 h-6 rounded-full bg-white transition-transform ${c.yearly ? 'translate-x-5' : ''}`} />
@@ -584,7 +584,7 @@ function CountdownSheet({ initial, onClose, onSave, onDelete, L, lang }) {
           </div>
         </div>
         {initial && (
-          <button onClick={onDelete} className="w-full h-11 r-control bg-white/10 text-[#ff453a] text-[16px] flex items-center justify-center gap-2">
+          <button onClick={onDelete} className="w-full h-11 rounded-xl bg-white/10 text-[#ff453a] text-[16px] flex items-center justify-center gap-2">
             <Trash2 size={16} /> {L.del}
           </button>
         )}
@@ -706,14 +706,14 @@ function Timers({ state, mutate, now, L, isLight }) {
   const [label, setLabel] = useState('');
   const dur = (h * 3600 + m * 60 + s) * 1000;
   const muted = isLight ? 'text-slate-500' : 'text-white/55';
-  const card = `r-tile backdrop-blur-xl ${isLight ? 'bg-white/70' : 'bg-white/[0.09]'}`;
+  const card = `rounded-[22px] backdrop-blur-xl ${isLight ? 'bg-white/70' : 'bg-white/[0.09]'}`;
   const start = (ms, lab) => mutate.addTimer({ label: lab || '', durationMs: ms, endsAt: now + ms, remainingMs: 0 });
   const left = (t) => (t.endsAt > 0 ? t.endsAt - now : t.remainingMs || t.durationMs);
   const presets = [1, 3, 5, 10, 15, 30].map((x) => x * 60000);
   return (
     <div>
-      <div className="relative r-tile bg-black/35 backdrop-blur-xl px-2">
-        <div className="absolute inset-x-2 top-1/2 -translate-y-1/2 h-9 r-inner bg-white/12 pointer-events-none" aria-hidden />
+      <div className="relative rounded-[22px] bg-black/35 backdrop-blur-xl px-2">
+        <div className="absolute inset-x-2 top-1/2 -translate-y-1/2 h-9 rounded-xl bg-white/12 pointer-events-none" aria-hidden />
         <div className="relative flex">
           <Wheel value={h} max={23} onChange={setH} unit={L.hours} />
           <Wheel value={m} max={59} onChange={setM} unit={L.min} />
@@ -919,7 +919,7 @@ export default function ClockApp({ onClose, lang, isLight, use24h, wallpaper }) 
 
         {/* Floating tab bar (iOS 26) */}
         <nav className="absolute bottom-0 inset-x-0 z-20 flex justify-center px-safe [--gutter:16px] pointer-events-none" style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)' }}>
-          <div className="ios-glass-btn pointer-events-auto w-full max-w-md h-[64px] r-control flex items-center p-1" role="tablist">
+          <div className="ios-glass-btn pointer-events-auto w-full max-w-md h-[64px] rounded-full flex items-center p-1" role="tablist">
             {TABS.map(({ id, Icon }) => {
               const on = tab === id;
               return (
@@ -929,7 +929,7 @@ export default function ClockApp({ onClose, lang, isLight, use24h, wallpaper }) 
                   aria-selected={on}
                   onClick={() => setTab(id)}
                   data-clock-tab={id}
-                  className={`flex-1 h-full r-inner flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${on ? 'bg-white/14' : ''}`}
+                  className={`flex-1 h-full rounded-full flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${on ? 'bg-white/14' : ''}`}
                   style={{ color: on ? ORANGE : 'rgba(255,255,255,0.85)' }}
                 >
                   <Icon size={22} />

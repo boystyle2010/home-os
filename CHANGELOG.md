@@ -17,7 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **Weather app has a glass look:** cards, the place list, the search field and the buttons are frosted glass with a light rim.
-- **The corner style (Settings → Appearance) now reaches inside Clock, Weather, Calendar and Notes:** search fields, buttons, segmented tabs, cards and sheets follow *Rounded*, *Soft* or *Square* like the rest of Home OS (round things such as day circles, colour dots and the play buttons stay round).
 
 ### Fixed
 - **Timer sound on iPhone:** the in-page chime now unlocks audio on every tap until it works (iOS needs touchend / click, and re-locks after the app was in the background), plays with the silent switch on (audio session `playback`, Safari 17+) and repeats every 3 s for up to a minute until *Stop*. (iOS Safari has no vibration API — the Bark alarm covers vibration.)

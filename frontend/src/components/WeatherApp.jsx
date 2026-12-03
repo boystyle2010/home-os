@@ -117,7 +117,7 @@ function Compass({ deg, speed, unit, dirs }) {
 
 function Card({ icon: Icon, title, children, className = '', right }) {
   return (
-    <section className={`wx-app-card r-tile p-4 ${className}`}>
+    <section className={`wx-app-card rounded-[24px] p-4 ${className}`}>
       {title && (
         <div className="flex items-center gap-1.5 text-[12.5px] font-semibold uppercase tracking-wide text-white/60 mb-2">
           {Icon && <Icon size={14} />}
@@ -242,13 +242,13 @@ function WeatherAppInner({ settings, onClose, onFix, onLocate, onPlaces, store, 
                 <Card
                   title={summary(weather, lang)}
                   right={
-                    <div className="flex items-center gap-0.5 r-control wx-glass-inset p-0.5 normal-case tracking-normal" role="tablist">
+                    <div className="flex items-center gap-0.5 rounded-full wx-glass-inset p-0.5 normal-case tracking-normal" role="tablist">
                       {[
                         ['temp', CloudSun],
                         ['rain', Droplets],
                         ['wind', Wind],
                       ].map(([id, Icon]) => (
-                        <button key={id} role="tab" aria-selected={tab === id} aria-label={L[id]} onClick={() => setTab(id)} className={`w-9 h-7 r-inner flex items-center justify-center ${tab === id ? 'wx-glass text-white' : 'text-white/60'}`}>
+                        <button key={id} role="tab" aria-selected={tab === id} aria-label={L[id]} onClick={() => setTab(id)} className={`w-9 h-7 rounded-full flex items-center justify-center ${tab === id ? 'wx-glass text-white' : 'text-white/60'}`}>
                           <Icon size={15} />
                         </button>
                       ))}
@@ -418,7 +418,7 @@ function WeatherAppInner({ settings, onClose, onFix, onLocate, onPlaces, store, 
       {/* Floating glass buttons, like the iOS Weather bottom bar: back · locate · places. */}
       {dots && dots.count > 1 && (
         <div
-          className="absolute left-1/2 -translate-x-1/2 z-20 flex items-center gap-[7px] px-3 h-7 r-control wx-glass pointer-events-none"
+          className="absolute left-1/2 -translate-x-1/2 z-20 flex items-center gap-[7px] px-3 h-7 rounded-full wx-glass pointer-events-none"
           style={{ bottom: 'calc(var(--safe-bottom) + 76px)' }}
           data-weather-dots
           aria-label={`${dots.index + 1} / ${dots.count}`}
@@ -433,19 +433,19 @@ function WeatherAppInner({ settings, onClose, onFix, onLocate, onPlaces, store, 
         </div>
       )}
       <div className="absolute bottom-0 inset-x-0 z-20 flex items-center justify-between px-safe [--gutter:18px] pointer-events-none" style={{ paddingBottom: 'calc(var(--safe-bottom) + 14px)' }}>
-        <button onClick={onClose} aria-label={L.back} className="wx-glass pointer-events-auto w-12 h-12 r-control flex items-center justify-center">
+        <button onClick={onClose} aria-label={L.back} className="wx-glass pointer-events-auto w-12 h-12 rounded-full flex items-center justify-center">
           <ChevronLeft size={24} />
         </button>
         <button
           onClick={onLocate}
           aria-label={L.locate}
           data-weather-locate
-          className="wx-glass pointer-events-auto absolute left-1/2 -translate-x-1/2 w-14 h-12 r-control flex items-center justify-center"
+          className="wx-glass pointer-events-auto absolute left-1/2 -translate-x-1/2 w-14 h-12 rounded-full flex items-center justify-center"
           style={{ bottom: 'calc(var(--safe-bottom) + 14px)' }}
         >
           <Navigation size={20} className={place ? '' : 'fill-current'} />
         </button>
-        <button onClick={onPlaces} aria-label={L.places} data-weather-list className="wx-glass pointer-events-auto w-12 h-12 r-control flex items-center justify-center">
+        <button onClick={onPlaces} aria-label={L.places} data-weather-list className="wx-glass pointer-events-auto w-12 h-12 rounded-full flex items-center justify-center">
           <List size={21} />
         </button>
       </div>

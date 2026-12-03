@@ -88,7 +88,7 @@ world clocks can't be reordered, widget drag is hard; Weather can't swipe betwee
 - Next: owner tests on iPhone + merges OmniDrive branch (its bot bumps the version on `main`); then
   OmniDrive embed mode (back button, theme), SSO Home OS ↔ AppManager / OmniDrive, remaining B/B2 items.
 
-- Corner style inside the built-in apps: use the classes `r-control` (fields / buttons / tab bars), `r-inner` (segment inside a control), `r-tile` (cards / list groups), `r-sheet` (dialogs) and `r-sheet-t` (bottom sheet: top corners on phones, all corners from `sm`) instead of fixed `rounded-[..]`. Keep `rounded-full` only for things that must stay round (day circles, colour dots, toggles, red delete dots, big timer buttons).
+- Corner style inside the built-in apps was tried and **reverted** (owner 2026-12-03: the square look inside Clock / Weather / Calendar / Notes was ugly). The apps keep their own fixed iOS radii whatever Settings → Appearance says; don't bring it back without asking.
 - Weather glass: `.wx-app-card`, `.wx-glass`, `.wx-glass-inset`, `.wx-place-card`, `.wx-search` in `index.css`. Bottom bar = back · locate (`data-weather-locate`, centred) · list; page dots float above it.
 - OmniDrive (repo omnidrive-pro-docker): footer.html strips the Home OS proxy prefix `/proxy/<id>` (from `window.__homeosShim`) from the title / breadcrumbs, same as the Home Assistant ingress prefix.
 

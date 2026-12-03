@@ -551,6 +551,3 @@ button.wx-glass:active { transform: scale(0.94); }
 @keyframes clock-icon-sec { to { transform: rotate(360deg); } }
 .clock-icon-sec { animation: clock-icon-sec 60s linear infinite; }
 
-/* Bottom sheet on phones (top corners only), full card on wider screens. */
-.r-sheet-t { border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; }
-@media (min-width: 640px) { .r-sheet-t { border-radius: var(--radius-sheet); } }
