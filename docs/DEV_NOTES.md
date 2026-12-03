@@ -87,6 +87,13 @@ bugs in 0.8.0* — no new features. Everything new goes to 0.9.0.
     is needed. Opening HA's own URL directly in the iframe only works when HA allows framing
     (`http: use_x_frame_options: false` in HA's `configuration.yaml`) — the settings page should
     explain that.
+  - Owner's info (2026-12-03): **Home Assistant already works fine as its own PWA on the owner's
+    iPhone** (HA added to the home screen, top-level page). So HA itself, its login and WebSocket are
+    fine on that phone; what's new in 0.9.0 is only showing it *inside* the Home OS window. Inside an
+    iframe the differences are: framing must be allowed (XFO / CSP), and iOS partitions storage of a
+    cross-site iframe, so HA will ask to log in once inside Home OS (its own PWA login isn't shared)
+    unless HA is served same-origin through Home OS. Don't navigate the Home OS PWA itself to HA's URL
+    as a fallback: iOS then shows the out-of-scope Safari bar (the owner wants no address bar).
   - Login: HA has its own login (long-lived tokens / trusted networks). Iframe login on iPhone
     PWA must work (cookies → HA uses localStorage tokens, so same-origin matters).
   - Address check: test button (`GET /api/` with no token answers 401 = reachable HA).
