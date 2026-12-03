@@ -5,7 +5,7 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 ## Current state
 
-- Latest release: **0.7.5** (bottom search sheet, Calendar/Notes on the wallpaper with progressive blur, fixed pages removed); before: **0.7.4** (iOS-style Calendar / Notes apps); before: **0.7.3** (Settings split into smaller pages); 0.7.2 (widget background Glass/Solid, iOS month widget); before: **0.7.1** (2026-12-02: classic clock + weather, versioned icons, iOS-sized small calendar). Before: 0.7.0.
+- Latest release: **0.7.6** (2026-12-03: Weather app + server weather API `/api/weather` (+ `/air`), XS widgets, drag widgets, clock without weather, solid widget background everywhere except Weather). Before: 0.7.5 (bottom search sheet, apps on the wallpaper), 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
 - Previous notes: latest was **0.6.3** (widgets you can edit + gallery, Running → Recent,
   PWA cache fixes). Previous: 0.6.2, 0.6.1, 0.6.0, 0.5.x.
 - `main` is the release branch. Work happens on a feature branch, is pushed,
@@ -62,7 +62,7 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 ## ⏭️ 0.8.0 backlog — everything left over from 0.7.x (written 2026-12-02)
 
-State: **Home OS 0.7.4** and **AppManager Pro 0.28.1** are released; `main` = released code.
+State: **Home OS 0.7.6** and **AppManager Pro 0.28.1** are released; `main` = released code.
 The owner decided: every remaining bug / gap below moves to **0.8.0**. Start the 0.8
 session by asking the owner which of these they saw on the iPhone, then fix those first,
 then the 0.8 feature (OmniDrive Pro as a core app, see further down).
@@ -96,6 +96,22 @@ then the 0.8 feature (OmniDrive Pro as a core app, see further down).
   (Safari kept old SVGs before 0.7.1).
 - Clock widget: sizes S / M only (old L maps to M via `legacy`); the forecast card lives in the
   separate Weather widget.
+
+### B2. Added after 0.7.4 — check / finish in 0.8.0
+- **Weather app** (`WeatherApp.jsx`) and the server weather API (`internal/weather`, routes in
+  `cmd/server/main.go`): never tested against the real Open-Meteo (the sandbox blocks it) — check on
+  the owner's server that `/api/weather` and `/api/weather/air` answer, that the X-Weather-Stale
+  fallback works, and units in °F (wind mph, rain inches). No precipitation radar map yet (owner's
+  iOS screenshots show one: needs a map/tile source). Refresh button re-mounts the app.
+- Weather widget always keeps its sky colours (owner: "đặc trưng") — never apply the solid
+  background to it.
+- XS widget size (status, calendar, notes, weather, updates), widget drag in edit mode
+  (`startWidgetDrag` in `App.jsx`, only within one page), clock variant `plain` (centred), Search
+  sheet at the bottom (closes on empty tap, keyboard offset via `visualViewport`), Calendar/Notes on
+  the wallpaper (`AppScreen` dim gradient + `.ios-top-blur` starting at `--base`). All only tested in
+  Playwright — ask the owner how they behave on the iPhone (finger drag, keyboard, status bar).
+- Ideas the owner liked but not done: precipitation map, moonrise time, weather "averages" tile,
+  dragging a widget to another page, dragging apps into the dock.
 
 ### C. 0.8.0 feature plan (unchanged)
 - OmniDrive Pro as a core *Files* app (token API, deep links, storage widget, file picker,

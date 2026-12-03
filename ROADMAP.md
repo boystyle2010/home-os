@@ -7,7 +7,7 @@ Hand-off notes for the next work session (state, release steps, rules, 0.7 plan)
 ## Next release (0.8.0)
 
 - First: every leftover bug / untested item from 0.7.x — list in [`docs/DEV_NOTES.md` → 0.8.0 backlog](docs/DEV_NOTES.md).
-- Then: OmniDrive Pro as a core *Files* app, SSO between the Home OS apps, calendar reminders, more widgets.
+- Then: Weather polish (real-data check, precipitation map), OmniDrive Pro as a core *Files* app, SSO between the Home OS apps, calendar reminders, more widgets.
 
 ## Shipped in 0.7.0
 

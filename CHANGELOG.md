@@ -5,7 +5,7 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.7.6] - 2026-12-03
 
 ### Added
 - **Weather app** (iOS Weather style): tap the Weather widget or the new *Weather* app icon (widget gallery → App icons). A sky that follows the weather with its effects, a big header that collapses while scrolling, hourly conditions with *Temperature / Rain / Wind* tabs (24 h), the 10-day forecast with temperature bars and rain chances, air quality (US AQI, PM2.5, PM10), a wind compass with gusts and direction, the moon phase (illumination, next full moon) and tiles for sunrise / sunset, UV, feels-like, precipitation, visibility, humidity / dew point and pressure.
