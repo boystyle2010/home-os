@@ -19,6 +19,7 @@ import {
   Search,
   StickyNote,
   HardDrive,
+  Hourglass,
   X,
 } from 'lucide-react';
 import { WIDGET_TYPES } from '../constants';
@@ -35,6 +36,7 @@ export const WIDGET_META = {
   notes: { Icon: StickyNote, color: '#facc15' },
   updates: { Icon: ArrowUpCircle, color: '#38bdf8' },
   storage: { Icon: HardDrive, color: '#38bdf8' },
+  timer: { Icon: Hourglass, color: '#ff9f0a' },
 };
 
 const SIZE_LABEL = { xs: 'XS', sm: 'S', md: 'M', lg: 'L' };
@@ -334,6 +336,12 @@ export function WidgetGallery({ widgets, onAdd, onAddIcon, iconsAdded = {}, rend
                   <span className="flex flex-col gap-1.5 shrink-0">
                     {addBtn(t.widgetVariant_hourly, () => onAdd('weather', { variant: 'hourly' }), false, `${t.addWidget}: ${t.widget_weather} ${t.widgetVariant_hourly}`)}
                     {addBtn(t.widgetVariant_week, () => onAdd('weather', { variant: 'week' }), false, `${t.addWidget}: ${t.widget_weather} ${t.widgetVariant_week}`)}
+                  </span>
+                ) : type === 'timer' ? (
+                  <span className="flex flex-col gap-1.5 shrink-0">
+                    {['timer', 'stopwatch', 'countdown'].map((v) => (
+                      <span key={v}>{addBtn(t[`widgetVariant_${v}`], () => onAdd('timer', { variant: v }), false, `${t.addWidget}: ${t[`widgetVariant_${v}`]}`)}</span>
+                    ))}
                   </span>
                 ) : type === 'calendar' ? (
                   <span className="flex flex-col gap-1.5 shrink-0">

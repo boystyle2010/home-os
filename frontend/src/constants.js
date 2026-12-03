@@ -203,6 +203,7 @@ export const WIDGET_TYPES = {
   notes: { sizes: ['xs', 'sm', 'md', 'lg'], size: 'sm', single: false, freeHeight: true },
   updates: { sizes: ['xs', 'sm', 'md', 'lg'], size: 'md', single: true, freeHeight: true },
   storage: { sizes: ['xs', 'sm', 'md', 'lg'], size: 'md', single: true },
+  timer: { sizes: ['xs', 'sm', 'md'], size: 'sm', single: false, variants: ['timer', 'stopwatch', 'countdown'], variantSize: ['xs', 'sm', 'md'] },
 };
 
 // The widget list, built from the older show-clock / health / search switches

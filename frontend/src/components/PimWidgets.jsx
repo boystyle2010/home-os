@@ -40,7 +40,7 @@ export function weekdayHeads(lang, style = 'narrow') {
 
 const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
 
-function WidgetShell({ glassClass, surfaceStyle, className = '', onOpen, label, children, ...rest }) {
+export function WidgetShell({ glassClass, surfaceStyle, className = '', onOpen, label, children, ...rest }) {
   return (
     <section
       role={onOpen ? 'button' : undefined}

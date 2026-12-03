@@ -36,6 +36,7 @@ import { CalendarApp, NotesApp } from './components/BuiltinApps';
 import { AppDock, NavMenu, SearchPill, Spotlight } from './components/HomeDock';
 import { UpdatesWidget, amAppOf, loadAppManager as loadAppManagerNow, useAppManager } from './components/AppManagerUI';
 import { StorageWidget } from './components/OmniDriveUI';
+import { ClockToolsWidget } from './components/ClockWidgets';
 
 function useMediaQuery(query) {
   const get = () => typeof window !== 'undefined' && window.matchMedia(query).matches;
@@ -855,6 +856,15 @@ export default function App() {
             }}
           />
         );
+      case 'timer':
+        return (
+          <ClockToolsWidget
+            {...common}
+            size={w.size}
+            variant={w.variant || 'timer'}
+            onOpen={editMode ? undefined : () => setBuiltin({ kind: 'clock', tab: { timer: 'timers', stopwatch: 'stopwatch', countdown: 'countdown' }[w.variant || 'timer'] })}
+          />
+        );
       case 'storage':
         return <StorageWidget {...common} lang={settings.lang} onOpen={editMode ? undefined : openFiles} />;
       case 'wol':
@@ -1653,7 +1663,7 @@ export default function App() {
           onToggleLunar={() => saveSettings({ ...savedSettingsRef.current, calLunar: settings.calLunar === false })}
         />
       )}
-      {builtin?.kind === 'clock' && <ClockApp wallpaper={currentWallpaper} onClose={() => setBuiltin(null)} lang={settings.lang} use24h={!!settings.use24h} />}
+      {builtin?.kind === 'clock' && <ClockApp initialTab={builtin.tab} wallpaper={currentWallpaper} onClose={() => setBuiltin(null)} lang={settings.lang} use24h={!!settings.use24h} />}
       <TimerAlert timer={timerAlerts.done} onDismiss={timerAlerts.dismiss} lang={settings.lang} />
       {builtin?.kind === 'weather' && <WeatherApp settings={settings} onSettings={saveSettings} onClose={() => setBuiltin(null)} onFix={shareWeatherFix} />}
       {builtin?.kind === 'notes' && <NotesApp wallpaper={currentWallpaper} onClose={() => setBuiltin(null)} t={t} lang={settings.lang} isLight={isLight} initial={builtin} />}

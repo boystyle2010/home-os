@@ -75,16 +75,19 @@ export function useClockState() {
     load();
     const id = setInterval(() => !document.hidden && load(), 15000);
     const wake = () => !document.hidden && load();
+    const changed = () => setTimeout(load, 300);
     document.addEventListener('visibilitychange', wake);
+    window.addEventListener('homeos:clock-changed', changed);
     return () => {
       clearInterval(id);
       document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('homeos:clock-changed', changed);
     };
   }, [load]);
   return { state, setState, skew, reload: load, pending };
 }
 
-function useNow(skew, fast) {
+export function useNow(skew, fast) {
   const [now, setNow] = useState(() => Date.now() + skew);
   useEffect(() => {
     let raf = 0;
@@ -263,7 +266,7 @@ export function TimerAlert({ timer, onDismiss, lang }) {
 // ── Helpers ──────────────────────────────────────────────────────────────
 
 const pad = (n) => String(n).padStart(2, '0');
-function fmtDur(ms, centis = false) {
+export function fmtDur(ms, centis = false) {
   const total = Math.max(0, ms);
   const h = Math.floor(total / 3600000);
   const m = Math.floor((total % 3600000) / 60000);
@@ -282,10 +285,10 @@ function zoned(ms, tz) {
   return { y: +parts.year, mo: +parts.month, d: +parts.day, h: +parts.hour % 24, mi: +parts.minute };
 }
 
-const dayIndex = (y, m, d) => Math.round(Date.UTC(y, m - 1, d) / 86400000);
+export const dayIndex = (y, m, d) => Math.round(Date.UTC(y, m - 1, d) / 86400000);
 
 // Next date (yyyy-mm-dd) of a yearly countdown, from `today` (a local Date).
-function nextDate(cd, today) {
+export function nextDate(cd, today) {
   if (!cd.yearly) return cd.date;
   const [, m, d] = cd.date.split('-').map(Number);
   const y = today.getFullYear();
@@ -794,9 +797,10 @@ const TABS = [
   { id: 'timers', Icon: Hourglass },
 ];
 
-export default function ClockApp({ onClose, lang, isLight, use24h, wallpaper }) {
+export default function ClockApp({ onClose, lang, isLight, use24h, wallpaper, initialTab }) {
   const L = T[lang === 'en' ? 'en' : 'vi'];
   const [tab, setTab] = useState(() => {
+    if (initialTab) return initialTab;
     try {
       return localStorage.getItem('homeos_clock_tab') || 'world';
     } catch {
@@ -831,6 +835,7 @@ export default function ClockApp({ onClose, lang, isLight, use24h, wallpaper }) 
         if (pending.current === 0) {
           reload();
           window.dispatchEvent(new Event('homeos:clock'));
+          window.dispatchEvent(new Event('homeos:clock-changed'));
         }
       });
   };
