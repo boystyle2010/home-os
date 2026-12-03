@@ -351,6 +351,17 @@ export function BuiltinAppIcon({ kind, size = 'xl', lang, isLight }) {
   const style = responsive ? undefined : { width: px, height: px };
   const face = isLight ? '#ffffff' : '#1c1c1e';
   const ink = isLight ? '#111' : '#fff';
+  if (kind === 'weather') {
+    // Weather app icon: blue sky gradient with a sun and a white cloud (iOS-like).
+    return (
+      <div className={`${responsive} ios-squircle relative shrink-0 overflow-hidden shadow-[0_6px_16px_rgba(0,0,0,0.28)]`} style={{ ...style, background: 'linear-gradient(160deg,#4fb3ff 0%,#1f6fe0 100%)' }} data-builtin-icon="weather">
+        <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full" aria-hidden>
+          <circle cx="62" cy="36" r="17" fill="#ffd60a" />
+          <path d="M27 76h40a14 14 0 0 0 1.5-27.9A20 20 0 0 0 30.4 50 13 13 0 0 0 27 76Z" fill="#fff" />
+        </svg>
+      </div>
+    );
+  }
   if (kind === 'calendar') {
     const wd = new Intl.DateTimeFormat(localeOf(lang), { weekday: 'short' }).format(now).replace('.', '');
     return (

@@ -325,14 +325,14 @@ export function WidgetGallery({ widgets, onAdd, onAddIcon, iconsAdded = {}, rend
             {heading(t.galleryIcons)}
             <p className={`px-1 mt-1 text-[12.5px] leading-snug ${muted}`}>{t.galleryIconsHelp}</p>
             <ul className="mt-2 space-y-2">
-              {['calendar', 'notes'].map((kind) => (
+              {['calendar', 'notes', 'weather'].map((kind) => (
                 <li key={kind} className={row} data-gallery-icon={kind}>
                   <span className="w-11 h-11 flex items-center justify-center shrink-0 [&>*]:!w-11 [&>*]:!h-11">{renderIcon(kind)}</span>
                   <span className="flex-1 min-w-0">
-                    <span className="block text-[15px] font-semibold">{kind === 'notes' ? t.notesApp : t.calendarApp}</span>
-                    <span className={`block text-[12.5px] leading-snug ${muted}`}>{kind === 'notes' ? t.iconDesc_notes : t.iconDesc_calendar}</span>
+                    <span className="block text-[15px] font-semibold">{t[`${kind}App`]}</span>
+                    <span className={`block text-[12.5px] leading-snug ${muted}`}>{t[`iconDesc_${kind}`]}</span>
                   </span>
-                  {addBtn(iconsAdded[kind] ? t.widgetAdded : t.add, () => onAddIcon(kind), iconsAdded[kind], `${t.add}: ${kind === 'notes' ? t.notesApp : t.calendarApp}`)}
+                  {addBtn(iconsAdded[kind] ? t.widgetAdded : t.add, () => onAddIcon(kind), iconsAdded[kind], `${t.add}: ${t[`${kind}App`]}`)}
                 </li>
               ))}
             </ul>

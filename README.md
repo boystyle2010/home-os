@@ -65,6 +65,7 @@ It is a single ~11 MB Go binary with the React UI embedded, stores everything in
 - **Navigation bar**: the classic Home / Recent / Discover / Settings tabs, a floating button, or an **iOS-style dock with your own app icons**.
 
 **Built-in apps** *(0.7)*
+- **Weather** — iOS-style weather app: hourly (temperature / rain / wind), 10 days, air quality, wind compass, moon phase, sunrise, UV, feels-like, precipitation, visibility, humidity and pressure; data from Open-Meteo through the Home OS server (cached).
 - **Calendar** — month view with lunar dates and the lunar year, events with time, location, colour and repeats (daily … yearly, and *every lunar year* for anniversaries).
 - **Notes** — pinned notes, search, saves while you type.
 - Both can sit in the app grid as icons (a live calendar icon shows today's date) and are included in the backup.
@@ -278,6 +279,7 @@ All endpoints except health and auth require a session when a PIN is set.
 | `POST` | `/api/wol/{id}` | Wake a saved device |
 | `GET` | `/api/icons/search?q=` | Search the icon library |
 | `POST` | `/api/icons/favicon` · `/api/icons/upload` · `/api/wallpaper` | Fetch an app's favicon, upload an icon, upload a wallpaper photo |
+| `GET` | `/api/weather?lat=&lon=&unit=c\|f` · `/api/weather/air?lat=&lon=` | Forecast / air quality from Open-Meteo, cached on the server (10 min) |
 | `GET` / `POST` | `/api/calendar/events` | List / create calendar events |
 | `PUT` / `DELETE` | `/api/calendar/events/{id}` | Update / delete an event |
 | `GET` / `POST` | `/api/notes` | List / create notes |

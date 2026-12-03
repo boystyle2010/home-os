@@ -19,6 +19,7 @@ import { translations } from './i18n';
 import AppIcon from './components/AppIcon';
 import ClockWidget from './components/ClockWidget';
 import WeatherWidget from './components/WeatherWidget';
+import WeatherApp from './components/WeatherApp';
 import ProBadge from './components/ProBadge';
 import DiscoveryModal from './components/DiscoveryModal';
 import EditAppSheet from './components/EditAppSheet';
@@ -393,7 +394,7 @@ export default function App() {
     }
     rememberRecent(app.id);
     if (app.openMode === 'builtin') {
-      setBuiltin({ kind: app.id === 'hos-notes' ? 'notes' : 'calendar' });
+      setBuiltin({ kind: app.id.slice(4) }); // hos-calendar / hos-notes / hos-weather
       setShowSwitcher(false);
       return;
     }
@@ -659,12 +660,12 @@ export default function App() {
   };
   // Calendar / Notes as icons in the app grid (built-in apps).
   const addBuiltinIcon = async (kind) => {
-    const id = kind === 'notes' ? 'hos-notes' : 'hos-calendar';
+    const id = `hos-${kind}`;
     if (!apps.some((a) => a.id === id)) {
       await fetch('/api/apps', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, name: kind === 'notes' ? t.notesApp : t.calendarApp, icon: `builtin:${kind}`, openMode: 'builtin', groupName: 'Home OS', sortOrder: apps.length }),
+        body: JSON.stringify({ id, name: builtinName(kind), icon: `builtin:${kind}`, openMode: 'builtin', groupName: 'Home OS', sortOrder: apps.length }),
       }).catch(() => {});
       loadAll();
     }
@@ -692,11 +693,12 @@ export default function App() {
   };
   const renderAppIcon = (app, size) =>
     app.openMode === 'builtin' ? (
-      <BuiltinAppIcon kind={app.id === 'hos-notes' ? 'notes' : 'calendar'} size={size} lang={settings.lang} isLight={isLight} />
+      <BuiltinAppIcon kind={app.id.slice(4)} size={size} lang={settings.lang} isLight={isLight} />
     ) : (
       <AppIcon name={app.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size={size} />
     );
-  const appLabel = (app) => (app.id === 'hos-calendar' ? t.calendarApp : app.id === 'hos-notes' ? t.notesApp : app.name);
+  const builtinName = (kind) => (kind === 'notes' ? t.notesApp : kind === 'weather' ? t.weatherApp : t.calendarApp);
+  const appLabel = (app) => (app.openMode === 'builtin' && app.id.startsWith('hos-') ? builtinName(app.id.slice(4)) : app.name);
   // A GPS position found on one address (e.g. Cloudflare, HTTPS) is shared
   // through the settings, so the LAN address (http, no GPS) shows the same place.
   const shareWeatherFix = (fix) => {
@@ -789,7 +791,7 @@ export default function App() {
           />
         );
       case 'weather':
-        return <WeatherWidget size={w.size} variant={w.variant || 'hourly'} settings={settings} t={t} onFix={shareWeatherFix} ready={appsLoaded} solid={solid} />;
+        return <WeatherWidget size={w.size} variant={w.variant || 'hourly'} settings={settings} t={t} onFix={shareWeatherFix} ready={appsLoaded} onOpen={editMode ? undefined : () => setBuiltin({ kind: 'weather' })} />;
       case 'updates':
         return (
           <UpdatesWidget
@@ -1576,7 +1578,7 @@ export default function App() {
           widgets={widgets}
           onAdd={addWidget}
           onAddIcon={addBuiltinIcon}
-          iconsAdded={{ calendar: apps.some((a) => a.id === 'hos-calendar'), notes: apps.some((a) => a.id === 'hos-notes') }}
+          iconsAdded={{ calendar: apps.some((a) => a.id === 'hos-calendar'), notes: apps.some((a) => a.id === 'hos-notes'), weather: apps.some((a) => a.id === 'hos-weather') }}
           renderIcon={(kind) => <BuiltinAppIcon kind={kind} size="md" lang={settings.lang} isLight={isLight} />}
           onClose={() => setShowGallery(false)}
           t={t}
@@ -1598,6 +1600,7 @@ export default function App() {
           onToggleLunar={() => saveSettings({ ...savedSettingsRef.current, calLunar: settings.calLunar === false })}
         />
       )}
+      {builtin?.kind === 'weather' && <WeatherApp settings={settings} onClose={() => setBuiltin(null)} onFix={shareWeatherFix} />}
       {builtin?.kind === 'notes' && <NotesApp wallpaper={currentWallpaper} onClose={() => setBuiltin(null)} t={t} lang={settings.lang} isLight={isLight} initial={builtin} />}
 
       {showHistory && (

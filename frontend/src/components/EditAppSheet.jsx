@@ -57,7 +57,7 @@ export default function EditAppSheet({ app, health, appManagerUrl, onOpenManager
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {builtin ? (
-              <BuiltinAppIcon kind={app.id === 'hos-notes' ? 'notes' : 'calendar'} size="sm" lang={settings.lang} isLight={isLight} />
+              <BuiltinAppIcon kind={app.id.slice(4)} size="sm" lang={settings.lang} isLight={isLight} />
             ) : (
               <AppIcon name={form.icon} style={settings.iconStyle} accent={settings.accent} isLight={isLight} size="sm" />
             )}

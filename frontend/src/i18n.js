@@ -1,5 +1,7 @@
 export const translations = {
   vi: {
+    weatherApp: 'Thời tiết',
+    iconDesc_weather: 'Mở app Thời tiết: theo giờ, 10 ngày, gió, không khí, mặt trăng.',
     widgetVariant_weather: 'Có thời tiết',
     widgetVariant_plain: 'Chỉ đồng hồ',
     notesYesterday: 'Hôm qua',
@@ -424,6 +426,8 @@ export const translations = {
     backupSuccess: 'Đã khôi phục cấu hình thành công!',
   },
   en: {
+    weatherApp: 'Weather',
+    iconDesc_weather: 'Opens the Weather app: hourly, 10 days, wind, air quality, moon.',
     widgetVariant_weather: 'With weather',
     widgetVariant_plain: 'Clock only',
     notesYesterday: 'Yesterday',

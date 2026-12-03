@@ -108,6 +108,6 @@ func DeleteApp(conn *sql.DB, id string) error {
 }
 
 // BuiltinApps are the Home OS apps that can sit in the app grid.
-var BuiltinApps = map[string]bool{"hos-calendar": true, "hos-notes": true}
+var BuiltinApps = map[string]bool{"hos-calendar": true, "hos-notes": true, "hos-weather": true}
 
 func IsBuiltinApp(id string) bool { return BuiltinApps[id] }

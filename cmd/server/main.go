@@ -22,6 +22,7 @@ import (
 	"github.com/boystyle2010/home-os/internal/proxy"
 	"github.com/boystyle2010/home-os/internal/serverconf"
 	"github.com/boystyle2010/home-os/internal/system"
+	"github.com/boystyle2010/home-os/internal/weather"
 	"github.com/boystyle2010/home-os/internal/wol"
 	"github.com/boystyle2010/home-os/web"
 )
@@ -449,6 +450,47 @@ func main() {
 		}
 		return ""
 	}, func() string { return serverConf.Get().AppManagerToken })
+
+	// 3c. Weather (Open-Meteo through the server, cached) for the widgets and the Weather app.
+	weatherSvc := weather.New()
+	mux.HandleFunc("GET /api/weather", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		p, err := weather.ParseParams(r.URL.Query())
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		defer cancel()
+		body, stale, err := weatherSvc.Forecast(ctx, p)
+		if err != nil {
+			writeError(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		if stale {
+			w.Header().Set("X-Weather-Stale", "1")
+		}
+		_, _ = w.Write(body)
+	}))
+
+	mux.HandleFunc("GET /api/weather/air", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		p, err := weather.ParseParams(r.URL.Query())
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		defer cancel()
+		body, _, err := weatherSvc.Air(ctx, p)
+		if err != nil {
+			writeError(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(body)
+	}))
 
 	// 3b. Calendar & Notes (built-in apps)
 	registerPIM(mux, authMgr.Protect, database)

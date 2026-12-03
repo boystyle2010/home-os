@@ -134,7 +134,7 @@ export function WxIcon({ code, day = true, size = 22, className = '', animate = 
 }
 
 // Card colours by condition and time of day.
-function sky(code, day) {
+export function sky(code, day) {
   const k = wxKind(code);
   if (k === 'clear' || k === 'partly') return day ? 'linear-gradient(170deg, #2a6fc9 0%, #5aa4e6 100%)' : 'linear-gradient(170deg, #0b1633 0%, #26355f 100%)';
   if (k === 'rain' || k === 'storm') return day ? 'linear-gradient(170deg, #4b5a70 0%, #74849b 100%)' : 'linear-gradient(170deg, #1d2533 0%, #3a4558 100%)';
@@ -158,7 +158,7 @@ const hourLabel = (h, i, lang, use24h) => {
 
 // Light, looping weather effects behind the card content (CSS in index.css;
 // off with "Reduce motion" / Settings → motion off).
-function WxFx({ code, day }) {
+export function WxFx({ code, day }) {
   const kind = wxKind(code);
   const n = (k) => Array.from({ length: k });
   return (
@@ -188,7 +188,7 @@ function WxFx({ code, day }) {
 }
 
 // "Rain stopping around 14:00", "Rain likely at 15:00" – from the next hours.
-function summary(weather, lang) {
+export function summary(weather, lang) {
   const vi = lang !== 'en';
   const wet = (c) => c >= 51 && c <= 99 && !(c >= 71 && c <= 77) && c !== 85 && c !== 86;
   const hours = weather.hours || [];
@@ -204,13 +204,12 @@ function summary(weather, lang) {
 }
 
 // The card itself (also used under the clock at size L).
-export function WeatherCard({ weather, size = 'md', variant = 'hourly', lang, use24h = true, t, solid = false }) {
+// Weather always keeps its sky colours (its signature look), whatever the widget background setting.
+export function WeatherCard({ weather, size = 'md', variant = 'hourly', lang, use24h = true, t, onOpen }) {
   const vi = lang !== 'en';
-  // solid: the iOS-style opaque card (Settings → Widget background) instead of the sky colours.
-  const shell = `wxcard relative h-full overflow-hidden text-white p-3.5 isolate ${solid ? 'widget-solid' : ''}`;
-  const style = solid
-    ? { borderRadius: 'var(--radius-card)' }
-    : { borderRadius: 'var(--radius-card)', background: weather ? sky(weather.code, weather.isDay) : 'linear-gradient(170deg,#334155,#475569)' };
+  const shell = `wxcard relative h-full overflow-hidden text-white p-3.5 isolate ${onOpen ? 'cursor-pointer active:scale-[0.985] transition-transform' : ''}`;
+  const style = { borderRadius: 'var(--radius-card)', background: weather ? sky(weather.code, weather.isDay) : 'linear-gradient(170deg,#334155,#475569)' };
+  const tap = onOpen ? { role: 'button', tabIndex: 0, onClick: onOpen, onKeyDown: (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen()) } : {};
   if (!weather) {
     return (
       <section className={`${shell} ${size === 'sm' ? 'aspect-square' : ''} flex items-center justify-center text-[13px] opacity-90`} style={style} aria-label={t.widget_weather}>
@@ -232,7 +231,7 @@ export function WeatherCard({ weather, size = 'md', variant = 'hourly', lang, us
   // XS: short tile — city, big temperature with the symbol, condition and H/L on one line.
   if (size === 'xs') {
     return (
-      <section data-weather="xs" className={`${shell} flex flex-col justify-between gap-1`} style={style} aria-label={aria}>
+      <section data-weather="xs" {...tap} className={`${shell} flex flex-col justify-between gap-1`} style={style} aria-label={aria}>
         <WxFx code={weather.code} day={weather.isDay} />
         {city}
         <div className="flex items-center justify-between gap-2">
@@ -249,7 +248,7 @@ export function WeatherCard({ weather, size = 'md', variant = 'hourly', lang, us
 
   if (size === 'sm') {
     return (
-      <section data-weather="sm" className={`${shell} aspect-square flex flex-col`} style={style} aria-label={aria}>
+      <section data-weather="sm" {...tap} className={`${shell} aspect-square flex flex-col`} style={style} aria-label={aria}>
         <WxFx code={weather.code} day={weather.isDay} />
         <div className="flex items-start justify-between gap-1.5">
           <div className="min-w-0 flex-1">{city}</div>
@@ -311,7 +310,7 @@ export function WeatherCard({ weather, size = 'md', variant = 'hourly', lang, us
     const days = (weather.days || []).slice(0, 6);
     const fmt = new Intl.DateTimeFormat(vi ? 'vi-VN' : 'en-US', { weekday: 'short' });
     return (
-      <section data-weather="md-week" className={shell} style={style} aria-label={aria}>
+      <section data-weather="md-week" {...tap} className={shell} style={style} aria-label={aria}>
         <WxFx code={weather.code} day={weather.isDay} />
         <div className="flex items-start justify-between gap-3">
           <div className="shrink-0 max-w-[55%]">
@@ -346,7 +345,7 @@ export function WeatherCard({ weather, size = 'md', variant = 'hourly', lang, us
 
   if (size !== 'lg') {
     return (
-      <section data-weather="md" className={shell} style={style} aria-label={aria}>
+      <section data-weather="md" {...tap} className={shell} style={style} aria-label={aria}>
         <WxFx code={weather.code} day={weather.isDay} />
         {head}
         {hourly}
@@ -361,7 +360,7 @@ export function WeatherCard({ weather, size = 'md', variant = 'hourly', lang, us
   const span = Math.max(1, max - min);
   const fmt = new Intl.DateTimeFormat(vi ? 'vi-VN' : 'en-US', { weekday: 'short' });
   return (
-    <section data-weather="lg" className={shell} style={style} aria-label={aria}>
+    <section data-weather="lg" {...tap} className={shell} style={style} aria-label={aria}>
       <WxFx code={weather.code} day={weather.isDay} />
       {head}
       {hourly}
@@ -389,7 +388,7 @@ export function WeatherCard({ weather, size = 'md', variant = 'hourly', lang, us
   );
 }
 
-export default function WeatherWidget({ size, variant, settings, t, onFix, ready, solid = false }) {
+export default function WeatherWidget({ size, variant, settings, t, onFix, ready, onOpen }) {
   const weather = useWeather(settings, onFix, ready);
   if (settings.weatherEnabled === false) {
     return (
@@ -398,6 +397,5 @@ export default function WeatherWidget({ size, variant, settings, t, onFix, ready
       </section>
     );
   }
-  // In light mode the weather card keeps its sky colours (white text on a white card wouldn't read).
-  return <WeatherCard weather={weather} size={size} variant={variant} lang={settings.lang} use24h={settings.use24h} t={t} solid={solid && settings.themeMode !== 'light'} />;
+  return <WeatherCard weather={weather} size={size} variant={variant} lang={settings.lang} use24h={settings.use24h} t={t} onOpen={onOpen} />;
 }

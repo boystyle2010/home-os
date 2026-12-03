@@ -13,7 +13,7 @@
 //   permission is still "granted". "Update location" in Settings asks on purpose.
 import { useEffect, useRef, useState } from 'react';
 
-const WX_KEY = 'homeos_weather';
+const WX_KEY = 'homeos_weather2'; // v2: more fields for the Weather app
 const GPS_KEY = 'homeos_gps';
 const ASKED_KEY = 'homeos_gps_asked';
 const FRESH_MS = 20 * 60 * 1000; // refetch after
@@ -207,12 +207,17 @@ export function useWeather({ weatherEnabled = true, weatherUnit = 'c', weatherCi
       try {
         const loc = await where();
         if (!loc) throw new Error('no location');
-        const d = await getJSON(
-          `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}` +
-            '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m' +
-            '&hourly=temperature_2m,weather_code,is_day,precipitation_probability' +
-            '&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,uv_index_max' +
-            `&forecast_days=6&timezone=auto&temperature_unit=${weatherUnit === 'f' ? 'fahrenheit' : 'celsius'}`
+        // Through the Home OS server first (cached there, same data on LAN and Cloudflare);
+        // straight to Open-Meteo if the server can't help.
+        const f = weatherUnit === 'f';
+        const d = await getJSON(`/api/weather?lat=${loc.lat}&lon=${loc.lon}&unit=${f ? 'f' : 'c'}`).catch(() =>
+          getJSON(
+            `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}` +
+              '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,surface_pressure' +
+              '&hourly=temperature_2m,weather_code,is_day,precipitation_probability,precipitation,wind_speed_10m,visibility,dew_point_2m' +
+              '&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,precipitation_sum,uv_index_max,sunrise,sunset' +
+              `&forecast_days=10&timezone=auto${f ? '&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch' : ''}`
+          )
         );
         if (!d?.current) throw new Error('bad answer');
         const round = (v) => (v != null ? Math.round(v) : null);
@@ -221,13 +226,14 @@ export function useWeather({ weatherEnabled = true, weatherUnit = 'c', weatherCi
         const times = d.hourly?.time || [];
         const nowHour = (d.current.time || '').slice(0, 13);
         const start = Math.max(0, times.findIndex((x) => x.slice(0, 13) === nowHour));
-        for (let i = start; i < times.length && hours.length < 12; i++) {
+        for (let i = start; i < times.length && hours.length < 25; i++) {
           hours.push({
             t: times[i].slice(11, 16),
             temp: round(d.hourly.temperature_2m[i]),
             code: d.hourly.weather_code[i],
             day: d.hourly.is_day ? d.hourly.is_day[i] !== 0 : true,
             rain: round(d.hourly.precipitation_probability?.[i]),
+            wind: round(d.hourly.wind_speed_10m?.[i]),
           });
         }
         const days = (d.daily?.time || []).map((date, i) => ({
@@ -236,6 +242,9 @@ export function useWeather({ weatherEnabled = true, weatherUnit = 'c', weatherCi
           lo: round(d.daily.temperature_2m_min[i]),
           code: d.daily.weather_code?.[i],
           rain: round(d.daily.precipitation_probability_max?.[i]),
+          uv: round(d.daily.uv_index_max?.[i]),
+          sunrise: (d.daily.sunrise?.[i] || '').slice(11, 16),
+          sunset: (d.daily.sunset?.[i] || '').slice(11, 16),
         }));
         const data = {
           temp: Math.round(d.current.temperature_2m),
@@ -248,6 +257,18 @@ export function useWeather({ weatherEnabled = true, weatherUnit = 'c', weatherCi
           gps: loc.key === 'gps',
           isDay: d.current.is_day !== 0,
           wind: round(d.current.wind_speed_10m),
+          windDir: round(d.current.wind_direction_10m),
+          gust: round(d.current.wind_gusts_10m),
+          visibility: d.hourly?.visibility?.[start] ?? null, // metres
+          dewPoint: round(d.hourly?.dew_point_2m?.[start]),
+          precipToday: d.daily?.precipitation_sum?.[0] ?? null,
+          precipNext24: (d.hourly?.precipitation || []).slice(start, start + 24).reduce((a, b) => a + (b || 0), 0),
+          precip: d.current.precipitation ?? null,
+          pressure: round(d.current.surface_pressure),
+          windUnit: f ? 'mph' : 'km/h',
+          precipUnit: f ? 'in' : 'mm',
+          lat: loc.lat,
+          lon: loc.lon,
           uv: round(d.daily?.uv_index_max?.[0]),
           rainToday: round(d.daily?.precipitation_probability_max?.[0]),
           hours,

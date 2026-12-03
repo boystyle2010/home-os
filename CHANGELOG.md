@@ -8,12 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Weather app** (iOS Weather style): tap the Weather widget or the new *Weather* app icon (widget gallery → App icons). A sky that follows the weather with its effects, a big header that collapses while scrolling, hourly conditions with *Temperature / Rain / Wind* tabs (24 h), the 10-day forecast with temperature bars and rain chances, air quality (US AQI, PM2.5, PM10), a wind compass with gusts and direction, the moon phase (illumination, next full moon) and tiles for sunrise / sunset, UV, feels-like, precipitation, visibility, humidity / dew point and pressure.
+- **Weather through the Home OS server:** `GET /api/weather` and `/api/weather/air` fetch Open-Meteo on the server, cache each ~1 km cell for 10 minutes and serve the last answer (up to 12 h) when Open-Meteo can't be reached, so the LAN and Cloudflare addresses share one source; the browser falls back to Open-Meteo directly if the server can't help.
 - **XS widget size:** half width and short (like the small Server / Clock tiles) for App status, Calendar, Notes, Weather and Updates.
 - **Drag widgets to rearrange** in edit mode, in any direction (left / right / up / down) — the order is saved when you let go. The toolbar arrows now move a widget one place earlier / later (‹ ›).
 - **Clock widget: With weather / Clock only** button in its edit toolbar; without weather the date and time are centred (M) or centred and larger (S).
 
 ### Fixed
-- **Solid (iOS) widget background now applies to every widget:** the Server and Clock tiles and the Weather widget (dark mode; in light mode Weather keeps its sky colours) stayed glass before.
+- **Solid (iOS) widget background now applies to every widget** (the Server and Clock tiles stayed glass before). The Weather widget always keeps its sky colours — they are its signature look.
 - **The Search pill flickered in edit mode:** in edit mode only the page dots show (when there are two or more pages).
 - **Calendar / Notes top matches the status bar:** the dimming starts below the top bar and the progressive blur begins with the exact Home OS colour, so no darker band.
 - **Search:** tapping empty space closes it (not only the ✕ button).
