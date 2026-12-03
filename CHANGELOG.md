@@ -5,7 +5,7 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.7.9] - 2026-12-03
 
 ### Added
 - **Clock app** (iOS Clock style) with a live analog icon (the orange second hand sweeps): *World Clock* (add cities by search, day and hour difference), *Countdowns* in place of Alarms (a web page can't ring while it's closed — count the days to Lunar New Year, a birthday, a trip; yearly repeat, colours, a Lunar New Year suggestion), *Stopwatch* with laps (best / worst highlighted) and *Timers* (wheel picker, label, quick starts, pause / resume). Add the icon from the widget gallery → App icons.
@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `GET /api/weather/search?q=&lang=`: place search through the Home OS server (cached), used by the Weather app, Settings and the Clock app.
 
 ### Changed
+- **Clock app icon redrawn like the iOS one:** a square dial with long hour ticks and short minute ticks following the rounded edge, big 12 / 3 / 6 / 9, white hands with a thin stem and the orange sweeping second hand.
 - **App status widget XS / S:** same layout in both sizes — the title on top, the ring and count centred below (S: a bigger ring with the count inside) — instead of content at the bottom in XS and at the top in S.
 
 ## [0.7.8] - 2026-12-03

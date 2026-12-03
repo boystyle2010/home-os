@@ -5,7 +5,7 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 ## Current state
 
-- Latest release: **0.7.8** (2026-12-03: Calendar XS = big day + weekday / month / lunar stacked beside it, bigger time on the small Clock with weather). Before: 0.7.7 (2026-12-03: each widget keeps its own size — XS short tile / S square, no row stretching; Clock + Server get XS and a new square S; bigger clock without weather; Notes title no longer wraps). Before: 0.7.6 (2026-12-03: Weather app + server weather API `/api/weather` (+ `/air`), XS widgets, drag widgets, clock without weather, solid widget background everywhere except Weather). Before: 0.7.5 (bottom search sheet, apps on the wallpaper), 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
+- Latest release: **0.7.9** (2026-12-03) — **the last 0.7.x; v0.7 is closed, next is 0.8.0** (see "0.8.0 — start here" below). 0.7.9: Clock app (world clock, countdowns, stopwatch, timers + timer alerts, live iOS-style icon, `/api/clock`), Weather app places + `/api/weather/search`, App status XS/S layout. Before: 0.7.8 (2026-12-03: Calendar XS = big day + weekday / month / lunar stacked beside it, bigger time on the small Clock with weather). Before: 0.7.7 (2026-12-03: each widget keeps its own size — XS short tile / S square, no row stretching; Clock + Server get XS and a new square S; bigger clock without weather; Notes title no longer wraps). Before: 0.7.6 (2026-12-03: Weather app + server weather API `/api/weather` (+ `/air`), XS widgets, drag widgets, clock without weather, solid widget background everywhere except Weather). Before: 0.7.5 (bottom search sheet, apps on the wallpaper), 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
 - Previous notes: latest was **0.6.3** (widgets you can edit + gallery, Running → Recent,
   PWA cache fixes). Previous: 0.6.2, 0.6.1, 0.6.0, 0.5.x.
 - `main` is the release branch. Work happens on a feature branch, is pushed,
@@ -60,9 +60,34 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
   `page.route`. Check: dock tabs, Settings save/discard, weather, widgets
   edit/add/resize/move, Recent, cache purge, clock alignment.
 
+## 0.8.0 — start here (written 2026-12-03, after 0.7.9)
+
+v0.7 ended at **0.7.9** (owner's decision). Everything still open from 0.7.x is listed in the
+"0.8.0 backlog" section below (A = test on the iPhone, B / B2 / B3 / B4 = known gaps per release,
+C = feature plan). Suggested order for the 0.8.0 session:
+
+1. **Ask the owner what they saw on the iPhone** after 0.7.9 and fix that first. Most likely spots:
+   - Clock app: timer chime / vibration (iOS needs one tap first), wheel picker feel, the timer banner
+     covering the top bar, world-clock times after a DST change.
+   - Weather: real Open-Meteo answers through `/api/weather`, `/air`, `/search` (never reachable from
+     the sandbox), saved places, "Use for widgets".
+   - Widget shapes (XS short / S square), Calendar XS, Clock XS/S with and without weather, plain
+     clock with seconds / AM-PM on 320-px phones and landscape.
+2. **Small leftovers from 0.7** (quick wins): swipe between saved weather places (iOS page dots);
+   reorder world clocks by drag (API `PUT /api/clock/{kind}/order` exists); Timer / Stopwatch /
+   Countdown widgets for the home screen; Web Push for a finished timer when Home OS is closed;
+   precipitation map in Weather; dragging a widget to another page; apps into the dock.
+3. **0.8.0 feature:** OmniDrive Pro as a core *Files* app (plan in section C) — needs push access to
+   `boystyle2010/omnidrive-pro-docker`; then single sign-on Home OS ↔ AppManager / OmniDrive (signed
+   header or OIDC — never trust an unsigned header).
+
+Rules that still apply: talk to the owner in Vietnamese; code / commits / CHANGELOG in English; vector
+icons only (no emoji); the Weather widget always keeps its sky colours; keep vi / en i18n keys in sync;
+release only when the owner asks (`release.yml` dispatch, see "How to release").
+
 ## ⏭️ 0.8.0 backlog — everything left over from 0.7.x (written 2026-12-02)
 
-State: **Home OS 0.7.8** and **AppManager Pro 0.28.1** are released; `main` = released code.
+State: **Home OS 0.7.9** and **AppManager Pro 0.28.1** are released; `main` = released code.
 The owner decided: every remaining bug / gap below moves to **0.8.0**. Start the 0.8
 session by asking the owner which of these they saw on the iPhone, then fix those first,
 then the 0.8 feature (OmniDrive Pro as a core app, see further down).
@@ -128,7 +153,7 @@ then the 0.8 feature (OmniDrive Pro as a core app, see further down).
   to the right edge); Clock with weather stays left-aligned (not centred) — only the 2-line plain
   clock is centred.
 
-### B4. Added after 0.7.8 (not released yet) — check in 0.8.0
+### B4. Added in 0.7.9 — check in 0.8.0
 - **Clock app** (`ClockApp.jsx`, icon `ClockIcon.jsx`, backend `internal/db/clock.go` + `cmd/server/clock.go`,
   table `clock_items` kind city / timer / countdown / stopwatch, data as JSON). Owner asked to replace
   Alarms because a web app can't ring while closed → *Countdowns* tab. Times are integer Unix ms (the
