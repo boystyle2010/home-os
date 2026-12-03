@@ -5,7 +5,7 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 ## Current state
 
-- Latest release: **0.8.0** (2026-12-03) — see "0.9.0 — start here" below. 0.8.0: OmniDrive Pro as the core *Files* app + Storage widget, SSO Home OS → AppManager (needs AppManager 0.29), calendar alerts via Bark (lunar repeats on the server), timer alarm via Bark, Timer & Stopwatch widget, Notes widget note picker, Weather swipe / reorder / locate button / glass look, reorder world clocks, widget drag on iPhone, lower home nav bar, icons redrawn as WebP. Before: 0.7.9 (2026-12-03, the last 0.7.x: Clock app, Weather places, App status XS/S). Before: 0.7.8, 0.7.7, 0.7.6, 0.7.5, 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
+- Latest release: **0.8.1** (2026-12-03: core apps survive rename + recreated container, fixed names App Manager / Files, AppManager top gap on iOS, seamless Files viewer). Before: **0.8.0** (2026-12-03) — see "0.9.0 — start here" below. 0.8.0: OmniDrive Pro as the core *Files* app + Storage widget, SSO Home OS → AppManager (needs AppManager 0.29), calendar alerts via Bark (lunar repeats on the server), timer alarm via Bark, Timer & Stopwatch widget, Notes widget note picker, Weather swipe / reorder / locate button / glass look, reorder world clocks, widget drag on iPhone, lower home nav bar, icons redrawn as WebP. Before: 0.7.9 (2026-12-03, the last 0.7.x: Clock app, Weather places, App status XS/S). Before: 0.7.8, 0.7.7, 0.7.6, 0.7.5, 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
 - Previous notes: latest was **0.6.3** (widgets you can edit + gallery, Running → Recent,
   PWA cache fixes). Previous: 0.6.2, 0.6.1, 0.6.0, 0.5.x.
 - `main` is the release branch. Work happens on a feature branch, is pushed,
@@ -107,7 +107,7 @@ bugs in 0.8.0* — no new features. Everything new goes to 0.9.0.
   - Address check: test button (`GET /api/` with no token answers 401 = reachable HA).
   - i18n vi + en, vector icons only, Playwright screenshots, Go tests.
 
-### Bug fixes after the 0.8.0 release (owner's iPhone, 2026-12-03)
+### Bug fixes after the 0.8.0 release (owner's iPhone, 2026-12-03) — released as 0.8.1
 - Owner's iPhone (iOS, Home OS PWA): Settings → About shows `bar black · safe-area 62px` — iOS draws
   the page under the status bar even with `apple-mobile-web-app-status-bar-style=black`, and a frame
   gets the same `env(safe-area-inset-top)`. So the core AppManager viewer no longer pads the top

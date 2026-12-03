@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-03
+
 ### Fixed
 - **AppManager opened too low inside Home OS** (big empty band under the status bar): on iPhones where iOS lets the page draw under the status bar even with the opaque style (Settings → About shows *safe-area 62px*), Home OS and AppManager both left room for it. Home OS now leaves it to AppManager, whose own header covers the status bar area like when it runs on its own.
 - **Core apps stayed core only while their name matched the container:** after renaming AppManager (e.g. "App Manager") and an update that recreates its container, Home OS lost the link — AppManager opened as a normal web page and a second "Appmanager Pro" icon appeared. Home OS now finds the recreated container by its address and by what the app is, and links a hand-pinned AppManager / OmniDrive address to its container too.
