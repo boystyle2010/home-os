@@ -3,8 +3,8 @@
 // rain / wind), the 10-day forecast, air quality, wind compass, moon phase and
 // detail tiles. Data: useWeather (→ /api/weather) and /api/weather/air.
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, CloudSun, List, Droplets, Eye, Gauge, Moon, Navigation, RefreshCw, Sun, Sunrise, Thermometer, Umbrella, Wind } from 'lucide-react';
-import { placeStore, useWeather } from '../weather';
+import { ChevronLeft, CloudSun, List, Droplets, Eye, Gauge, Moon, Navigation, Sun, Sunrise, Thermometer, Umbrella, Wind } from 'lucide-react';
+import { canUseGps, locateNow, placeStore, useWeather } from '../weather';
 import WeatherPlaces from './WeatherPlaces';
 import { WxFx, WxIcon, sky, summary, wxLabel } from './WeatherWidget';
 
@@ -19,7 +19,7 @@ const T = {
     feels: 'Cảm giác như', feelsWind: 'Gió làm trời có cảm giác lạnh hơn.', feelsHumid: 'Độ ẩm làm trời có cảm giác nóng hơn.', feelsSame: 'Gần với nhiệt độ thật.',
     precip: 'Lượng mưa', today24: 'hôm nay', next24: (v) => `Dự kiến ${v} trong 24 giờ tới.`,
     visibility: 'Tầm nhìn', visClear: 'Tầm nhìn rất tốt.', visHaze: 'Có sương / mù nhẹ.', visPoor: 'Tầm nhìn kém.',
-    humidity: 'Độ ẩm', dew: (v) => `Điểm sương hiện là ${v}°.`, pressure: 'Áp suất', back: 'Trang chủ', refresh: 'Làm mới', places: 'Địa điểm', loading: 'Đang tải thời tiết…',
+    humidity: 'Độ ẩm', dew: (v) => `Điểm sương hiện là ${v}°.`, pressure: 'Áp suất', back: 'Trang chủ', refresh: 'Làm mới', locate: 'Vị trí của tôi (định vị lại)', places: 'Địa điểm', loading: 'Đang tải thời tiết…',
     dirs: ['B', 'BĐB', 'ĐB', 'ĐĐB', 'Đ', 'ĐĐN', 'ĐN', 'NĐN', 'N', 'NTN', 'TN', 'TTN', 'T', 'TTB', 'TB', 'BTB'],
   },
   en: {
@@ -32,7 +32,7 @@ const T = {
     feels: 'Feels Like', feelsWind: 'Wind is making it feel cooler.', feelsHumid: 'Humidity is making it feel warmer.', feelsSame: 'Similar to the actual temperature.',
     precip: 'Precipitation', today24: 'today', next24: (v) => `${v} expected in the next 24h.`,
     visibility: 'Visibility', visClear: 'Perfectly clear view.', visHaze: 'Light haze or fog.', visPoor: 'Poor visibility.',
-    humidity: 'Humidity', dew: (v) => `The dew point is ${v}° right now.`, pressure: 'Pressure', back: 'Home', refresh: 'Refresh', places: 'Places', loading: 'Loading weather…',
+    humidity: 'Humidity', dew: (v) => `The dew point is ${v}° right now.`, pressure: 'Pressure', back: 'Home', refresh: 'Refresh', locate: 'My Location (locate again)', places: 'Places', loading: 'Loading weather…',
     dirs: ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'],
   },
 };
@@ -117,7 +117,7 @@ function Compass({ deg, speed, unit, dirs }) {
 
 function Card({ icon: Icon, title, children, className = '', right }) {
   return (
-    <section className={`wx-app-card rounded-[24px] p-4 ${className}`}>
+    <section className={`wx-app-card r-tile p-4 ${className}`}>
       {title && (
         <div className="flex items-center gap-1.5 text-[12.5px] font-semibold uppercase tracking-wide text-white/60 mb-2">
           {Icon && <Icon size={14} />}
@@ -141,7 +141,7 @@ function Tile({ icon, title, value, sub, children, note }) {
   );
 }
 
-function WeatherAppInner({ settings, onClose, onFix, onRefresh, onPlaces, store, place, dots, openAnim = true }) {
+function WeatherAppInner({ settings, onClose, onFix, onLocate, onPlaces, store, place, dots, openAnim = true }) {
   const lang = settings.lang === 'en' ? 'en' : 'vi';
   const L = T[lang];
   const weather = useWeather(settings, onFix, true, store);
@@ -223,7 +223,7 @@ function WeatherAppInner({ settings, onClose, onFix, onRefresh, onPlaces, store,
               <header className="text-center mb-8" style={{ opacity: Math.max(0, 1 - scrolled / 160) }}>
                 {weather.gps && (
                   <div className="flex items-center justify-center gap-1 text-[13px] font-semibold uppercase tracking-wide">
-                    <Navigation size={12} className="fill-current rotate-45" />
+                    <Navigation size={12} className="fill-current" />
                     {L.myLocation}
                   </div>
                 )}
@@ -242,13 +242,13 @@ function WeatherAppInner({ settings, onClose, onFix, onRefresh, onPlaces, store,
                 <Card
                   title={summary(weather, lang)}
                   right={
-                    <div className="flex items-center gap-0.5 rounded-full bg-white/10 p-0.5 normal-case tracking-normal" role="tablist">
+                    <div className="flex items-center gap-0.5 r-control wx-glass-inset p-0.5 normal-case tracking-normal" role="tablist">
                       {[
                         ['temp', CloudSun],
                         ['rain', Droplets],
                         ['wind', Wind],
                       ].map(([id, Icon]) => (
-                        <button key={id} role="tab" aria-selected={tab === id} aria-label={L[id]} onClick={() => setTab(id)} className={`w-9 h-7 rounded-full flex items-center justify-center ${tab === id ? 'bg-white/25 text-white' : 'text-white/60'}`}>
+                        <button key={id} role="tab" aria-selected={tab === id} aria-label={L[id]} onClick={() => setTab(id)} className={`w-9 h-7 r-inner flex items-center justify-center ${tab === id ? 'wx-glass text-white' : 'text-white/60'}`}>
                           <Icon size={15} />
                         </button>
                       ))}
@@ -415,34 +415,39 @@ function WeatherAppInner({ settings, onClose, onFix, onRefresh, onPlaces, store,
         </div>
       </div>
 
-      {/* Floating glass buttons, like the iOS Weather bottom bar */}
+      {/* Floating glass buttons, like the iOS Weather bottom bar: back · locate · places. */}
+      {dots && dots.count > 1 && (
+        <div
+          className="absolute left-1/2 -translate-x-1/2 z-20 flex items-center gap-[7px] px-3 h-7 r-control wx-glass pointer-events-none"
+          style={{ bottom: 'calc(var(--safe-bottom) + 76px)' }}
+          data-weather-dots
+          aria-label={`${dots.index + 1} / ${dots.count}`}
+        >
+          {Array.from({ length: dots.count }, (_, i) =>
+            i === 0 ? (
+              <Navigation key={i} size={9} className={`fill-current ${i === dots.index ? 'text-white' : 'text-white/45'}`} />
+            ) : (
+              <span key={i} className={`w-[7px] h-[7px] rounded-full ${i === dots.index ? 'bg-white' : 'bg-white/45'}`} />
+            )
+          )}
+        </div>
+      )}
       <div className="absolute bottom-0 inset-x-0 z-20 flex items-center justify-between px-safe [--gutter:18px] pointer-events-none" style={{ paddingBottom: 'calc(var(--safe-bottom) + 14px)' }}>
-        <button onClick={onClose} aria-label={L.back} className="ios-glass-btn pointer-events-auto w-12 h-12 rounded-full flex items-center justify-center">
+        <button onClick={onClose} aria-label={L.back} className="wx-glass pointer-events-auto w-12 h-12 r-control flex items-center justify-center">
           <ChevronLeft size={24} />
         </button>
-        {dots && dots.count > 1 && (
-          <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-[7px] px-3 h-8 rounded-full ios-glass-btn" style={{ bottom: 'calc(var(--safe-bottom) + 22px)' }} data-weather-dots aria-label={`${dots.index + 1} / ${dots.count}`}>
-            {Array.from({ length: dots.count }, (_, i) =>
-              i === 0 ? (
-                <Navigation key={i} size={9} className={`fill-current ${i === dots.index ? 'text-white' : 'text-white/40'}`} />
-              ) : (
-                <span key={i} className={`w-[7px] h-[7px] rounded-full ${i === dots.index ? 'bg-white' : 'bg-white/40'}`} />
-              )
-            )}
-          </div>
-        )}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={onRefresh}
-            aria-label={L.refresh}
-            className="ios-glass-btn pointer-events-auto w-12 h-12 rounded-full flex items-center justify-center"
-          >
-            <RefreshCw size={19} />
-          </button>
-          <button onClick={onPlaces} aria-label={L.places} data-weather-list className="ios-glass-btn pointer-events-auto w-12 h-12 rounded-full flex items-center justify-center">
-            <List size={21} />
-          </button>
-        </div>
+        <button
+          onClick={onLocate}
+          aria-label={L.locate}
+          data-weather-locate
+          className="wx-glass pointer-events-auto absolute left-1/2 -translate-x-1/2 w-14 h-12 r-control flex items-center justify-center"
+          style={{ bottom: 'calc(var(--safe-bottom) + 14px)' }}
+        >
+          <Navigation size={20} className={place ? '' : 'fill-current'} />
+        </button>
+        <button onClick={onPlaces} aria-label={L.places} data-weather-list className="wx-glass pointer-events-auto w-12 h-12 r-control flex items-center justify-center">
+          <List size={21} />
+        </button>
       </div>
     </div>
   );
@@ -554,7 +559,16 @@ export default function WeatherApp({ settings, onSettings, ...props }) {
           dots={{ count: pages.length, index }}
           openAnim={!swiped}
           onPlaces={() => setList(true)}
-          onRefresh={() => {
+          onLocate={async () => {
+            // On a saved place: back to My Location. On My Location: locate again (GPS) and reload.
+            if (place) {
+              slideTo(0, -1);
+              return;
+            }
+            if (!settings.weatherCity && canUseGps()) {
+              const fix = await locateNow(settings.lang === 'en' ? 'en' : 'vi').catch(() => null);
+              if (fix) props.onFix?.(fix);
+            }
             try {
               localStorage.removeItem(store);
             } catch {

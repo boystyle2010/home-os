@@ -32,7 +32,7 @@ function PlaceCard({ settings, place, title, subtitle, badge, onOpen, editing, a
     <div className="relative" ref={rowRef} style={rowStyle} data-place-card={place ? placeStore(place) : 'default'}>
       <button
         onClick={editing ? undefined : onOpen}
-        className="w-full text-left rounded-[22px] overflow-hidden px-4 pt-3 pb-3.5 flex justify-between gap-3 transition-transform active:scale-[0.98] shadow-[0_6px_20px_rgba(0,0,0,0.25)]"
+        className="wx-place-card w-full text-left r-tile overflow-hidden px-4 pt-3 pb-3.5 flex justify-between gap-3 transition-transform active:scale-[0.98]"
         style={{ background: weather ? sky(weather.code, weather.isDay) : 'linear-gradient(170deg,#334155,#475569)' }}
       >
         <div className="min-w-0 flex flex-col">
@@ -105,7 +105,7 @@ export default function WeatherPlaces({ settings, onSettings, current, onPick, o
     setQuery('');
     onPick(p);
   };
-  const pill = 'h-8 px-3 rounded-full text-[13px] font-semibold flex items-center gap-1.5 bg-white/15 active:bg-white/25';
+  const pill = 'wx-glass h-8 px-3 r-control text-[13px] font-semibold flex items-center gap-1.5';
 
   return (
     <div className="fixed inset-0 z-50 text-white bg-black/80 backdrop-blur-2xl animate-app-open flex flex-col" role="dialog" aria-label={L.title} data-weather-places>
@@ -114,12 +114,12 @@ export default function WeatherPlaces({ settings, onSettings, current, onPick, o
           <button onClick={() => setEditing((v) => !v)} className={pill}>
             {editing ? L.done : L.edit}
           </button>
-          <button onClick={onClose} aria-label={L.done} className="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center">
+          <button onClick={onClose} aria-label={L.done} className="wx-glass w-9 h-9 r-control flex items-center justify-center">
             <X size={18} />
           </button>
         </div>
         <h1 className="text-[34px] font-bold leading-tight mt-1">{L.title}</h1>
-        <label className="mt-2 h-10 px-3 rounded-xl bg-white/12 flex items-center gap-2">
+        <label className="wx-search mt-2 h-10 px-3 r-control flex items-center gap-2">
           {loading ? <Loader2 size={16} className="animate-spin text-white/60" /> : <Search size={16} className="text-white/60" />}
           <input
             value={query}
@@ -138,7 +138,7 @@ export default function WeatherPlaces({ settings, onSettings, current, onPick, o
 
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pt-3 pb-10 -mx-1 px-1">
           {results ? (
-            <ul className="rounded-2xl bg-white/8 divide-y divide-white/8 overflow-hidden" data-place-results>
+            <ul className="wx-app-card r-tile divide-y divide-white/8 overflow-hidden" data-place-results>
               {results.length === 0 && !loading && <li className="px-4 py-3 text-white/60 text-[15px]">{L.noResult}</li>}
               {results.map((r) => {
                 const has = places.some((x) => same(x, { lat: r.latitude, lon: r.longitude }));
@@ -161,7 +161,7 @@ export default function WeatherPlaces({ settings, onSettings, current, onPick, o
                 lang={lang}
                 title={widgetCity ? widgetCity.name.split(',')[0] : L.myLocation}
                 subtitle={widgetCity ? L.widget : ''}
-                badge={widgetCity ? null : <Navigation size={11} className="fill-current rotate-45 shrink-0" />}
+                badge={widgetCity ? null : <Navigation size={11} className="fill-current shrink-0" />}
                 onOpen={() => onPick(null)}
                 editing={editing}
                 actions={

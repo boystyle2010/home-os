@@ -216,6 +216,7 @@ body {
 .r-inner { border-radius: var(--radius-inner); }
 .r-sheet { border-radius: var(--radius-sheet); }
 .r-tile { border-radius: var(--radius-tile); }
+.r-card { border-radius: var(--radius-card); }
 
 @layer base {
   :where(button, a, input, select, textarea, [role="button"]):focus-visible {
@@ -496,11 +497,50 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 }
 
 /* Weather app (iOS Weather look): translucent cards over the animated sky. */
+/* Weather app: liquid-glass cards and buttons over the sky (rim light top-left, soft shadow). */
 .wx-app-card {
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.07) 42%, rgba(255, 255, 255, 0.04) 70%, rgba(255, 255, 255, 0.12)),
+    rgba(14, 30, 64, 0.1);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  backdrop-filter: blur(26px) saturate(170%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    inset 1.5px 1.5px 0.5px -0.5px rgba(255, 255, 255, 0.65),
+    inset -1px -1px 0.5px -0.5px rgba(255, 255, 255, 0.28),
+    0 12px 30px -14px rgba(0, 0, 0, 0.4);
+}
+.wx-glass {
+  color: #fff;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.1) 55%, rgba(255, 255, 255, 0.16)),
+    rgba(14, 30, 64, 0.14);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.2),
+    inset 1.5px 1.5px 0.5px -0.5px rgba(255, 255, 255, 0.8),
+    inset -1px -1px 0.5px -0.5px rgba(255, 255, 255, 0.35),
+    0 8px 22px -8px rgba(0, 0, 0, 0.45);
+  transition: transform 0.15s ease;
+}
+button.wx-glass:active { transform: scale(0.94); }
+.wx-place-card {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    inset 1.5px 1.5px 0.5px -0.5px rgba(255, 255, 255, 0.55),
+    inset -1px -1px 0.5px -0.5px rgba(255, 255, 255, 0.22),
+    0 10px 26px -12px rgba(0, 0, 0, 0.5);
+}
+.wx-search {
   background: rgba(255, 255, 255, 0.1);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
-  backdrop-filter: blur(22px) saturate(140%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 1px 1px 0.5px -0.5px rgba(255, 255, 255, 0.3);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 1px 1px 0.5px -0.5px rgba(255, 255, 255, 0.35);
+}
+.wx-glass-inset {
+  background: rgba(0, 0, 0, 0.14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 .wx-app-fx .wxfx { border-radius: 0; }
 .no-scrollbar { scrollbar-width: none; }
@@ -510,3 +550,7 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 /* Clock app icon: the second hand sweeps once a minute (start set by a negative delay). */
 @keyframes clock-icon-sec { to { transform: rotate(360deg); } }
 .clock-icon-sec { animation: clock-icon-sec 60s linear infinite; }
+
+/* Bottom sheet on phones (top corners only), full card on wider screens. */
+.r-sheet-t { border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; }
+@media (min-width: 640px) { .r-sheet-t { border-radius: var(--radius-sheet); } }

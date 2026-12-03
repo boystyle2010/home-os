@@ -60,7 +60,7 @@ export function GlassButton({ onClick, label, children, color, className = '', p
       aria-label={label}
       title={label}
       aria-pressed={pressed}
-      className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} h-11 min-w-11 px-3 rounded-full flex items-center justify-center gap-1 text-[16px] font-medium shrink-0 ${className}`}
+      className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} h-11 min-w-11 px-3 r-control flex items-center justify-center gap-1 text-[16px] font-medium shrink-0 ${className}`}
       style={color ? { color } : undefined}
     >
       {children}
@@ -69,7 +69,7 @@ export function GlassButton({ onClick, label, children, color, className = '', p
 }
 
 function GlassGroup({ children, isLight }) {
-  return <div className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} h-11 rounded-full flex items-center px-1`}>{children}</div>;
+  return <div className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} h-11 r-control flex items-center px-1`}>{children}</div>;
 }
 
 // Floating top bar: the content scrolls under a progressive blur (strong at the
@@ -92,8 +92,8 @@ export function TopBar({ left, right, children, isLight }) {
 }
 
 const topPad = { paddingTop: 'calc(var(--bar-top) + 58px)' };
-const textBtn = 'h-10 px-2 rounded-full flex items-center gap-0.5 text-[16.5px] font-normal';
-const iconBtn = 'w-10 h-10 rounded-full flex items-center justify-center';
+const textBtn = 'h-10 px-2 r-inner flex items-center gap-0.5 text-[16.5px] font-normal';
+const iconBtn = 'w-10 h-10 r-inner flex items-center justify-center';
 
 // ── Calendar ─────────────────────────────────────────────────────────────
 
@@ -147,10 +147,10 @@ export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLun
         }
         right={
           <GlassGroup isLight={isLight}>
-            <button onClick={onToggleLunar} aria-pressed={showLunar} title={t.calShowLunar} aria-label={t.calShowLunar} className={`h-9 px-3 rounded-full text-[14px] font-semibold ${showLunar ? '' : 'opacity-45'}`} style={{ color: CAL_RED }}>
+            <button onClick={onToggleLunar} aria-pressed={showLunar} title={t.calShowLunar} aria-label={t.calShowLunar} className={`h-9 px-3 r-inner text-[14px] font-semibold ${showLunar ? '' : 'opacity-45'}`} style={{ color: CAL_RED }}>
               {t.calLunarShort}
             </button>
-            <button onClick={() => setEditing({ date: dayKey(selected), allDay: true, repeat: 'none', title: '' })} aria-label={t.calNewEvent} className={`w-10 h-9 rounded-full flex items-center justify-center ${isLight ? 'text-slate-900' : 'text-white'}`}>
+            <button onClick={() => setEditing({ date: dayKey(selected), allDay: true, repeat: 'none', title: '' })} aria-label={t.calNewEvent} className={`w-10 h-9 r-inner flex items-center justify-center ${isLight ? 'text-slate-900' : 'text-white'}`}>
               <Plus size={22} />
             </button>
           </GlassGroup>
@@ -250,7 +250,7 @@ export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLun
             ) : dayEvents.length === 0 ? (
               <p className={`mt-3 text-[15px] ${muted}`}>{t.calNoEventsDay}</p>
             ) : (
-              <ul className={`mt-2 rounded-[22px] overflow-hidden divide-y backdrop-blur-xl ${isLight ? 'bg-white/70 divide-slate-900/8' : 'bg-white/[0.09] divide-white/[0.08]'}`}>
+              <ul className={`mt-2 r-tile overflow-hidden divide-y backdrop-blur-xl ${isLight ? 'bg-white/70 divide-slate-900/8' : 'bg-white/[0.09] divide-white/[0.08]'}`}>
                 {dayEvents.map((e) => (
                   <li key={e.id}>
                     <button onClick={() => setEditing(e)} className="w-full text-left flex items-stretch gap-3 px-4 py-3">
@@ -281,10 +281,10 @@ export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLun
         </GlassButton>
         <div className="pointer-events-auto">
           <GlassGroup isLight={isLight}>
-            <button onClick={() => go(-1)} aria-label={t.calPrevMonth} className="w-11 h-9 rounded-full flex items-center justify-center" style={{ color: CAL_RED }}>
+            <button onClick={() => go(-1)} aria-label={t.calPrevMonth} className="w-11 h-9 r-inner flex items-center justify-center" style={{ color: CAL_RED }}>
               <ChevronLeft size={22} />
             </button>
-            <button onClick={() => go(1)} aria-label={t.calNextMonth} className="w-11 h-9 rounded-full flex items-center justify-center" style={{ color: CAL_RED }}>
+            <button onClick={() => go(1)} aria-label={t.calNextMonth} className="w-11 h-9 r-inner flex items-center justify-center" style={{ color: CAL_RED }}>
               <ChevronRight size={22} />
             </button>
           </GlassGroup>
@@ -324,10 +324,10 @@ function EventSheet({ event, onClose, t, isLight }) {
   const [err, setErr] = useState('');
   const [confirmDel, setConfirmDel] = useState(false);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
-  const group = `rounded-[12px] overflow-hidden divide-y ${isLight ? 'bg-white divide-slate-900/8' : 'bg-[#1c1c1e] divide-white/[0.08]'}`;
+  const group = `r-tile overflow-hidden divide-y ${isLight ? 'bg-white divide-slate-900/8' : 'bg-[#1c1c1e] divide-white/[0.08]'}`;
   const input = 'bg-transparent outline-none text-[16px] text-right';
   // Apple-style grey pills for the date and time pickers.
-  const pill = `h-[34px] px-2.5 rounded-[8px] outline-none text-[15px] min-w-0 ${isLight ? 'bg-slate-900/[0.06]' : 'bg-white/[0.1]'}`;
+  const pill = `h-[34px] px-2.5 r-control outline-none text-[15px] min-w-0 ${isLight ? 'bg-slate-900/[0.06]' : 'bg-white/[0.1]'}`;
   const muted = isLight ? 'text-slate-500' : 'text-[#8e8e93]';
 
   const submit = async () => {
@@ -355,7 +355,7 @@ function EventSheet({ event, onClose, t, isLight }) {
         role="dialog"
         aria-label={event.id ? t.calEditEvent : t.calNewEvent}
         onClick={(e) => e.stopPropagation()}
-        className={`animate-sheet w-full max-w-lg max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-[14px] sm:rounded-[14px] ${isLight ? 'bg-[#f2f2f7]' : 'bg-[#0d0d0f]'}`}
+        className={`animate-sheet w-full max-w-lg max-h-[92dvh] overflow-y-auto overscroll-contain r-sheet-t ${isLight ? 'bg-[#f2f2f7]' : 'bg-[#0d0d0f]'}`}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between px-2 pt-2 pb-1 backdrop-blur-xl" style={{ background: isLight ? 'rgba(242,242,247,.9)' : 'rgba(13,13,15,.9)' }}>
           <button onClick={onClose} className={textBtn} style={{ color: CAL_RED }}>
@@ -433,7 +433,7 @@ function EventSheet({ event, onClose, t, isLight }) {
                     {event.repeat && event.repeat !== 'none' ? t.calDeleteRepeatWarn : t.calDeleteWarn}
                   </p>
                   <div className="flex gap-2">
-                    <button onClick={() => setConfirmDel(false)} className={`flex-1 h-10 rounded-[10px] text-[15px] ${isLight ? 'bg-slate-900/5' : 'bg-white/10'}`}>
+                    <button onClick={() => setConfirmDel(false)} className={`flex-1 h-10 r-control text-[15px] ${isLight ? 'bg-slate-900/5' : 'bg-white/10'}`}>
                       {t.cancel}
                     </button>
                     <button
@@ -445,7 +445,7 @@ function EventSheet({ event, onClose, t, isLight }) {
                           setErr(e.message);
                         }
                       }}
-                      className="flex-1 h-10 rounded-[10px] text-[15px] font-semibold text-white"
+                      className="flex-1 h-10 r-control text-[15px] font-semibold text-white"
                       style={{ backgroundColor: CAL_RED }}
                     >
                       {t.calDelete}
@@ -501,7 +501,7 @@ export function NotesApp({ onClose, t, lang, isLight, initial, wallpaper }) {
     const order = { pinned: 0, today: 1, yesterday: 2, week: 3 };
     return out.sort((a, b) => (order[a.key] ?? 9) - (order[b.key] ?? 9));
   }, [filtered, lang, t]);
-  const card = `rounded-[22px] overflow-hidden backdrop-blur-xl ${isLight ? 'bg-white/70' : 'bg-white/[0.09]'}`;
+  const card = `r-tile overflow-hidden backdrop-blur-xl ${isLight ? 'bg-white/70' : 'bg-white/[0.09]'}`;
   const line = isLight ? 'border-slate-900/8' : 'border-white/[0.1]';
 
   if (openId) {
@@ -527,7 +527,7 @@ export function NotesApp({ onClose, t, lang, isLight, initial, wallpaper }) {
 
           {/* Search (glass capsule) with New note beside it */}
           <div className="mt-4 flex items-center gap-2.5">
-            <label className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} flex-1 h-12 px-4 rounded-full flex items-center gap-2.5`} data-notes-search>
+            <label className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} flex-1 h-12 px-4 r-control flex items-center gap-2.5`} data-notes-search>
               <Search size={19} className={muted} />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.notesSearch} aria-label={t.notesSearch} className="flex-1 min-w-0 bg-transparent outline-none text-[17px]" />
               {q && (
@@ -644,18 +644,18 @@ function NoteEditor({ note, onBack, onCreated, t, lang, isLight }) {
                 onClick={() => saveNote({ ...note, body: saved.current, pinned: !note.pinned }).catch(() => setState('error'))}
                 aria-label={note.pinned ? t.notesUnpin : t.notesPin}
                 aria-pressed={note.pinned}
-                className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} w-11 h-11 rounded-full flex items-center justify-center`}
+                className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} w-11 h-11 r-control flex items-center justify-center`}
                 style={{ color: NOTES_YELLOW }}
               >
                 {note.pinned ? <PinOff size={19} /> : <Pin size={19} />}
               </button>
             )}
             {note && (
-              <button onClick={() => setConfirmDel(true)} aria-label={t.notesDelete} className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} w-11 h-11 rounded-full flex items-center justify-center`} style={{ color: NOTES_YELLOW }}>
+              <button onClick={() => setConfirmDel(true)} aria-label={t.notesDelete} className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} w-11 h-11 r-control flex items-center justify-center`} style={{ color: NOTES_YELLOW }}>
                 <Trash2 size={19} />
               </button>
             )}
-            <button onClick={() => document.activeElement?.blur()} className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} h-11 px-4 rounded-full text-[16px] font-semibold`} style={{ color: NOTES_YELLOW }}>
+            <button onClick={() => document.activeElement?.blur()} className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} h-11 px-4 r-control text-[16px] font-semibold`} style={{ color: NOTES_YELLOW }}>
               {t.done}
             </button>
           </>
@@ -677,11 +677,11 @@ function NoteEditor({ note, onBack, onCreated, t, lang, isLight }) {
       </div>
       {confirmDel && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-3" onClick={() => setConfirmDel(false)}>
-          <div onClick={(e) => e.stopPropagation()} className={`animate-sheet w-full max-w-sm rounded-[14px] p-4 space-y-3 ${isLight ? 'bg-white' : 'bg-[#1c1c1e]'}`} style={{ marginBottom: 'var(--safe-bottom)' }}>
+          <div onClick={(e) => e.stopPropagation()} className={`animate-sheet w-full max-w-sm r-sheet p-4 space-y-3 ${isLight ? 'bg-white' : 'bg-[#1c1c1e]'}`} style={{ marginBottom: 'var(--safe-bottom)' }}>
             <p className="text-[15px] font-semibold text-center">{t.notesDeleteConfirm}</p>
             <p className={`text-[13px] text-center ${muted}`}>{noteParts(body).title || t.notesUntitled}</p>
             <div className="flex gap-2">
-              <button onClick={() => setConfirmDel(false)} className={`flex-1 h-11 rounded-[10px] text-[15px] ${isLight ? 'bg-slate-900/5' : 'bg-white/10'}`}>
+              <button onClick={() => setConfirmDel(false)} className={`flex-1 h-11 r-control text-[15px] ${isLight ? 'bg-slate-900/5' : 'bg-white/10'}`}>
                 {t.cancel}
               </button>
               <button
@@ -690,7 +690,7 @@ function NoteEditor({ note, onBack, onCreated, t, lang, isLight }) {
                   await deleteNote({ id: idRef.current }).catch(() => {});
                   onBack();
                 }}
-                className="flex-1 h-11 rounded-[10px] text-[15px] font-semibold text-white"
+                className="flex-1 h-11 r-control text-[15px] font-semibold text-white"
                 style={{ backgroundColor: 'var(--bad)' }}
               >
                 {t.notesDelete}

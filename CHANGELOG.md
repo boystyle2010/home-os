@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **OmniDrive Pro as the core *Files* app:** an OmniDrive container (by name / image, or label `homeos.core: files`) is always on the home screen and can't be removed. Settings → OmniDrive Pro takes the address (empty = the detected container) and a **read-only API token** (`odp_…`, created in OmniDrive → Security → API Tokens; kept on the Home OS server, never sent to the browser).
 - **Storage widget** (XS / S / M / L): disk use ring of the OmniDrive server, free space, and the biggest folders with bars (M / L). Tap a folder to open the Files app right in that folder. Backend: `GET /api/omnidrive/status` (cached 10 min; folder sizes are measured by OmniDrive), `GET /api/omnidrive/list?path=`.
 - **Reorder by drag:** world clocks (Clock → World Clock → Edit, drag the handle) and saved weather places (Weather → list → Edit). *My Location* (GPS) always stays first and can't be moved.
+- **Weather: locate button in the middle of the bottom bar** (arrow icon, filled while you're on My Location): jumps back to My Location, or asks the GPS for a fix when the weather follows the device. Replaces the reload button.
+
+### Changed
+- **Weather app has a glass look:** cards, the place list, the search field and the buttons are frosted glass with a light rim.
+- **The corner style (Settings → Appearance) now reaches inside Clock, Weather, Calendar and Notes:** search fields, buttons, segmented tabs, cards and sheets follow *Rounded*, *Soft* or *Square* like the rest of Home OS (round things such as day circles, colour dots and the play buttons stay round).
 
 ### Fixed
 - **Timer sound on iPhone:** the in-page chime now unlocks audio on every tap until it works (iOS needs touchend / click, and re-locks after the app was in the background), plays with the silent switch on (audio session `playback`, Safari 17+) and repeats every 3 s for up to a minute until *Stop*. (iOS Safari has no vibration API — the Bark alarm covers vibration.)
