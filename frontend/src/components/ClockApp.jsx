@@ -8,6 +8,7 @@ import { CalendarClock, ChevronLeft, Globe, Hourglass, Loader2, Minus, Pause, Pl
 import { lunarOf } from '../lunar';
 import { placeLabel, searchPlaces } from '../weather';
 import { AppScreen, GlassButton, TopBar } from './BuiltinApps';
+import { DragHandle, useDragSort } from './DragSort';
 
 const T = {
   vi: {
@@ -17,10 +18,10 @@ const T = {
     worldEmpty: 'Chưa có thành phố nào. Bấm + để thêm.', searchCity: 'Tìm thành phố', chooseCity: 'Chọn thành phố',
     lap: 'Vòng', reset: 'Đặt lại', start: 'Bắt đầu', stop: 'Dừng', resume: 'Tiếp tục', pause: 'Tạm dừng',
     hours: 'giờ', min: 'phút', sec: 'giây', label: 'Nhãn', timerLabel: 'Hẹn giờ', running: 'Đang chạy', recent: 'Dùng nhanh',
-    finished: 'Hết giờ!', dismiss: 'Tắt', timerNote: 'Chuông chỉ kêu khi Home OS đang mở trên thiết bị.',
+    finished: 'Hết giờ!', dismiss: 'Tắt', timerNote: 'Chuông trong trang chỉ kêu khi Home OS đang mở. Để điện thoại kêu và rung cả khi đã đóng Home OS, bật Bark trong Cài đặt → Thông báo.',
     cdEmpty: 'Đếm ngược tới Tết, sinh nhật, chuyến đi… Bấm + để thêm.', cdNew: 'Đếm ngày mới', title: 'Tiêu đề', date: 'Ngày', time: 'Giờ (tuỳ chọn)',
     yearly: 'Lặp lại mỗi năm', days: (n) => `${n} ngày`, daysLeft: 'còn', daysAgo: 'đã qua', isToday: 'Hôm nay', tet: 'Tết Nguyên Đán', presets: 'Gợi ý',
-    newYear: 'Năm mới', color: 'Màu',
+    newYear: 'Năm mới', color: 'Màu', move: 'Kéo để sắp xếp',
   },
   en: {
     app: 'Clock', world: 'World Clock', countdown: 'Countdowns', stopwatch: 'Stopwatch', timers: 'Timers',
@@ -29,10 +30,10 @@ const T = {
     worldEmpty: 'No cities yet. Tap + to add one.', searchCity: 'Search for a city', chooseCity: 'Choose a City',
     lap: 'Lap', reset: 'Reset', start: 'Start', stop: 'Stop', resume: 'Resume', pause: 'Pause',
     hours: 'hours', min: 'min', sec: 'sec', label: 'Label', timerLabel: 'Timer', running: 'Running', recent: 'Quick start',
-    finished: 'Time’s up!', dismiss: 'Stop', timerNote: 'The sound only plays while Home OS is open on a device.',
+    finished: 'Time’s up!', dismiss: 'Stop', timerNote: 'The in-page sound only plays while Home OS is open. To ring and vibrate the phone even with Home OS closed, turn on Bark in Settings → Notifications.',
     cdEmpty: 'Count down to a holiday, a birthday, a trip… Tap + to add one.', cdNew: 'New Countdown', title: 'Title', date: 'Date', time: 'Time (optional)',
     yearly: 'Repeat every year', days: (n) => `${n} ${n === 1 ? 'day' : 'days'}`, daysLeft: 'left', daysAgo: 'ago', isToday: 'Today', tet: 'Lunar New Year', presets: 'Suggestions',
-    newYear: 'New Year', color: 'Colour',
+    newYear: 'New Year', color: 'Colour', move: 'Drag to reorder',
   },
 };
 
@@ -108,23 +109,41 @@ function useNow(skew, fast) {
 // ── Sound (Web Audio; iOS only allows it after a tap, so it is unlocked on the first touch) ──
 
 let audioCtx = null;
+// iOS rules: an AudioContext only starts inside a user gesture (touchend / click,
+// not always pointerdown), it is "interrupted" again after the app was in the
+// background, and the ring/silent switch mutes Web Audio unless the audio session
+// is "playback". So: unlock on every gesture until it runs, play a silent buffer
+// inside the gesture, and ask for the playback session (Safari 17+).
 function unlockAudio() {
   try {
+    if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
+  } catch {
+    // older Safari
+  }
+  try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (audioCtx.state !== 'running') audioCtx.resume?.();
+    const src = audioCtx.createBufferSource();
+    src.buffer = audioCtx.createBuffer(1, 1, 22050);
+    src.connect(audioCtx.destination);
+    src.start(0);
   } catch {
     // no audio
   }
 }
 if (typeof window !== 'undefined') {
-  window.addEventListener('pointerdown', unlockAudio, { once: true, capture: true });
+  const onGesture = () => {
+    if (!audioCtx || audioCtx.state !== 'running') unlockAudio();
+  };
+  ['touchend', 'click', 'keydown', 'pointerdown'].forEach((ev) => window.addEventListener(ev, onGesture, { capture: true, passive: true }));
 }
-function chime() {
+function chimeOnce() {
   try {
-    unlockAudio();
+    if (!audioCtx) unlockAudio();
     const ctx = audioCtx;
     if (!ctx) return;
-    const t = ctx.currentTime;
+    if (ctx.state !== 'running') ctx.resume?.();
+    const t = ctx.currentTime + 0.05;
     [0, 0.22, 0.44, 1.1, 1.32, 1.54].forEach((d, i) => {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
@@ -137,10 +156,21 @@ function chime() {
       o.start(t + d);
       o.stop(t + d + 0.22);
     });
-    navigator.vibrate?.([300, 150, 300]);
+    navigator.vibrate?.([300, 150, 300]); // Android only: iOS Safari has no vibration API
   } catch {
     // no audio
   }
+}
+// Ring every 3 s (like the iOS timer) for up to a minute; returns a stop function.
+function startRinging() {
+  chimeOnce();
+  let n = 0;
+  const id = setInterval(() => {
+    n += 1;
+    if (n >= 20) clearInterval(id);
+    else if (!document.hidden) chimeOnce();
+  }, 3000);
+  return () => clearInterval(id);
 }
 
 // Whole-app timer alerts: polls the clock state and rings when a running timer ends
@@ -150,6 +180,7 @@ export function useTimerAlerts(enabled = true) {
   const [skew, setSkew] = useState(0);
   const [done, setDone] = useState(null);
   const seen = useRef(new Set());
+  const stopRing = useRef(null);
   const load = useCallback(async () => {
     try {
       const t0 = Date.now();
@@ -184,7 +215,8 @@ export function useTimerAlerts(enabled = true) {
       // Only ring for timers that ended in the last 2 minutes (not old ones on reopen).
       if (Date.now() + skew - t.endsAt < 120000) {
         setDone(t);
-        chime();
+        stopRing.current?.();
+        stopRing.current = startRinging();
       }
     };
     running.filter((t) => t.endsAt <= now).forEach(fire);
@@ -194,7 +226,10 @@ export function useTimerAlerts(enabled = true) {
     const id = setTimeout(() => fire(soonest), Math.max(0, soonest.endsAt - now));
     return () => clearTimeout(id);
   }, [state, skew]);
+  useEffect(() => () => stopRing.current?.(), []);
   const dismiss = async () => {
+    stopRing.current?.();
+    stopRing.current = null;
     const t = done;
     setDone(null);
     if (!t) return;
@@ -208,7 +243,7 @@ export function TimerAlert({ timer, onDismiss, lang }) {
   if (!timer) return null;
   const L = T[lang === 'en' ? 'en' : 'vi'];
   return (
-    <div className="fixed inset-x-0 top-0 z-[70] flex justify-center px-3 pointer-events-none" style={{ paddingTop: 'calc(var(--bar-top) + 8px)' }} role="alert" data-timer-alert>
+    <div className="fixed inset-x-0 z-[70] flex justify-center px-3 pointer-events-none" style={{ bottom: 'calc(var(--dock-space) + 8px)' }} role="alert" data-timer-alert>
       <div className="pointer-events-auto w-full max-w-md rounded-[26px] bg-[#1c1c1e]/95 backdrop-blur-xl text-white shadow-2xl px-4 py-3 flex items-center gap-3 animate-app-open">
         <span className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ background: ORANGE }}>
           <Hourglass size={20} />
@@ -333,6 +368,10 @@ function WorldClock({ state, mutate, now, L, lang, use24h, isLight, editing }) {
   const here = zoned(now, localTz);
   const muted = isLight ? 'text-slate-500' : 'text-white/55';
   const line = isLight ? 'border-slate-900/10' : 'border-white/12';
+  const sort = useDragSort(
+    state.cities.map((c) => c.id),
+    (ids) => mutate.reorderCities(ids)
+  );
   if (!state.cities.length) return <p className={`pt-10 text-center text-[15px] ${muted}`}>{L.worldEmpty}</p>;
   return (
     <ul className={`border-t ${line}`}>
@@ -349,7 +388,7 @@ function WorldClock({ state, mutate, now, L, lang, use24h, isLight, editing }) {
         const day = dayDiff < 0 ? L.yesterday : dayDiff > 0 ? L.tomorrow : L.today;
         const h12 = z.h % 12 || 12;
         return (
-          <li key={c.id} className={`flex items-center gap-3 py-3.5 border-b ${line}`} data-world-city={c.name}>
+          <li key={c.id} ref={sort.ref(c.id)} style={sort.rowStyle(c.id)} className={`flex items-center gap-3 py-3.5 border-b ${line} ${sort.dragging === c.id ? 'bg-white/10 rounded-xl' : ''}`} data-world-city={c.name}>
             {editing && (
               <button onClick={() => mutate.removeCity(c)} aria-label={L.del} className="w-6 h-6 rounded-full bg-[#ff453a] text-white flex items-center justify-center shrink-0">
                 <Minus size={16} strokeWidth={3} />
@@ -361,10 +400,14 @@ function WorldClock({ state, mutate, now, L, lang, use24h, isLight, editing }) {
               </div>
               <div className="text-[26px] leading-tight truncate">{c.name}</div>
             </div>
-            <div className="text-[52px] font-extralight tabular-nums leading-none tracking-tight whitespace-nowrap">
-              {use24h ? `${pad(z.h)}:${pad(z.mi)}` : `${h12}:${pad(z.mi)}`}
-              {!use24h && <span className="text-[20px] font-light ml-1">{z.h >= 12 ? 'PM' : 'AM'}</span>}
-            </div>
+            {editing ? (
+              <DragHandle onPointerDown={sort.start(c.id)} label={L.move} />
+            ) : (
+              <div className="text-[52px] font-extralight tabular-nums leading-none tracking-tight whitespace-nowrap">
+                {use24h ? `${pad(z.h)}:${pad(z.mi)}` : `${h12}:${pad(z.mi)}`}
+                {!use24h && <span className="text-[20px] font-light ml-1">{z.h >= 12 ? 'PM' : 'AM'}</span>}
+              </div>
+            )}
           </li>
         );
       })}
@@ -796,6 +839,10 @@ export default function ClockApp({ onClose, lang, isLight, use24h, wallpaper }) 
     removeCity: (c) => {
       setState((s) => ({ ...s, cities: s.cities.filter((x) => x.id !== c.id) }));
       run(() => api('DELETE', `/cities/${c.id}`));
+    },
+    reorderCities: (ids) => {
+      setState((s) => ({ ...s, cities: ids.map((id) => s.cities.find((c) => c.id === id)).filter(Boolean) }));
+      run(() => api('PUT', '/cities/order', ids));
     },
     addTimer: (t) => {
       setState((s) => ({ ...s, timers: [...s.timers, { ...t, id: `tmp${Date.now()}` }] }));

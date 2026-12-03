@@ -141,7 +141,7 @@ function Tile({ icon, title, value, sub, children, note }) {
   );
 }
 
-function WeatherAppInner({ settings, onClose, onFix, onRefresh, onPlaces, store, place }) {
+function WeatherAppInner({ settings, onClose, onFix, onRefresh, onPlaces, store, place, dots, openAnim = true }) {
   const lang = settings.lang === 'en' ? 'en' : 'vi';
   const L = T[lang];
   const weather = useWeather(settings, onFix, true, store);
@@ -194,7 +194,7 @@ function WeatherAppInner({ settings, onClose, onFix, onRefresh, onPlaces, store,
   const compact = scrolled > 170;
 
   return (
-    <div className="fixed inset-0 z-40 text-white animate-app-open" role="dialog" aria-label={lang === 'vi' ? 'Thời tiết' : 'Weather'} data-weather-app>
+    <div className={`fixed inset-0 z-40 text-white ${openAnim ? 'animate-app-open' : ''}`} role="dialog" aria-label={lang === 'vi' ? 'Thời tiết' : 'Weather'} data-weather-app>
       <div className="absolute inset-0" style={{ background: bg }} aria-hidden />
       {weather && (
         <div className="absolute inset-0 wx-app-fx" aria-hidden>
@@ -420,6 +420,17 @@ function WeatherAppInner({ settings, onClose, onFix, onRefresh, onPlaces, store,
         <button onClick={onClose} aria-label={L.back} className="ios-glass-btn pointer-events-auto w-12 h-12 rounded-full flex items-center justify-center">
           <ChevronLeft size={24} />
         </button>
+        {dots && dots.count > 1 && (
+          <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-[7px] px-3 h-8 rounded-full ios-glass-btn" style={{ bottom: 'calc(var(--safe-bottom) + 22px)' }} data-weather-dots aria-label={`${dots.index + 1} / ${dots.count}`}>
+            {Array.from({ length: dots.count }, (_, i) =>
+              i === 0 ? (
+                <Navigation key={i} size={9} className={`fill-current ${i === dots.index ? 'text-white' : 'text-white/40'}`} />
+              ) : (
+                <span key={i} className={`w-[7px] h-[7px] rounded-full ${i === dots.index ? 'bg-white' : 'bg-white/40'}`} />
+              )
+            )}
+          </div>
+        )}
         <div className="flex items-center gap-3">
           <button
             onClick={onRefresh}
@@ -439,30 +450,120 @@ function WeatherAppInner({ settings, onClose, onFix, onRefresh, onPlaces, store,
 
 // Refresh = drop the device copy and mount again (the hook then fetches anew).
 // `place` = a saved place being viewed (null = My Location, what the widgets show).
+const samePlace = (a, b) => a && b && Math.abs(a.lat - b.lat) < 0.01 && Math.abs(a.lon - b.lon) < 0.01;
+
+// True when the touch starts inside something that scrolls sideways (the hourly strip):
+// that keeps its own swipe.
+function inHScroll(el, root) {
+  for (let n = el; n && n !== root; n = n.parentElement) {
+    if (n.scrollWidth > n.clientWidth + 2) {
+      const ox = getComputedStyle(n).overflowX;
+      if (ox === 'auto' || ox === 'scroll') return true;
+    }
+  }
+  return false;
+}
+
 export default function WeatherApp({ settings, onSettings, ...props }) {
   const [k, setK] = useState(0);
   const [place, setPlace] = useState(null);
   const [list, setList] = useState(false);
   const store = place ? placeStore(place) : 'homeos_weather2';
+  // Pages like the iOS Weather app: My Location first, then the saved places;
+  // swipe left / right to move between them (page dots in the bottom bar).
+  const places = Array.isArray(settings.weatherPlaces) ? settings.weatherPlaces : [];
+  const pages = [null, ...places];
+  const index = place ? Math.max(0, places.findIndex((p) => samePlace(p, place)) + 1) : 0;
+  const [dx, setDx] = useState(0);
+  const [animate, setAnimate] = useState(false);
+  const touch = useRef(null);
+  const root = useRef(null);
+  const [swiped, setSwiped] = useState(false);
+  const slideTo = (to, dir) => {
+    const w = window.innerWidth;
+    setSwiped(true);
+    setAnimate(true);
+    setDx(-dir * w);
+    setTimeout(() => {
+      setAnimate(false);
+      setPlace(pages[to]);
+      setDx(dir * w);
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          setAnimate(true);
+          setDx(0);
+        })
+      );
+    }, 200);
+  };
+  const onTouchStart = (e) => {
+    if (e.touches.length !== 1 || pages.length < 2 || inHScroll(e.target, root.current)) {
+      touch.current = null;
+      return;
+    }
+    touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, mode: null, dx: 0 };
+  };
+  const onTouchMove = (e) => {
+    const t = touch.current;
+    if (!t || t.mode === 'scroll') return;
+    const mx = e.touches[0].clientX - t.x;
+    const my = e.touches[0].clientY - t.y;
+    if (!t.mode) {
+      if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my) * 1.3) t.mode = 'swipe';
+      else if (Math.abs(my) > 10) t.mode = 'scroll';
+      else return;
+      if (t.mode === 'scroll') return;
+    }
+    // Rubber band at the first / last page.
+    const edge = (mx > 0 && index === 0) || (mx < 0 && index === pages.length - 1);
+    t.dx = edge ? mx / 3 : mx;
+    setAnimate(false);
+    setDx(t.dx);
+  };
+  const onTouchEnd = () => {
+    const t = touch.current;
+    touch.current = null;
+    if (!t || t.mode !== 'swipe') return;
+    const dir = t.dx < 0 ? 1 : -1;
+    const to = index + dir;
+    if (Math.abs(t.dx) > Math.min(90, window.innerWidth * 0.22) && to >= 0 && to < pages.length) slideTo(to, dir);
+    else {
+      setAnimate(true);
+      setDx(0);
+    }
+  };
   return (
     <>
-      <WeatherAppInner
-        key={`${k}:${store}`}
-        {...props}
-        onFix={place ? undefined : props.onFix}
-        settings={place ? { ...settings, weatherEnabled: true, weatherCity: place } : settings}
-        store={store}
-        place={place}
-        onPlaces={() => setList(true)}
-        onRefresh={() => {
-          try {
-            localStorage.removeItem(store);
-          } catch {
-            // storage unavailable
-          }
-          setK((n) => n + 1);
-        }}
-      />
+      <div
+        ref={root}
+        className="fixed inset-0 z-40"
+        style={{ transform: dx ? `translateX(${dx}px)` : undefined, transition: animate ? 'transform 0.2s ease-out' : 'none' }}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchEnd}
+        data-weather-pager={index}
+      >
+        <WeatherAppInner
+          key={`${k}:${store}`}
+          {...props}
+          onFix={place ? undefined : props.onFix}
+          settings={place ? { ...settings, weatherEnabled: true, weatherCity: place } : settings}
+          store={store}
+          place={place}
+          dots={{ count: pages.length, index }}
+          openAnim={!swiped}
+          onPlaces={() => setList(true)}
+          onRefresh={() => {
+            try {
+              localStorage.removeItem(store);
+            } catch {
+              // storage unavailable
+            }
+            setK((n) => n + 1);
+          }}
+        />
+      </div>
       {list && (
         <WeatherPlaces
           settings={settings}

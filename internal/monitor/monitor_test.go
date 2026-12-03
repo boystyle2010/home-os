@@ -133,3 +133,25 @@ func TestSendBarkPayload(t *testing.T) {
 		t.Fatalf("payload %v", got)
 	}
 }
+
+func TestAlarmPayload(t *testing.T) {
+	var got map[string]string
+	bark := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		_, _ = w.Write([]byte(`{"code":200,"message":"success"}`))
+	}))
+	defer bark.Close()
+	n := serverconf.Notify{Enabled: true, BarkServer: bark.URL, DeviceKey: "dev123", Timers: true}
+	m := New(nil, nil, func() serverconf.Notify { return n })
+	if sent, err := m.Alarm("Hết giờ!", "Trà"); err != nil || !sent {
+		t.Fatalf("sent=%v err=%v", sent, err)
+	}
+	if got["sound"] != "alarm" || got["call"] != "1" || got["level"] != "timeSensitive" || got["title"] != "Hết giờ!" {
+		t.Fatalf("payload %v", got)
+	}
+	got = nil
+	n.Timers = false
+	if sent, _ := m.Alarm("x", "y"); sent || got != nil {
+		t.Fatal("alarm sent with timer alerts off")
+	}
+}

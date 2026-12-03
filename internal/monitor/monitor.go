@@ -67,6 +67,7 @@ type Monitor struct {
 	alertedAt  map[string]time.Time
 	alertState map[string]bool // alert currently active (to send "recovered")
 	sendFn     func(n serverconf.Notify, title, body string) error
+	alarmFn    func(n serverconf.Notify, title, body string) error
 }
 
 func New(targets func(context.Context) []Target, metrics func() system.Metrics, notify func() serverconf.Notify) *Monitor {
@@ -87,7 +88,12 @@ func New(targets func(context.Context) []Target, metrics func() system.Metrics, 
 		alertedAt:  map[string]time.Time{},
 		alertState: map[string]bool{},
 	}
-	m.sendFn = m.sendBark
+	m.sendFn = func(n serverconf.Notify, title, body string) error { return m.sendBark(n, title, body, nil) }
+	m.alarmFn = func(n serverconf.Notify, title, body string) error {
+		// Ring like an alarm: the "alarm" sound repeated for 30 s (call=1), shown
+		// even in Focus modes (timeSensitive).
+		return m.sendBark(n, title, body, map[string]string{"sound": "alarm", "call": "1", "level": "timeSensitive"})
+	}
 	return m
 }
 
@@ -334,13 +340,30 @@ func (m *Monitor) SendTest(n serverconf.Notify) error {
 	return m.sendFn(n, "Home OS", "Thông báo thử — Home OS đã kết nối với Bark. 🎉")
 }
 
-func (m *Monitor) sendBark(n serverconf.Notify, title, body string) error {
-	payload, _ := json.Marshal(map[string]string{
+// Alarm sends a ringing Bark notification (used when a Clock timer ends). It does
+// nothing and returns false when notifications or timer alerts are off.
+func (m *Monitor) Alarm(title, body string) (bool, error) {
+	n := m.notify()
+	if !n.Enabled || !n.Timers || strings.TrimSpace(n.DeviceKey) == "" {
+		return false, nil
+	}
+	if strings.TrimSpace(n.BarkServer) == "" {
+		n.BarkServer = "https://api.day.app"
+	}
+	return true, m.alarmFn(n, title, body)
+}
+
+func (m *Monitor) sendBark(n serverconf.Notify, title, body string, extra map[string]string) error {
+	fields := map[string]string{
 		"device_key": n.DeviceKey,
 		"title":      title,
 		"body":       body,
 		"group":      "Home OS",
-	})
+	}
+	for k, v := range extra {
+		fields[k] = v
+	}
+	payload, _ := json.Marshal(fields)
 	url := strings.TrimRight(n.BarkServer, "/") + "/push"
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

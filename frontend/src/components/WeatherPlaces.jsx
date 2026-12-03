@@ -6,29 +6,30 @@ import { useEffect, useState } from 'react';
 import { Check, Loader2, MapPin, Navigation, Search, Trash2, X } from 'lucide-react';
 import { placeLabel, placeStore, searchPlaces, useWeather } from '../weather';
 import { sky, wxLabel } from './WeatherWidget';
+import { DragHandle, useDragSort } from './DragSort';
 
 const T = {
   vi: {
     title: 'Thời tiết', search: 'Tìm thành phố hoặc sân bay', edit: 'Sửa', done: 'Xong', cancel: 'Huỷ', myLocation: 'Vị trí của tôi',
     widget: 'Widget', useForWidget: 'Dùng cho widget', useGps: 'Dùng vị trí GPS', remove: 'Xoá', added: 'Đã có trong danh sách',
-    noResult: 'Không tìm thấy địa điểm', hint: 'Thêm thành phố để xem nhanh thời tiết ở nơi khác. Chọn "Dùng cho widget" để widget theo địa điểm đó.',
+    noResult: 'Không tìm thấy địa điểm', move: 'Kéo để sắp xếp', hint: 'Thêm thành phố để xem nhanh thời tiết ở nơi khác. Chọn "Dùng cho widget" để widget theo địa điểm đó.',
   },
   en: {
     title: 'Weather', search: 'Search for a city or airport', edit: 'Edit', done: 'Done', cancel: 'Cancel', myLocation: 'My Location',
     widget: 'Widgets', useForWidget: 'Use for widgets', useGps: 'Use GPS location', remove: 'Remove', added: 'Already in the list',
-    noResult: 'No places found', hint: 'Add cities to check the weather elsewhere. Pick "Use for widgets" to make the widgets follow a place.',
+    noResult: 'No places found', move: 'Drag to reorder', hint: 'Add cities to check the weather elsewhere. Pick "Use for widgets" to make the widgets follow a place.',
   },
 };
 
 const MAX_PLACES = 20;
 const same = (a, b) => a && b && Math.abs(a.lat - b.lat) < 0.01 && Math.abs(a.lon - b.lon) < 0.01;
 
-function PlaceCard({ settings, place, title, subtitle, badge, onOpen, editing, actions, lang }) {
+function PlaceCard({ settings, place, title, subtitle, badge, onOpen, editing, actions, lang, rowRef, rowStyle, handle }) {
   const weather = useWeather(place ? { ...settings, weatherEnabled: true, weatherCity: place } : settings, undefined, true, place ? placeStore(place) : undefined);
   const H = lang === 'vi' ? 'C' : 'H';
   const Lo = lang === 'vi' ? 'T' : 'L';
   return (
-    <div className="relative" data-place-card={place ? placeStore(place) : 'default'}>
+    <div className="relative" ref={rowRef} style={rowStyle} data-place-card={place ? placeStore(place) : 'default'}>
       <button
         onClick={editing ? undefined : onOpen}
         className="w-full text-left rounded-[22px] overflow-hidden px-4 pt-3 pb-3.5 flex justify-between gap-3 transition-transform active:scale-[0.98] shadow-[0_6px_20px_rgba(0,0,0,0.25)]"
@@ -51,7 +52,12 @@ function PlaceCard({ settings, place, title, subtitle, badge, onOpen, editing, a
           )}
         </div>
       </button>
-      {editing && actions && <div className="mt-2 flex flex-wrap gap-2 justify-end">{actions}</div>}
+      {editing && (actions || handle) && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 justify-end">
+          {handle && <div className="mr-auto -ml-1">{handle}</div>}
+          {actions}
+        </div>
+      )}
     </div>
   );
 }
@@ -88,6 +94,11 @@ export default function WeatherPlaces({ settings, onSettings, current, onPick, o
   }, [query, lang]);
 
   const save = (patch) => onSettings({ ...settings, ...patch });
+  // Saved places can be dragged into a new order; "My Location" (GPS) always stays first.
+  const sort = useDragSort(
+    places.map((p) => placeStore(p)),
+    (ids) => save({ weatherPlaces: ids.map((id) => places.find((p) => placeStore(p) === id)).filter(Boolean) })
+  );
   const add = (r) => {
     const p = { name: r.name, region: [r.admin1, r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude };
     if (!places.some((x) => same(x, p))) save({ weatherPlaces: [...places, p].slice(-MAX_PLACES) });
@@ -174,6 +185,9 @@ export default function WeatherPlaces({ settings, onSettings, current, onPick, o
                     badge={same(p, current) ? <Check size={12} className="shrink-0" /> : null}
                     onOpen={() => onPick(p)}
                     editing={editing}
+                    rowRef={sort.ref(placeStore(p))}
+                    rowStyle={sort.rowStyle(placeStore(p))}
+                    handle={places.length > 1 ? <DragHandle onPointerDown={sort.start(placeStore(p))} label={L.move} className="opacity-90" /> : null}
                     actions={
                       <>
                         {!isWidget && (

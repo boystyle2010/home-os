@@ -50,8 +50,9 @@ export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onM
       data-widget={widget.type}
       data-widget-id={widget.id}
       className={`relative min-w-0 ${span} ${editMode ? 'pb-5 cursor-grab' : ''} ${lifted ? 'opacity-25' : ''} transition-opacity`}
-      style={editMode ? { touchAction: 'none' } : undefined}
+      style={editMode ? { touchAction: 'none', WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' } : undefined}
       onPointerDown={editMode ? (e) => !e.target.closest('[data-no-drag]') && onDragStart?.(e) : undefined}
+      onTouchStart={editMode ? (e) => !e.target.closest('[data-no-drag]') && onDragStart?.(e) : undefined}
     >
       {/* Each size has its own shape (iOS-like): XS = short tile, S = square; M / L follow
           their content (and text widgets such as Notes always do). Rows no longer stretch a

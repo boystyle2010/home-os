@@ -5,6 +5,18 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Timers ring the phone through Bark:** when a Clock timer ends, the Home OS server sends a Bark alarm (alarm sound repeated for 30 s, time-sensitive), so the iPhone rings and vibrates even when Home OS is closed. On by default when Bark is set up; toggle in Settings → Notifications → *A Clock timer ends*.
+- **Weather app: swipe between places** (My Location first, then the saved cities) with iOS-style page dots in the bottom bar; the hourly strip keeps its own sideways scroll.
+- **Reorder by drag:** world clocks (Clock → World Clock → Edit, drag the handle) and saved weather places (Weather → list → Edit). *My Location* (GPS) always stays first and can't be moved.
+
+### Fixed
+- **Timer sound on iPhone:** the in-page chime now unlocks audio on every tap until it works (iOS needs touchend / click, and re-locks after the app was in the background), plays with the silent switch on (audio session `playback`, Safari 17+) and repeats every 3 s for up to a minute until *Stop*. (iOS Safari has no vibration API — the Bark alarm covers vibration.)
+- **The "Time's up" banner no longer covers the top bar:** it now sits at the bottom, above the dock / tab bar.
+- **Dragging widgets on the iPhone:** finger drags now use touch events on the widget itself, so the drag no longer stops after the first swap (iOS lost the pointer when the widget moved in the grid), the page doesn't scroll while a widget is lifted, and the long-press callout / text selection is off in edit mode.
+
 ## [0.7.9] - 2026-12-03
 
 ### Added

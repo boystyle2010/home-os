@@ -1,11 +1,15 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"log"
 	"net/http"
+	"time"
 
 	"github.com/boystyle2010/home-os/internal/db"
 )
@@ -122,4 +126,89 @@ func registerClock(mux *http.ServeMux, protect protector, conn *sql.DB) {
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
+}
+
+// timerAlarm sends the Bark alarm for an ended Clock timer; it returns false when
+// Bark alerts for timers are off.
+type timerAlarm func(title, body string) (bool, error)
+
+// watchTimers rings (through Bark) every Clock timer that ends, so the phone sounds
+// and vibrates even when Home OS is closed — a web page can't do that by itself on
+// iOS. Timers that ended more than two minutes ago (e.g. while the server was down)
+// are not announced.
+func watchTimers(ctx context.Context, conn *sql.DB, alarm timerAlarm) {
+	fired := map[string]int64{} // timer id -> endsAt already announced
+	tick := time.NewTicker(2 * time.Second)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			checkTimers(conn, alarm, fired, time.Now().UnixMilli())
+		}
+	}
+}
+
+func checkTimers(conn *sql.DB, alarm timerAlarm, fired map[string]int64, now int64) {
+	st, err := db.GetClock(conn)
+	if err != nil {
+		return
+	}
+	live := map[string]bool{}
+	for _, t := range st.Timers {
+		live[t.ID] = true
+		if t.EndsAt <= 0 || t.EndsAt > now || fired[t.ID] == t.EndsAt {
+			continue
+		}
+		fired[t.ID] = t.EndsAt
+		if now-t.EndsAt > 2*60*1000 {
+			continue
+		}
+		title, body := timerText(conn, t)
+		if sent, err := alarm(title, body); err != nil {
+			log.Printf("clock: timer alarm: %v", err)
+		} else if sent {
+			log.Printf("clock: timer %s ended, Bark alarm sent", t.ID)
+		}
+	}
+	for id := range fired {
+		if !live[id] {
+			delete(fired, id)
+		}
+	}
+}
+
+// timerText is the alarm text in the language chosen in Home OS settings.
+func timerText(conn *sql.DB, t db.ClockTimer) (string, string) {
+	lang := "vi"
+	if raw, err := db.GetSettingsJSON(conn); err == nil {
+		var s struct {
+			Lang string `json:"lang"`
+		}
+		if json.Unmarshal([]byte(raw), &s) == nil && s.Lang == "en" {
+			lang = "en"
+		}
+	}
+	d := time.Duration(t.DurationMs) * time.Millisecond
+	if lang == "en" {
+		label := t.Label
+		if label == "" {
+			label = "Timer"
+		}
+		return "Time’s up!", fmt.Sprintf("%s (%s) has ended.", label, fmtDuration(d))
+	}
+	label := t.Label
+	if label == "" {
+		label = "Hẹn giờ"
+	}
+	return "Hết giờ!", fmt.Sprintf("%s (%s) đã kết thúc.", label, fmtDuration(d))
+}
+
+func fmtDuration(d time.Duration) string {
+	h, m, s := int(d.Hours()), int(d.Minutes())%60, int(d.Seconds())%60
+	if h > 0 {
+		return fmt.Sprintf("%d:%02d:%02d", h, m, s)
+	}
+	return fmt.Sprintf("%02d:%02d", m, s)
 }

@@ -590,43 +590,78 @@ export default function App() {
   // ── Drag widgets in edit mode (any direction); the order is saved on release ──
   const [wDrag, setWDrag] = useState(null); // { id, x, y, offX, offY, w, h, list }
   const wDragRef = useRef(null);
+  // Finger drags use touch events on the widget itself: iOS keeps sending them to the
+  // element the touch started on even after React moves that element in the grid (the
+  // pointer-event version lost the finger after the first swap on the iPhone), and
+  // touchmove.preventDefault() stops the page from scrolling while a widget is lifted.
+  const widgetDragMove = (x, y) => {
+    const st = wDragRef.current;
+    if (!st) return false;
+    if (!st.moved) {
+      if (Math.hypot(x - st.sx, y - st.sy) < 6) return false;
+      st.moved = true;
+      if (navigator.vibrate) navigator.vibrate(8);
+    }
+    const over = document.elementFromPoint(x, y)?.closest('[data-widget-id]');
+    const overId = over?.getAttribute('data-widget-id');
+    if (overId && overId !== st.id) {
+      const from = st.list.findIndex((it) => it.id === st.id);
+      const to = st.list.findIndex((it) => it.id === overId);
+      if (from >= 0 && to >= 0 && (st.list[from].page || 0) === (st.list[to].page || 0)) {
+        const next = [...st.list];
+        const [m] = next.splice(from, 1);
+        next.splice(to, 0, m);
+        st.list = next;
+      }
+    }
+    setWDrag({ id: st.id, x, y, offX: st.offX, offY: st.offY, w: st.w, h: st.h, list: st.list });
+    return true;
+  };
+  const widgetDragEnd = () => {
+    const st = wDragRef.current;
+    wDragRef.current = null;
+    if (st?.moved) {
+      setWDrag(null);
+      if (st.list.map((x) => x.id).join() !== st.orig.map((x) => x.id).join()) st.save(st.list);
+    }
+  };
   const startWidgetDrag = (e, w) => {
-    if (e.button > 0) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    wDragRef.current = { id: w.id, sx: e.clientX, sy: e.clientY, offX: e.clientX - rect.left, offY: e.clientY - rect.top, w: rect.width, h: rect.height, moved: false, list: widgets };
+    const touch = e.type === 'touchstart';
+    if (!touch && (e.pointerType === 'touch' || e.button > 0)) return; // touch: handled by touchstart
+    if (touch && e.touches.length !== 1) return;
+    const p = touch ? e.touches[0] : e;
+    const el = e.currentTarget;
+    const rect = el.getBoundingClientRect();
+    wDragRef.current = {
+      id: w.id, sx: p.clientX, sy: p.clientY, offX: p.clientX - rect.left, offY: p.clientY - rect.top,
+      w: rect.width, h: rect.height, moved: false, list: widgets, orig: widgets, save: setWidgets, touch,
+    };
+    if (!touch) return;
+    const tm = (ev) => {
+      const tp = ev.touches[0];
+      if (!tp) return;
+      ev.preventDefault();
+      widgetDragMove(tp.clientX, tp.clientY);
+    };
+    const te = () => {
+      el.removeEventListener('touchmove', tm);
+      el.removeEventListener('touchend', te);
+      el.removeEventListener('touchcancel', te);
+      widgetDragEnd();
+    };
+    el.addEventListener('touchmove', tm, { passive: false });
+    el.addEventListener('touchend', te);
+    el.addEventListener('touchcancel', te);
   };
   useEffect(() => {
     if (!editMode) return undefined;
     const move = (e) => {
       const st = wDragRef.current;
-      if (!st) return;
-      if (!st.moved) {
-        if (Math.hypot(e.clientX - st.sx, e.clientY - st.sy) < 8) return;
-        st.moved = true;
-        if (navigator.vibrate) navigator.vibrate(8);
-      }
-      e.preventDefault();
-      const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-widget-id]');
-      const overId = over?.getAttribute('data-widget-id');
-      if (overId && overId !== st.id) {
-        const from = st.list.findIndex((x) => x.id === st.id);
-        const to = st.list.findIndex((x) => x.id === overId);
-        if (from >= 0 && to >= 0 && (st.list[from].page || 0) === (st.list[to].page || 0)) {
-          const next = [...st.list];
-          const [m] = next.splice(from, 1);
-          next.splice(to, 0, m);
-          st.list = next;
-        }
-      }
-      setWDrag({ id: st.id, x: e.clientX, y: e.clientY, offX: st.offX, offY: st.offY, w: st.w, h: st.h, list: st.list });
+      if (!st || st.touch) return;
+      if (widgetDragMove(e.clientX, e.clientY)) e.preventDefault();
     };
     const up = () => {
-      const st = wDragRef.current;
-      wDragRef.current = null;
-      if (st?.moved) {
-        setWDrag(null);
-        if (st.list.map((x) => x.id).join() !== widgets.map((x) => x.id).join()) setWidgets(st.list);
-      }
+      if (wDragRef.current && !wDragRef.current.touch) widgetDragEnd();
     };
     window.addEventListener('pointermove', move, { passive: false });
     window.addEventListener('pointerup', up);
@@ -636,7 +671,7 @@ export default function App() {
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
     };
-  }, [editMode, widgets]);
+  }, [editMode]);
   const liveWidgets = wDrag ? wDrag.list : widgets;
   const pageWidgetsOf = (p) => liveWidgets.filter((w) => Math.min(w.page || 0, pageCount - 1) === p);
   const pageIdxs = search.trim() ? [0] : Array.from({ length: pageCount }, (_, i) => i);
