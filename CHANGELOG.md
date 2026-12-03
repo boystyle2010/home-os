@@ -5,10 +5,11 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.7.8] - 2026-12-03
 
 ### Changed
-- **Calendar widget XS:** the big day on the left, the weekday, month and lunar date stacked on the right in the same row; sizes follow the tile width so two-digit days fit on narrow phones (Vietnamese month shown as "Thg 12").
+- **Calendar widget XS:** the big day with the weekday, month and lunar date stacked right next to it (left-aligned), the whole group centred in the tile; sizes follow the tile width so two-digit days fit on narrow phones (Vietnamese month shown as "Thg 12").
+- **Clock widget XS / S with weather:** bigger time (about +15 %), still left-aligned with the date above and the weather below.
 
 ## [0.7.7] - 2026-12-03
 

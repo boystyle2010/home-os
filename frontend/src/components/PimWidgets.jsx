@@ -138,16 +138,16 @@ export function CalendarWidget({ size, variant = 'date', glassClass, surfaceStyl
   const shell = { glassClass, surfaceStyle, onOpen, label, 'data-cal': `${size}-${size === 'sm' ? variant : 'x'}` };
   const muted = isLight ? 'text-slate-500' : 'text-slate-400';
 
-  // XS: a short tile — the big day on the left; weekday, month and lunar date stacked on
-  // the right, on the same row. Sizes follow the tile width (cqw) so it fits narrow phones.
+  // XS: a short tile — the big day on the left; weekday, month and lunar date stacked
+  // next to it (left-aligned); the whole group is centred. Sizes follow the tile width (cqw) so it fits narrow phones.
   if (size === 'xs') {
     return (
       <WidgetShell {...shell} className="@container" data-size="xs">
-        <div className="h-full flex items-center justify-between px-[8cqw] gap-[4cqw]">
+        <div className="h-full flex items-center justify-center px-[8cqw] gap-[5cqw]">
           <span className="font-semibold leading-[0.8] tabular-nums tracking-[-0.04em] shrink-0" style={{ fontSize: '35cqw', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
             {now.getDate()}
           </span>
-          <div className="min-w-0 flex flex-col items-end text-right font-bold leading-[1.15]" style={{ fontSize: '8.6cqw' }}>
+          <div className="min-w-0 flex flex-col items-start text-left font-bold leading-[1.15]" style={{ fontSize: '8.6cqw' }}>
             <span className="truncate max-w-full" style={{ color: CAL_RED }}>{cap(wdShort)}</span>
             <span className="truncate max-w-full">{lang === 'vi' ? `Thg ${now.getMonth() + 1}` : cap(monShort)}</span>
             {lunar && <span className={`truncate max-w-full font-semibold mt-[2cqw] ${muted}`}>{lunar}</span>}

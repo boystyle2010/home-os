@@ -372,7 +372,7 @@ function SmallClock({ settings, weather, glassClass, surfaceStyle, square = fals
   const wx = weather ? weatherInfo(weather.code, settings.lang) : null;
   const ampm = settings.use24h ? '' : h >= 12 ? 'PM' : 'AM';
   // Time size: bigger without weather and on the square tile; a bit smaller with AM/PM.
-  const timeSize = (wx ? (square ? 32 : 29) : square ? 40 : 35) * (ampm ? 0.85 : 1);
+  const timeSize = (wx ? (square ? 36 : 34) : square ? 40 : 35) * (ampm ? 0.85 : 1);
   const time = (
     <div className="font-display leading-none font-semibold tabular-nums tracking-tight whitespace-nowrap" style={{ fontSize: `${timeSize}cqw` }}>
       {hh}

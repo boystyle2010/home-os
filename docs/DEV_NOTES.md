@@ -5,7 +5,7 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 ## Current state
 
-- Latest release: **0.7.7** (2026-12-03: each widget keeps its own size — XS short tile / S square, no row stretching; Clock + Server get XS and a new square S; bigger clock without weather; Notes title no longer wraps). Before: 0.7.6 (2026-12-03: Weather app + server weather API `/api/weather` (+ `/air`), XS widgets, drag widgets, clock without weather, solid widget background everywhere except Weather). Before: 0.7.5 (bottom search sheet, apps on the wallpaper), 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
+- Latest release: **0.7.8** (2026-12-03: Calendar XS = big day + weekday / month / lunar stacked beside it, bigger time on the small Clock with weather). Before: 0.7.7 (2026-12-03: each widget keeps its own size — XS short tile / S square, no row stretching; Clock + Server get XS and a new square S; bigger clock without weather; Notes title no longer wraps). Before: 0.7.6 (2026-12-03: Weather app + server weather API `/api/weather` (+ `/air`), XS widgets, drag widgets, clock without weather, solid widget background everywhere except Weather). Before: 0.7.5 (bottom search sheet, apps on the wallpaper), 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
 - Previous notes: latest was **0.6.3** (widgets you can edit + gallery, Running → Recent,
   PWA cache fixes). Previous: 0.6.2, 0.6.1, 0.6.0, 0.5.x.
 - `main` is the release branch. Work happens on a feature branch, is pushed,
@@ -62,7 +62,7 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 ## ⏭️ 0.8.0 backlog — everything left over from 0.7.x (written 2026-12-02)
 
-State: **Home OS 0.7.7** and **AppManager Pro 0.28.1** are released; `main` = released code.
+State: **Home OS 0.7.8** and **AppManager Pro 0.28.1** are released; `main` = released code.
 The owner decided: every remaining bug / gap below moves to **0.8.0**. Start the 0.8
 session by asking the owner which of these they saw on the iPhone, then fix those first,
 then the 0.8 feature (OmniDrive Pro as a core app, see further down).
@@ -94,7 +94,7 @@ then the 0.8 feature (OmniDrive Pro as a core app, see further down).
 - Spotlight: apps / notes / events only (no web search, no keyboard navigation).
 - Icons: when `assets/gen-app-icons.py` is re-run, bump `HOS_ICON_REV` in `AppIcon.jsx`
   (Safari kept old SVGs before 0.7.1).
-- Clock widget: sizes S / M only (old L maps to M via `legacy`); the forecast card lives in the
+- Clock widget: sizes XS / S / M (old L maps to M via `legacy`); the forecast card lives in the
   separate Weather widget.
 
 ### B2. Added after 0.7.4 — check / finish in 0.8.0
@@ -112,6 +112,21 @@ then the 0.8 feature (OmniDrive Pro as a core app, see further down).
   Playwright — ask the owner how they behave on the iPhone (finger drag, keyboard, status bar).
 - Ideas the owner liked but not done: precipitation map, moonrise time, weather "averages" tile,
   dragging a widget to another page, dragging apps into the dock.
+
+### B3. Added in 0.7.7–0.7.8 — check in 0.8.0
+- Widget shapes (`Widgets.jsx` → `WidgetFrame`): XS = `aspect-ratio 6/5`, S = `1/1`, M / L follow
+  content; types with `freeHeight` in `constants.js` (Notes, Updates) always follow content (text
+  would overflow a fixed shape). The grid is `items-start` — widgets no longer stretch to the
+  neighbour's height. Saved Clock / Server widgets that were `sm` now show the new square S (the old
+  short tile is XS). Ask the owner whether this migration was fine on the iPhone.
+- Small tiles size their text in `cqw` (the tile is the `@container`): Clock XS/S (`SmallClock`),
+  Server XS/S (`SystemBento`), Calendar XS. Note: `cqw` resolves against the nearest *ancestor*
+  container, so put `@container` on the tile and the `cqw` styles on a child.
+- Plain clock M is bigger (124 px, 88 px with seconds / AM-PM). Check on the owner's iPhone that
+  seconds + AM/PM still fit in landscape and on 320-px phones (only checked in Playwright).
+- Owner's design choices (2026-12-03): Calendar XS text left-aligned beside the day (not pushed
+  to the right edge); Clock with weather stays left-aligned (not centred) — only the 2-line plain
+  clock is centred.
 
 ### C. 0.8.0 feature plan (unchanged)
 - OmniDrive Pro as a core *Files* app (token API, deep links, storage widget, file picker,
