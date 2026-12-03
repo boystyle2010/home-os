@@ -722,7 +722,7 @@ export default function App() {
     switch (w.type) {
       case 'clock':
         return (
-          <div className={`h-full flex flex-col ${w.size === 'sm' ? '' : 'justify-end'}`}>
+          <div className={`h-full flex flex-col ${w.size === 'sm' || w.size === 'xs' ? '' : 'justify-end'}`}>
             <ClockWidget
               settings={settings}
               isLight={isLight}
@@ -739,7 +739,7 @@ export default function App() {
         );
       case 'system':
         return (
-          <div className={`@container h-full flex flex-col ${w.size === 'sm' ? '' : 'justify-end'}`}>
+          <div className={`@container h-full flex flex-col ${w.size === 'sm' || w.size === 'xs' ? '' : 'justify-end'}`}>
             <SystemBento
               metrics={metrics}
               runningCount={apps.filter((a) => a.state !== 'exited').length}
@@ -947,7 +947,7 @@ export default function App() {
               >
               {/* WIDGETS — 2 columns on phones, 4 on wide screens */}
               {(pageWidgets.length > 0 || editMode) && (
-                <div data-widgets-block className={`grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-5 md:gap-x-6 items-stretch ${editMode ? 'gap-y-6' : ''}`}>
+                <div data-widgets-block className={`grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-5 md:gap-x-6 items-start ${editMode ? 'gap-y-6' : ''}`}>
                   {pageWidgets.map((w, i) => (
                     <WidgetFrame
                       key={w.id}

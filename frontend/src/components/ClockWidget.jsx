@@ -213,9 +213,14 @@ function ClockFace({ settings, isLight, wide = false, weather }) {
   );
 
   // Short landscape phones get a smaller clock so clock + weather fit side by side.
-  const clockSize = crowded
-    ? 'text-[80px] @max-[350px]:text-[66px] @min-[520px]:text-[112px] [@media(max-height:500px)]:text-[64px]'
-    : 'text-[104px] @max-[350px]:text-[86px] @min-[520px]:text-[128px] [@media(max-height:500px)]:text-[84px]';
+  // Without weather the clock has the whole width, so it is bigger (seconds / AM-PM a bit smaller).
+  const clockSize = !wx
+    ? crowded
+      ? 'text-[88px] @max-[350px]:text-[72px] @min-[520px]:text-[124px] [@media(max-height:500px)]:text-[70px]'
+      : 'text-[124px] @max-[350px]:text-[100px] @min-[520px]:text-[150px] [@media(max-height:500px)]:text-[96px]'
+    : crowded
+      ? 'text-[80px] @max-[350px]:text-[66px] @min-[520px]:text-[112px] [@media(max-height:500px)]:text-[64px]'
+      : 'text-[104px] @max-[350px]:text-[86px] @min-[520px]:text-[128px] [@media(max-height:500px)]:text-[84px]';
 
   const hiLo = weather?.hi != null ? `${vi ? 'C' : 'H'} ${weather.hi}° · ${vi ? 'T' : 'L'} ${weather.lo}°` : '';
   const clockFace = (
@@ -346,12 +351,14 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 // M = the big clock with weather beside it, L = M plus the next hours' forecast.
 export default function ClockWidget({ settings, isLight, wide = false, size = 'md', onFix, ready = true, glassClass = '', surfaceStyle, t, showWeather = true }) {
   const weather = useWeather(settings, onFix, ready);
-  if (size === 'sm') return <SmallClock settings={settings} weather={settings.clockWeather === false || !showWeather ? null : weather} glassClass={glassClass} surfaceStyle={surfaceStyle} />;
+  if (size === 'sm' || size === 'xs')
+    return <SmallClock square={size === 'sm'} settings={settings} weather={settings.clockWeather === false || !showWeather ? null : weather} glassClass={glassClass} surfaceStyle={surfaceStyle} />;
   // Clock & weather side by side (as before 0.7); Settings → Clock can hide the weather.
   return <ClockFace settings={settings} isLight={isLight} wide={wide} weather={settings.clockWeather === false || !showWeather ? null : weather} />;
 }
 
-function SmallClock({ settings, weather, glassClass, surfaceStyle }) {
+// Small clocks: XS (short tile) and S (square). Sizes follow the tile width (cqw).
+function SmallClock({ settings, weather, glassClass, surfaceStyle, square = false }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000);
@@ -363,37 +370,34 @@ function SmallClock({ settings, weather, glassClass, surfaceStyle }) {
   const mm = String(now.getMinutes()).padStart(2, '0');
   const date = cap(new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' }).format(now));
   const wx = weather ? weatherInfo(weather.code, settings.lang) : null;
+  const ampm = settings.use24h ? '' : h >= 12 ? 'PM' : 'AM';
+  // Time size: bigger without weather and on the square tile; a bit smaller with AM/PM.
+  const timeSize = (wx ? (square ? 32 : 29) : square ? 40 : 35) * (ampm ? 0.85 : 1);
+  const time = (
+    <div className="font-display leading-none font-semibold tabular-nums tracking-tight whitespace-nowrap" style={{ fontSize: `${timeSize}cqw` }}>
+      {hh}
+      <span className="clock-colon opacity-45" data-off={now.getSeconds() % 2 === 1}>:</span>
+      {mm}
+      {ampm && <span className="font-sans font-semibold opacity-60 ml-1" style={{ fontSize: '8cqw' }}>{ampm}</span>}
+    </div>
+  );
   if (!wx) {
     return (
-      <section data-clock data-size="sm" data-clock-plain className={`${glassClass} h-full p-3.5 flex flex-col items-center justify-center text-center gap-1`} style={surfaceStyle} aria-label={`${hh}:${mm}, ${date}`}>
-        <div className="text-[13px] font-semibold opacity-70 truncate">{date}</div>
-        <div className="font-display text-[50px] leading-none font-semibold tabular-nums tracking-tight whitespace-nowrap">
-          {hh}
-          <span className="clock-colon opacity-45" data-off={now.getSeconds() % 2 === 1}>:</span>
-          {mm}
-          {!settings.use24h && <span className="text-[13px] font-sans font-semibold opacity-60 ml-1">{h >= 12 ? 'PM' : 'AM'}</span>}
-        </div>
+      <section data-clock data-size={square ? 'sm' : 'xs'} data-clock-plain className={`${glassClass} @container h-full p-3.5 flex flex-col items-center justify-center text-center gap-1`} style={surfaceStyle} aria-label={`${hh}:${mm}, ${date}`}>
+        <div className="font-semibold opacity-70 truncate max-w-full" style={{ fontSize: '9.5cqw' }}>{date}</div>
+        {time}
       </section>
     );
   }
   return (
-    <section data-clock data-size="sm" className={`${glassClass} h-full p-3.5 flex flex-col justify-between gap-1.5`} style={surfaceStyle} aria-label={`${hh}:${mm}, ${date}`}>
-      <div className="text-[12.5px] font-semibold opacity-70 truncate">{date}</div>
-      <div className="font-display text-[42px] leading-none font-semibold tabular-nums tracking-tight whitespace-nowrap">
-        {hh}
-        <span className="clock-colon opacity-45" data-off={now.getSeconds() % 2 === 1}>:</span>
-        {mm}
-        {!settings.use24h && <span className="text-[12px] font-sans font-semibold opacity-60 ml-1">{h >= 12 ? 'PM' : 'AM'}</span>}
+    <section data-clock data-size={square ? 'sm' : 'xs'} className={`${glassClass} @container h-full p-3.5 flex flex-col justify-between gap-1.5`} style={surfaceStyle} aria-label={`${hh}:${mm}, ${date}`}>
+      <div className="font-semibold opacity-70 truncate" style={{ fontSize: '9cqw' }}>{date}</div>
+      {time}
+      <div className="flex items-center gap-1.5 font-medium min-w-0" style={{ fontSize: '9cqw' }}>
+        <WxIcon code={weather.code} day={weather.isDay !== false} size={17} />
+        <span className="tabular-nums font-semibold">{weather.temp}°</span>
+        {weather.place && <span className="truncate opacity-60">{weather.place}</span>}
       </div>
-      {wx ? (
-        <div className="flex items-center gap-1.5 text-[13px] font-medium min-w-0">
-          <WxIcon code={weather.code} day={weather.isDay !== false} size={17} />
-          <span className="tabular-nums font-semibold">{weather.temp}°</span>
-          {weather.place && <span className="truncate opacity-60">{weather.place}</span>}
-        </div>
-      ) : (
-        <div className="h-[19px]" aria-hidden />
-      )}
     </section>
   );
 }

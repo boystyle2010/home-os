@@ -6,6 +6,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Cloud,
   CloudOff,
   CloudSun,
   Clock,
@@ -52,7 +53,14 @@ export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onM
       style={editMode ? { touchAction: 'none' } : undefined}
       onPointerDown={editMode ? (e) => !e.target.closest('[data-no-drag]') && onDragStart?.(e) : undefined}
     >
-      <div className={`h-full ${editMode ? 'pointer-events-none select-none animate-jiggle-soft' : ''}`} aria-hidden={editMode || undefined}>
+      {/* Each size has its own shape (iOS-like): XS = short tile, S = square; M / L follow
+          their content (and text widgets such as Notes always do). Rows no longer stretch a
+          widget to its neighbour's height. */}
+      <div
+        className={`h-full ${editMode ? 'pointer-events-none select-none animate-jiggle-soft' : ''}`}
+        style={WIDGET_TYPES[widget.type].freeHeight ? undefined : widget.size === 'xs' ? { aspectRatio: '6 / 5', height: 'auto' } : widget.size === 'sm' ? { aspectRatio: '1 / 1', height: 'auto' } : undefined}
+        aria-hidden={editMode || undefined}
+      >
         {children}
       </div>
       {editMode && (
@@ -103,7 +111,7 @@ export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onM
                 title={t.widgetStyle}
                 className={btn}
               >
-                {variant === 'weather' ? <CloudSun size={16} /> : variant === 'plain' ? <CloudOff size={16} /> : variant === 'month' ? <CalendarRange size={16} /> : variant === 'week' ? <CalendarDays size={16} /> : variant === 'hourly' ? <Clock size={16} /> : <CalendarDays size={16} />}
+                {variant === 'weather' ? <Cloud size={16} /> : variant === 'plain' ? <CloudOff size={16} /> : variant === 'month' ? <CalendarRange size={16} /> : variant === 'week' ? <CalendarDays size={16} /> : variant === 'hourly' ? <Clock size={16} /> : <CalendarDays size={16} />}
               </button>
             )}
             {onPage && (

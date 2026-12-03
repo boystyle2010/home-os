@@ -5,6 +5,17 @@ All notable changes to **Home OS** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Each widget keeps its own size:** a widget no longer stretches to the height of the one next to it. XS is a short tile and S a square (like iOS); M / L, Notes and Updates follow their content.
+- **Clock and Server have XS and S again:** XS is the old short tile; S is new and square (Server: four ring gauges; Clock: a bigger time). Clocks saved as S now show the square tile.
+- **Bigger clock without weather** (M: ~124 px instead of 104 px); with seconds or AM / PM it is a bit smaller so everything still fits on a phone.
+- Small Server tiles scale with the tile width, so they fit on narrow phones too.
+
+### Fixed
+- The clock's *With weather / Clock only* button in edit mode showed an off-centre icon.
+
 ## [0.7.6] - 2026-12-03
 
 ### Added

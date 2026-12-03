@@ -5,12 +5,12 @@ function level(pct, warn, bad) {
   return 'var(--ok)';
 }
 
-function Gauge({ pct, color, isLight }) {
+function Gauge({ pct, color, isLight, style }) {
   const r = 15;
   const c = 2 * Math.PI * r;
   const clamped = Math.min(100, Math.max(0, pct || 0));
   return (
-    <svg viewBox="0 0 36 36" className="w-9 h-9 shrink-0 -rotate-90" aria-hidden>
+    <svg viewBox="0 0 36 36" className="w-9 h-9 shrink-0 -rotate-90" style={style} aria-hidden>
       <circle cx="18" cy="18" r={r} fill="none" stroke={isLight ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.1)'} strokeWidth="3.5" />
       <circle
         cx="18"
@@ -89,14 +89,29 @@ export default function SystemBento({ metrics, runningCount, isLight, surfaceSty
   };
   const press = onOpen ? 'cursor-pointer transition-transform active:scale-[0.985]' : '';
 
-  // S: a small tile with the four numbers.
+  // S: a square tile, four ring gauges with their numbers.
   if (size === 'sm') {
     return (
-      <section {...clickable} className={`${glassClass} h-full grid grid-cols-2 gap-x-2 gap-y-2.5 p-3.5 ${press}`}>
+      <section {...clickable} className={`${glassClass} h-full grid grid-cols-2 place-items-center ${press}`} style={{ ...surfaceStyle, padding: '6cqw', gap: '2cqw' }}>
+        {items.map((it) => (
+          <div key={it.key} className="flex flex-col items-center text-center leading-tight min-w-0">
+            <Gauge pct={it.pct} color={it.color} isLight={isLight} style={{ width: '21cqw', height: '21cqw' }} />
+            <div className="font-display font-semibold tabular-nums" style={{ fontSize: '10cqw', marginTop: '1.5cqw' }}>{it.value}</div>
+            <div className="font-semibold opacity-55 truncate max-w-full" style={{ fontSize: '6.6cqw' }}>{it.label}</div>
+          </div>
+        ))}
+      </section>
+    );
+  }
+
+  // XS: a short tile with the four numbers.
+  if (size === 'xs') {
+    return (
+      <section {...clickable} className={`${glassClass} h-full grid grid-cols-2 content-center ${press}`} style={{ ...surfaceStyle, padding: '8cqw', columnGap: '5cqw', rowGap: '5.5cqw' }}>
         {items.map((it) => (
           <div key={it.key} className="min-w-0 leading-tight">
-            <div className="text-[11.5px] font-semibold opacity-55 truncate">{it.label}</div>
-            <div className="font-display text-[21px] font-semibold tabular-nums" style={{ color: it.color === 'var(--ok)' ? undefined : it.color }}>
+            <div className="font-semibold opacity-55 truncate" style={{ fontSize: '6.8cqw' }}>{it.label}</div>
+            <div className="font-display font-semibold tabular-nums" style={{ fontSize: '12.5cqw', color: it.color === 'var(--ok)' ? undefined : it.color }}>
               {it.value}
             </div>
             <div className="mt-1 h-[3px] rounded-full overflow-hidden" style={{ background: isLight ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.1)' }}>
