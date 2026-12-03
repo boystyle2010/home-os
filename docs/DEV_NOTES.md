@@ -5,7 +5,7 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 ## Current state
 
-- Latest release: **0.8.1** (2026-12-03: core apps survive rename + recreated container, fixed names App Manager / Files, AppManager top gap on iOS, seamless Files viewer). Before: **0.8.0** (2026-12-03) — see "0.9.0 — start here" below. 0.8.0: OmniDrive Pro as the core *Files* app + Storage widget, SSO Home OS → AppManager (needs AppManager 0.29), calendar alerts via Bark (lunar repeats on the server), timer alarm via Bark, Timer & Stopwatch widget, Notes widget note picker, Weather swipe / reorder / locate button / glass look, reorder world clocks, widget drag on iPhone, lower home nav bar, icons redrawn as WebP. Before: 0.7.9 (2026-12-03, the last 0.7.x: Clock app, Weather places, App status XS/S). Before: 0.7.8, 0.7.7, 0.7.6, 0.7.5, 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
+- Latest release: **0.8.2** (2026-12-03: Weather swipe shows the next place instead of the home screen, page dots only while swiping). Before: **0.8.1** (2026-12-03: core apps survive rename + recreated container, fixed names App Manager / Files, AppManager top gap on iOS, seamless Files viewer). Before: **0.8.0** (2026-12-03) — see "0.9.0 — start here" below. 0.8.0: OmniDrive Pro as the core *Files* app + Storage widget, SSO Home OS → AppManager (needs AppManager 0.29), calendar alerts via Bark (lunar repeats on the server), timer alarm via Bark, Timer & Stopwatch widget, Notes widget note picker, Weather swipe / reorder / locate button / glass look, reorder world clocks, widget drag on iPhone, lower home nav bar, icons redrawn as WebP. Before: 0.7.9 (2026-12-03, the last 0.7.x: Clock app, Weather places, App status XS/S). Before: 0.7.8, 0.7.7, 0.7.6, 0.7.5, 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
 - Previous notes: latest was **0.6.3** (widgets you can edit + gallery, Running → Recent,
   PWA cache fixes). Previous: 0.6.2, 0.6.1, 0.6.0, 0.5.x.
 - `main` is the release branch. Work happens on a feature branch, is pushed,
@@ -120,6 +120,15 @@ bugs in 0.8.0* — no new features. Everything new goes to 0.9.0.
 - Files (OmniDrive) viewer is seamless now (`data-core-viewer="files"`, status area `#0b162c`,
   round back button `data-core-back`). OmniDrive's own embed mode (back button in its header, theme)
   is still for 0.9.0.
+
+- 0.8.2: Weather pager mounts the neighbour pages (index ± 1, keyed by place store) only while a
+  swipe runs (`peek`), slides to the neighbour and makes it current in place; dots fade (`dotsOn`).
+  `sheet-open` is ref-counted (several WeatherAppInner can be mounted).
+
+### Next session (owner ended the 0.8.x day on 2026-12-03)
+- Start by asking the owner how 0.8.2 behaves on the iPhone: AppManager top (no gap), core names
+  App Manager / Files, Files full screen + round back button, Weather swipe + dots.
+- Then 0.9.0: Home Assistant as a core app (plan above; try it with a real HA container first).
 
 ### Left over from 0.8.0 (do / check in 0.9.0)
 - **Not tested on the owner's iPhone yet** (ask first): Bark timer alarm and calendar alerts on a

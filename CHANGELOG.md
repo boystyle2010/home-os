@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-03
+
 ### Fixed
 - **Weather: swiping to another place no longer shows the home screen in between.** The places left and right of the current one now sit next to it while you swipe (like iOS), so the next place slides in under your finger; when the swipe ends it simply becomes the current page.
 
