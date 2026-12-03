@@ -141,6 +141,8 @@ function Tile({ icon, title, value, sub, children, note }) {
   );
 }
 
+let sheetOpenCount = 0;
+
 function WeatherAppInner({ settings, onClose, onFix, onLocate, onPlaces, store, place, dots, openAnim = true }) {
   const lang = settings.lang === 'en' ? 'en' : 'vi';
   const L = T[lang];
@@ -152,8 +154,13 @@ function WeatherAppInner({ settings, onClose, onFix, onLocate, onPlaces, store, 
   const unit = settings.weatherUnit === 'f' ? 'f' : 'c';
 
   useEffect(() => {
+    // Several pages can be mounted while swiping: only the last one closing clears it.
+    sheetOpenCount += 1;
     document.documentElement.classList.add('sheet-open');
-    return () => document.documentElement.classList.remove('sheet-open');
+    return () => {
+      sheetOpenCount = Math.max(0, sheetOpenCount - 1);
+      if (!sheetOpenCount) document.documentElement.classList.remove('sheet-open');
+    };
   }, []);
   useEffect(() => {
     if (weather?.lat == null) return;
@@ -418,7 +425,7 @@ function WeatherAppInner({ settings, onClose, onFix, onLocate, onPlaces, store, 
       {/* Floating glass buttons, like the iOS Weather bottom bar: back · locate · places. */}
       {dots && dots.count > 1 && (
         <div
-          className="absolute left-1/2 -translate-x-1/2 z-20 flex items-center gap-[7px] px-3 h-7 rounded-full wx-glass pointer-events-none"
+          className={`absolute left-1/2 -translate-x-1/2 z-20 flex items-center gap-[7px] px-3 h-7 rounded-full wx-glass pointer-events-none transition-opacity duration-300 ${dots.show ? 'opacity-100' : 'opacity-0'}`}
           style={{ bottom: 'calc(var(--safe-bottom) + 76px)' }}
           data-weather-dots
           aria-label={`${dots.index + 1} / ${dots.count}`}
@@ -473,7 +480,6 @@ export default function WeatherApp({ settings, onSettings, ...props }) {
   const [k, setK] = useState(0);
   const [place, setPlace] = useState(null);
   const [list, setList] = useState(false);
-  const store = place ? placeStore(place) : 'homeos_weather2';
   // Pages like the iOS Weather app: My Location first, then the saved places;
   // swipe left / right to move between them (page dots in the bottom bar).
   const places = Array.isArray(settings.weatherPlaces) ? settings.weatherPlaces : [];
@@ -484,22 +490,36 @@ export default function WeatherApp({ settings, onSettings, ...props }) {
   const touch = useRef(null);
   const root = useRef(null);
   const [swiped, setSwiped] = useState(false);
+  // While a swipe runs, the pages left and right of the current one are mounted
+  // next to it (like iOS), so the next place slides in instead of the home screen.
+  const [peek, setPeek] = useState(false);
+  // Page dots show only while swiping and fade out shortly after.
+  const [dotsOn, setDotsOn] = useState(false);
+  const timers = useRef({});
+  useEffect(() => () => Object.values(timers.current).forEach(clearTimeout), []);
+  const settle = () => {
+    clearTimeout(timers.current.peek);
+    clearTimeout(timers.current.dots);
+    timers.current.peek = setTimeout(() => setPeek(false), 400);
+    timers.current.dots = setTimeout(() => setDotsOn(false), 1100);
+  };
   const slideTo = (to, dir) => {
     const w = window.innerWidth;
+    clearTimeout(timers.current.peek);
     setSwiped(true);
-    setAnimate(true);
-    setDx(-dir * w);
-    setTimeout(() => {
-      setAnimate(false);
-      setPlace(pages[to]);
-      setDx(dir * w);
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          setAnimate(true);
-          setDx(0);
-        })
-      );
-    }, 200);
+    setPeek(true);
+    setDotsOn(true);
+    requestAnimationFrame(() => {
+      setAnimate(true);
+      setDx(-dir * w);
+      timers.current.slide = setTimeout(() => {
+        // The neighbour now fills the screen: make it the current page in place.
+        setAnimate(false);
+        setPlace(pages[to]);
+        setDx(0);
+        settle();
+      }, 230);
+    });
   };
   const onTouchStart = (e) => {
     if (e.touches.length !== 1 || pages.length < 2 || inHScroll(e.target, root.current)) {
@@ -518,6 +538,10 @@ export default function WeatherApp({ settings, onSettings, ...props }) {
       else if (Math.abs(my) > 10) t.mode = 'scroll';
       else return;
       if (t.mode === 'scroll') return;
+      clearTimeout(timers.current.peek);
+      clearTimeout(timers.current.dots);
+      setPeek(true);
+      setDotsOn(true);
     }
     // Rubber band at the first / last page.
     const edge = (mx > 0 && index === 0) || (mx < 0 && index === pages.length - 1);
@@ -535,48 +559,69 @@ export default function WeatherApp({ settings, onSettings, ...props }) {
     else {
       setAnimate(true);
       setDx(0);
+      settle();
     }
   };
+  const shown = peek ? [index - 1, index, index + 1].filter((i) => i >= 0 && i < pages.length) : [index];
+  const storeOf = (pl) => (pl ? placeStore(pl) : 'homeos_weather2');
   return (
     <>
       <div
         ref={root}
         className="fixed inset-0 z-40"
-        style={{ transform: dx ? `translateX(${dx}px)` : undefined, transition: animate ? 'transform 0.2s ease-out' : 'none' }}
+        style={{ transform: dx ? `translateX(${dx}px)` : undefined, transition: animate ? 'transform 0.22s ease-out' : 'none' }}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
         onTouchCancel={onTouchEnd}
         data-weather-pager={index}
       >
-        <WeatherAppInner
-          key={`${k}:${store}`}
-          {...props}
-          onFix={place ? undefined : props.onFix}
-          settings={place ? { ...settings, weatherEnabled: true, weatherCity: place } : settings}
-          store={store}
-          place={place}
-          dots={{ count: pages.length, index }}
-          openAnim={!swiped}
-          onPlaces={() => setList(true)}
-          onLocate={async () => {
-            // On a saved place: back to My Location. On My Location: locate again (GPS) and reload.
-            if (place) {
-              slideTo(0, -1);
-              return;
-            }
-            if (!settings.weatherCity && canUseGps()) {
-              const fix = await locateNow(settings.lang === 'en' ? 'en' : 'vi').catch(() => null);
-              if (fix) props.onFix?.(fix);
-            }
-            try {
-              localStorage.removeItem(store);
-            } catch {
-              // storage unavailable
-            }
-            setK((n) => n + 1);
-          }}
-        />
+        {shown.map((i) => {
+          const pl = pages[i];
+          const st = storeOf(pl);
+          const current = i === index;
+          return (
+            // Keyed by place: when a neighbour becomes the current page it stays mounted.
+            <div
+              key={st}
+              className="absolute inset-0"
+              style={current ? undefined : { transform: `translateX(${(i - index) * 100}%)` }}
+              aria-hidden={current ? undefined : true}
+              inert={current ? undefined : true}
+              data-weather-page={i}
+            >
+              <WeatherAppInner
+                key={`${k}:${st}`}
+                {...props}
+                onFix={pl ? undefined : props.onFix}
+                settings={pl ? { ...settings, weatherEnabled: true, weatherCity: pl } : settings}
+                store={st}
+                place={pl}
+                dots={{ count: pages.length, index: i, show: dotsOn }}
+                openAnim={!swiped && !peek}
+                onPlaces={() => setList(true)}
+                onLocate={async () => {
+                  // On a saved place: back to My Location. On My Location: locate again (GPS) and reload.
+                  if (pl) {
+                    if (index === 1) slideTo(0, -1);
+                    else setPlace(null);
+                    return;
+                  }
+                  if (!settings.weatherCity && canUseGps()) {
+                    const fix = await locateNow(settings.lang === 'en' ? 'en' : 'vi').catch(() => null);
+                    if (fix) props.onFix?.(fix);
+                  }
+                  try {
+                    localStorage.removeItem(st);
+                  } catch {
+                    // storage unavailable
+                  }
+                  setK((n) => n + 1);
+                }}
+              />
+            </div>
+          );
+        })}
       </div>
       {list && (
         <WeatherPlaces
