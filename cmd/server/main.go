@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -203,6 +204,7 @@ func main() {
 			serverconf.Config
 			ClearAppManagerToken bool `json:"clearAppManagerToken"`
 			ClearOmniDriveToken  bool `json:"clearOmniDriveToken"`
+			ClearAppManagerSSO   bool `json:"clearAppManagerSsoCode"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid json")
@@ -214,6 +216,11 @@ func main() {
 			body.AppManagerToken = ""
 		} else if body.AppManagerToken == "" {
 			body.AppManagerToken = serverConf.Get().AppManagerToken
+		}
+		if in.ClearAppManagerSSO {
+			body.AppManagerSSOCode = ""
+		} else if body.AppManagerSSOCode == "" {
+			body.AppManagerSSOCode = serverConf.Get().AppManagerSSOCode
 		}
 		if in.ClearOmniDriveToken {
 			body.OmniDriveToken = ""
@@ -462,6 +469,33 @@ func main() {
 		}
 		return ""
 	}, func() string { return serverConf.Get().AppManagerToken })
+
+	// Opens AppManager (core app) through the proxy, signed in with a one-time ticket when
+	// the AppManager link code is set; the ticket only ever goes to the core AppManager app.
+	mux.HandleFunc("GET /api/appmanager/sso", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		id := r.URL.Query().Get("app")
+		apps, _ := buildApps(r.Context())
+		found := false
+		for _, a := range apps {
+			if a.ID == id && a.Core == "apps" {
+				found = true
+				break
+			}
+		}
+		if !found {
+			writeError(w, http.StatusNotFound, "AppManager is not on this Home OS")
+			return
+		}
+		next := appmanager.SafeNext(r.URL.Query().Get("next"))
+		target := "/proxy/" + url.PathEscape(id) + next
+		if code := serverConf.Get().AppManagerSSOCode; code != "" {
+			q := url.Values{"ticket": {appmanager.SignTicket(code, "homeos", time.Now())}, "next": {next}}
+			target = "/proxy/" + url.PathEscape(id) + "/api/auth/homeos?" + q.Encode()
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		http.Redirect(w, r, target, http.StatusFound)
+	}))
 
 	// 3b. OmniDrive Pro (core "Files" app): storage widget and folder lists (read-only token).
 	registerOmniDrive(mux, authMgr.Protect, odClient, func(ctx context.Context) string {

@@ -330,7 +330,8 @@ function EventSheet({ event, onClose, t, isLight }) {
   const [err, setErr] = useState('');
   const [confirmDel, setConfirmDel] = useState(false);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
-  const group = `rounded-[12px] overflow-hidden divide-y ${isLight ? 'bg-white divide-slate-900/8' : 'bg-[#1c1c1e] divide-white/[0.08]'}`;
+  // Glass over the calendar's wallpaper (not a flat black sheet).
+  const group = `rounded-[12px] overflow-hidden divide-y ${isLight ? 'bg-white/80 divide-slate-900/8' : 'bg-white/[0.08] divide-white/[0.08]'}`;
   const input = 'bg-transparent outline-none text-[16px] text-right';
   // Apple-style grey pills for the date and time pickers.
   const pill = `h-[34px] px-2.5 rounded-[8px] outline-none text-[15px] min-w-0 ${isLight ? 'bg-slate-900/[0.06]' : 'bg-white/[0.1]'}`;
@@ -359,14 +360,14 @@ function EventSheet({ event, onClose, t, isLight }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30" onClick={onClose}>
       <div
         role="dialog"
         aria-label={event.id ? t.calEditEvent : t.calNewEvent}
         onClick={(e) => e.stopPropagation()}
-        className={`animate-sheet w-full max-w-lg max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-[14px] sm:rounded-[14px] ${isLight ? 'bg-[#f2f2f7]' : 'bg-[#0d0d0f]'}`}
+        className={`animate-sheet w-full max-w-lg max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-[14px] sm:rounded-[14px] backdrop-blur-2xl backdrop-saturate-150 ${isLight ? 'bg-[#f2f2f7]/85' : 'bg-[#16161c]/75 border-t border-white/10'}`}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between px-2 pt-2 pb-1 backdrop-blur-xl" style={{ background: isLight ? 'rgba(242,242,247,.9)' : 'rgba(13,13,15,.9)' }}>
+        <div className="sticky top-0 z-10 flex items-center justify-between px-2 pt-2 pb-1 backdrop-blur-xl" style={{ background: isLight ? 'rgba(242,242,247,.6)' : 'rgba(22,22,28,.55)' }}>
           <button onClick={onClose} className={textBtn} style={{ color: CAL_RED }}>
             {t.cancel}
           </button>
@@ -395,11 +396,11 @@ function EventSheet({ event, onClose, t, isLight }) {
             </Row>
             <Row label={t.calStarts} isLight={isLight}>
               <input type="date" value={f.date} onChange={(e) => e.target.value && set('date', e.target.value)} aria-label={t.calStarts} className={`${pill} w-[9.5rem]`} />
-              {!f.allDay && <input type="time" value={f.start} onChange={(e) => set('start', e.target.value)} aria-label={t.calStartTime} className={`${pill} w-[6.5rem]`} />}
+              {!f.allDay && <input type="time" value={f.start} onChange={(e) => set('start', e.target.value)} aria-label={t.calStartTime} className={`${pill} w-[7.5rem]`} />}
             </Row>
             <Row label={t.calEnds} isLight={isLight}>
               <input type="date" value={f.endDate || f.date} min={f.date} onChange={(e) => set('endDate', e.target.value)} aria-label={t.calEnds} className={`${pill} w-[9.5rem]`} />
-              {!f.allDay && <input type="time" value={f.end} onChange={(e) => set('end', e.target.value)} aria-label={t.calEndTime} className={`${pill} w-[6.5rem]`} />}
+              {!f.allDay && <input type="time" value={f.end} onChange={(e) => set('end', e.target.value)} aria-label={t.calEndTime} className={`${pill} w-[7.5rem]`} />}
             </Row>
             <Row label={t.calRepeat} isLight={isLight}>
               <select value={f.repeat} onChange={(e) => set('repeat', e.target.value)} aria-label={t.calRepeat} className={`${input} ${muted} appearance-none pr-1`}>

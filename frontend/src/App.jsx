@@ -1516,7 +1516,7 @@ export default function App() {
               <div className="relative flex-1">
                 <iframe
                   key={iframeKeys[app.id] || 0}
-                  src={`/proxy/${app.id}/?${q.toString()}${managerQuery ? `&${managerQuery}` : ''}`}
+                  src={`/api/appmanager/sso?${new URLSearchParams({ app: app.id, next: `/?${q.toString()}${managerQuery ? `&${managerQuery}` : ''}` })}`}
                   title={appLabel(app)}
                   onLoad={() => setLoadingApps((prev) => ({ ...prev, [app.id]: false }))}
                   allow="clipboard-read; clipboard-write; fullscreen"

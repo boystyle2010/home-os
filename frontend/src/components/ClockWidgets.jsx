@@ -59,7 +59,7 @@ export function ClockToolsWidget({ size, variant = 'timer', glassClass, surfaceS
     surfaceStyle,
     onOpen,
     label,
-    className: `@container ${size === 'sm' ? 'aspect-square' : ''}`,
+    className: `@container ${size === 'sm' ? 'aspect-square' : size === 'md' ? 'aspect-[2.15/1]' : ''}`,
     'data-clock-widget': `${variant}-${size}`,
   };
   if (!state) return <WidgetShell {...shell} />;
@@ -87,7 +87,7 @@ export function ClockToolsWidget({ size, variant = 'timer', glassClass, surfaceS
       );
     return (
       <WidgetShell {...shell}>
-        <div className={`h-full flex ${size === 'md' ? 'items-center gap-[5cqw] px-[6cqw] py-3' : 'flex-col justify-center px-[9cqw] gap-[3cqmin]'}`}>
+        <div className={`h-full flex ${size === 'md' ? 'items-center gap-[5cqw] px-[7cqw] py-[5cqw]' : 'flex-col justify-center px-[9cqw] gap-[3cqmin]'}`}>
           <div className="flex flex-col gap-[2cqmin] min-w-0">
             {head}
             <div className="font-light tabular-nums leading-none" style={{ fontSize: size === 'md' ? '10.5cqw' : '22cqw' }}>
@@ -134,7 +134,7 @@ export function ClockToolsWidget({ size, variant = 'timer', glassClass, surfaceS
     if (size === 'md')
       return (
         <WidgetShell {...shell}>
-          <ul className="h-full flex flex-col justify-center gap-[2.5cqw] px-[6cqw]">
+          <ul className="h-full flex flex-col justify-center gap-[3cqw] px-[7cqw] py-[5cqw]">
             {items.slice(0, 3).map((x) => (
               <li key={x.c.id} className="flex items-center gap-3 min-w-0">
                 <span className="w-1 self-stretch rounded-full shrink-0" style={{ background: x.c.color || ORANGE }} aria-hidden />
@@ -174,7 +174,7 @@ export function ClockToolsWidget({ size, variant = 'timer', glassClass, surfaceS
   if (size === 'md')
     return (
       <WidgetShell {...shell}>
-        <ul className="h-full flex flex-col justify-center gap-[2.5cqw] px-[6cqw]">
+        <ul className="h-full flex flex-col justify-center gap-[3cqw] px-[7cqw] py-[5cqw]">
           {list.slice(0, 3).map((tm) => {
             const x = show(tm);
             return (

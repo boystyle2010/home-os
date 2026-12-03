@@ -2,6 +2,9 @@ package appmanager
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -91,5 +94,37 @@ func TestStatusActionsAndErrors(t *testing.T) {
 	none := c.Status(ctx, "", "", 0)
 	if none.Configured || none.OK {
 		t.Fatalf("unconfigured: %+v", none)
+	}
+}
+
+func TestSignTicket(t *testing.T) {
+	now := time.Unix(1800000000, 0)
+	tk := SignTicket("hos_secret-code-1234567890", "homeos", now)
+	parts := strings.Split(tk, ".")
+	if len(parts) != 3 || parts[0] != "v1" {
+		t.Fatalf("ticket %q", tk)
+	}
+	mac := hmac.New(sha256.New, []byte("hos_secret-code-1234567890"))
+	mac.Write([]byte("v1." + parts[1]))
+	if base64.RawURLEncoding.EncodeToString(mac.Sum(nil)) != parts[2] {
+		t.Fatal("bad signature")
+	}
+	raw, _ := base64.RawURLEncoding.DecodeString(parts[1])
+	var p struct {
+		Iss   string `json:"iss"`
+		Iat   int64  `json:"iat"`
+		Exp   int64  `json:"exp"`
+		Nonce string `json:"nonce"`
+	}
+	if err := json.Unmarshal(raw, &p); err != nil || p.Iss != "homeos" || p.Exp-p.Iat != 60 || len(p.Nonce) != 36 {
+		t.Fatalf("payload %s", raw)
+	}
+	if SignTicket("hos_secret-code-1234567890", "homeos", now) == tk {
+		t.Fatal("nonce must differ")
+	}
+	for in, want := range map[string]string{"/?embed=homeos&app=x": "/?embed=homeos&app=x", "//evil.com": "/", "https://x": "/", "/api/tokens": "/", "": "/", "/\\evil": "/"} {
+		if got := SafeNext(in); got != want {
+			t.Errorf("SafeNext(%q) = %q", in, got)
+		}
 	}
 }

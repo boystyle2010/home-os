@@ -18,12 +18,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Calendar alerts:** an event can have an *Alert* (at the time / 5 min … 1 week before; all-day events: on the day or 1 / 2 / 7 days before, at 09:00). The Home OS server sends it through Bark (time-sensitive), so it reaches the phone with Home OS closed. Repeating events are included (lunar-yearly too: the lunar calendar now also exists on the server, same results as the app). Each event keeps the time zone of the device that saved it, so a server running in UTC still rings at the right local time. Toggle in Settings → Notifications → *Calendar event alerts*.
 - **Weather: locate button in the middle of the bottom bar** (arrow icon, filled while you're on My Location): jumps back to My Location, or asks the GPS for a fix when the weather follows the device. Replaces the reload button.
 
+- **Sign in to AppManager Pro from Home OS (SSO):** paste the *link code* (`hos_…`, created in AppManager → Settings → Sign-in from Home OS, AppManager 0.29+) into Settings → AppManager Pro. Opening AppManager then goes through `GET /api/appmanager/sso`, which signs a one-time ticket (HMAC-SHA256, valid 60 s) so AppManager signs you in as the account chosen there instead of asking for a password. The code stays on the Home OS server (never sent to the browser); without a code AppManager asks for its password as before.
+
 ### Changed
+- **Home navigation bar sits lower:** like iOS tab bars it now stays just above the home indicator (about 22 pt from the bottom on Face ID iPhones instead of 46 pt); the search pill and sheets follow it.
+- **Home OS app icons redrawn** (AppManager Pro, OmniDrive Pro, CasaOS Backup Manager, Home Assistant, Z-Wave JS UI): every drawing stays inside the safe area of the rounded square (nothing cut by the corner, no odd overlaps), and the home screen shows them as 512 px WebP images (`node assets/render-app-icons.js`), since iOS Safari sometimes drew the SVG version at low resolution (jagged on Retina screens).
+- **New-event sheet** is frosted glass over the calendar instead of a flat black panel.
 - **Weather app has a glass look:** cards, the place list, the search field and the buttons are frosted glass with a light rim.
 
 ### Fixed
 - **Timer sound on iPhone:** the in-page chime now unlocks audio on every tap until it works (iOS needs touchend / click, and re-locks after the app was in the background), plays with the silent switch on (audio session `playback`, Safari 17+) and repeats every 3 s for up to a minute until *Stop*. (iOS Safari has no vibration API — the Bark alarm covers vibration.)
 - **The "Time's up" banner no longer covers the top bar:** it now sits at the bottom, above the dock / tab bar.
+- **Timer & Stopwatch widget M** no longer looks too big for its tile: same height as the other M widgets, with even padding.
 - **Dragging widgets on the iPhone:** finger drags now use touch events on the widget itself, so the drag no longer stops after the first swap (iOS lost the pointer when the widget moved in the grid), the page doesn't scroll while a widget is lifted, and the long-press callout / text selection is off in edit mode.
 
 ## [0.7.9] - 2026-12-03

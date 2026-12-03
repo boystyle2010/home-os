@@ -45,7 +45,10 @@ type Config struct {
 	AppManagerURL string `json:"appManagerUrl"` // AppManager Pro address (empty = the detected container)
 	// AppManager API token (amp_…). Stored for server-to-server calls, never sent to the browser.
 	AppManagerToken string `json:"appManagerToken,omitempty"`
-	OmniDriveURL    string `json:"omniDriveUrl"` // OmniDrive Pro address (empty = the detected container)
+	// AppManager "Sign-in from Home OS" link code (hos_…): signs the one-time tickets
+	// that open AppManager without its own login. Never sent to the browser.
+	AppManagerSSOCode string `json:"appManagerSsoCode,omitempty"`
+	OmniDriveURL      string `json:"omniDriveUrl"` // OmniDrive Pro address (empty = the detected container)
 	// OmniDrive read-only API token (odp_…). Server-to-server only, never sent to the browser.
 	OmniDriveToken string       `json:"omniDriveToken,omitempty"`
 	Notify         Notify       `json:"notify"`
@@ -128,6 +131,11 @@ func Normalize(c *Config) error {
 		return errors.New("AppManager API token must start with amp_ (create one in AppManager → Settings → API Token)")
 	}
 
+	c.AppManagerSSOCode = strings.TrimSpace(c.AppManagerSSOCode)
+	if c.AppManagerSSOCode != "" && (!strings.HasPrefix(c.AppManagerSSOCode, "hos_") || len(c.AppManagerSSOCode) < 20 || len(c.AppManagerSSOCode) > 200 || strings.ContainsAny(c.AppManagerSSOCode, " \r\n\t")) {
+		return errors.New("the sign-in code must start with hos_ (create it in AppManager → Settings → Sign-in from Home OS)")
+	}
+
 	c.OmniDriveURL = strings.TrimRight(strings.TrimSpace(c.OmniDriveURL), "/")
 	if c.OmniDriveURL != "" && !validHTTP(c.OmniDriveURL) {
 		return errors.New("OmniDrive address must start with http:// or https://")
@@ -190,6 +198,8 @@ func (c Config) Public() map[string]any {
 	_ = json.Unmarshal(raw, &out)
 	delete(out, "appManagerToken")
 	out["appManagerTokenSet"] = c.AppManagerToken != ""
+	delete(out, "appManagerSsoCode")
+	out["appManagerSsoCodeSet"] = c.AppManagerSSOCode != ""
 	delete(out, "omniDriveToken")
 	out["omniDriveTokenSet"] = c.OmniDriveToken != ""
 	return out

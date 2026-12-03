@@ -6,6 +6,11 @@ package appmanager
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -244,4 +249,29 @@ func (c *Client) Job(ctx context.Context, base, token, id string) (map[string]an
 		delete(out, "log") // can be long; the AppManager window shows it
 	}
 	return out, err
+}
+
+// SignTicket makes the one-time sign-in ticket AppManager checks at
+// /api/auth/homeos (see app/core/homeos_link.py in AppManager Pro):
+// v1.<base64url JSON>.<base64url HMAC-SHA256(code, "v1." + JSON part)>, valid 60 s.
+func SignTicket(code, user string, now time.Time) string {
+	nonce := make([]byte, 18)
+	_, _ = rand.Read(nonce)
+	payload, _ := json.Marshal(map[string]any{
+		"iss": "homeos", "user": user, "iat": now.Unix(), "exp": now.Add(60 * time.Second).Unix(),
+		"nonce": hex.EncodeToString(nonce),
+	})
+	body := base64.RawURLEncoding.EncodeToString(payload)
+	mac := hmac.New(sha256.New, []byte(code))
+	mac.Write([]byte("v1." + body))
+	return "v1." + body + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+// SafeNext keeps a path inside AppManager ("/?embed=…"): no other host, no API path.
+func SafeNext(next string) string {
+	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.Contains(next, "\\") ||
+		strings.HasPrefix(next, "/api/") || len(next) > 1024 || strings.ContainsAny(next, "\r\n\t") {
+		return "/"
+	}
+	return next
 }

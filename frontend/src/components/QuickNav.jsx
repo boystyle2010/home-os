@@ -43,7 +43,7 @@ export default function QuickNav({ items, accent, isLight, label, mode = 'expand
       <nav
         aria-label={label}
         className={`fixed bottom-0 inset-x-0 ${raised ? 'z-[60]' : 'z-30'} flex ${justify} px-safe pointer-events-none`}
-        style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}
+        style={{ paddingBottom: 'var(--nav-bottom)' }}
       >
         <div
           className={`pointer-events-auto ${glassClass} w-full max-w-sm p-1.5 grid grid-cols-4 gap-1`}

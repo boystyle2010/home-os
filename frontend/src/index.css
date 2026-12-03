@@ -129,10 +129,16 @@ body {
    collapsed button moves into the empty gutter beside the content column
    (max-w-5xl = 64rem) on wide screens instead of covering app icons. */
 /* Space the expanded dock takes at the bottom; sheets opened from the dock sit above it. */
-:root { --dock-space: calc(var(--safe-bottom) + 12px); }
-:root.dock-on { --dock-space: calc(var(--safe-bottom) + 86px); }
+:root {
+  /* Gap under the home navigation bar: like iOS tab bars, it sits just above the
+     home indicator (about 22pt from the edge on Face ID iPhones), not a full
+     safe area higher. */
+  --nav-bottom: max(calc(var(--safe-bottom) - 12px), 12px);
+  --dock-space: calc(var(--safe-bottom) + 12px);
+}
+:root.dock-on { --dock-space: calc(var(--nav-bottom) + 74px); }
 @media (max-height: 500px) {
-  :root.dock-on { --dock-space: calc(var(--safe-bottom) + 76px); }
+  :root.dock-on { --dock-space: calc(var(--nav-bottom) + 64px); }
 }
 
 /* Selected item inside a glass control (dock tab, segmented option, PRO pill):
@@ -196,7 +202,7 @@ body {
     0 10px 20px -10px rgba(15, 23, 42, 0.35);
 }
 
-.quicknav-pos { bottom: calc(var(--safe-bottom) + 18px); }
+.quicknav-pos { bottom: calc(var(--nav-bottom) + 6px); }
 .quicknav-right { right: max(calc(var(--safe-right) + 16px), calc((100vw - 64rem) / 2 - 80px)); }
 .quicknav-left { left: max(calc(var(--safe-left) + 16px), calc((100vw - 64rem) / 2 - 80px)); }
 .quicknav-center { left: 50%; transform: translateX(-50%); }

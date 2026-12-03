@@ -3,7 +3,7 @@ package icons
 import "strings"
 
 // Home OS ships its own icons for a few apps (served by the web app from
-// /icons/apps/<id>.svg and stored as "hos:<id>"): the Home OS family apps and
+// /icons/apps/<id>.webp (drawn as .svg) and stored as "hos:<id>"): the Home OS family apps and
 // a couple of common smart-home apps. They win over the dashboard-icons guess.
 var builtinRules = []struct {
 	match []string // any normalised substring

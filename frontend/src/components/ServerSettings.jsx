@@ -141,6 +141,7 @@ export function AppManagerCard({ server, accent, isLight, t }) {
   const s = useStyles(isLight);
   const [value, setValue] = useState('');
   const [token, setToken] = useState('');
+  const [ssoCode, setSsoCode] = useState('');
   const [state, run] = useSaver(server, t);
   const [status, setStatus] = useState(null);
   const [checking, setChecking] = useState(false);
@@ -195,6 +196,23 @@ export function AppManagerCard({ server, accent, isLight, t }) {
         />
         <span className={`block text-[12.5px] mt-1 ${s.muted}`}>{t.amTokenHelp}</span>
       </label>
+      <label className="block">
+        <span className={`block text-[13px] mb-1 ${s.muted}`}>{t.amSsoCode}</span>
+        <input
+          className={s.field}
+          type="password"
+          value={ssoCode}
+          onChange={(e) => setSsoCode(e.target.value)}
+          placeholder={server.conf.appManagerSsoCodeSet ? t.amSsoCodeSaved : 'hos_…'}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          autoComplete="off"
+          aria-label={t.amSsoCode}
+          data-am-sso
+        />
+        <span className={`block text-[12.5px] mt-1 ${s.muted}`}>{t.amSsoCodeHelp}</span>
+      </label>
       {status && (status.configured || tokenSet) && (
         <p className="text-[13px] leading-snug" style={{ color: status.ok ? 'var(--ok)' : 'var(--warn)' }} data-am-status>
           {status.ok ? t.amConnected.replace('{v}', status.version || '?').replace('{n}', status.apps.length).replace('{u}', status.updates) : status.error}
@@ -205,8 +223,9 @@ export function AppManagerCard({ server, accent, isLight, t }) {
         accent={accent}
         t={t}
         onSave={() =>
-          run({ ...server.conf, appManagerUrl: value, appManagerToken: token }, () => {
+          run({ ...server.conf, appManagerUrl: value, appManagerToken: token, appManagerSsoCode: ssoCode }, () => {
             setToken('');
+            setSsoCode('');
             check();
           })
         }
@@ -225,6 +244,11 @@ export function AppManagerCard({ server, accent, isLight, t }) {
                 onClick={() => run({ ...server.conf, appManagerUrl: value, clearAppManagerToken: true }, () => setStatus(null))}
               >
                 {t.amRemoveToken}
+              </button>
+            )}
+            {server.conf.appManagerSsoCodeSet && (
+              <button className={s.ghost} style={{ color: 'var(--bad)' }} onClick={() => run({ ...server.conf, appManagerUrl: value, clearAppManagerSsoCode: true })}>
+                {t.amRemoveSso}
               </button>
             )}
           </>
