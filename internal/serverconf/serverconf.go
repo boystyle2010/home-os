@@ -73,6 +73,9 @@ type HomeAssistant struct {
 	// RelayAccess: the public relay hostname is behind Cloudflare Access; Home OS sends the
 	// window through Access first when the frame can't get through.
 	RelayAccess bool `json:"relayAccess"`
+	// RelayRemember: the relay keeps Home Assistant's sign-in on the Home OS server, so it
+	// survives the frame's storage being dropped (Safari, home screen apps).
+	RelayRemember bool `json:"relayRemember"`
 }
 
 // Relay reports whether Home Assistant is opened through the Home OS relay.
@@ -105,7 +108,7 @@ func defaults() Config {
 		Notify:      Notify{BarkServer: "https://api.day.app", ContainerDown: true, AppDown: true, DiskPercent: 90, TempC: 80, Timers: true, Events: true},
 		WakeDevices: []WakeDevice{},
 		// Keep Cloudflare Access in front of the public relay address unless turned off.
-		HomeAssistant: HomeAssistant{Mode: "relay", RelayAccess: true},
+		HomeAssistant: HomeAssistant{Mode: "relay", RelayAccess: true, RelayRemember: true},
 	}
 }
 

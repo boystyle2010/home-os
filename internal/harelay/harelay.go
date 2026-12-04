@@ -52,6 +52,8 @@ const (
 type Config struct {
 	Enabled bool   // Home Assistant on and opened through the relay
 	Target  string // Home Assistant address the server reaches (LAN), e.g. http://192.168.1.20:8123
+	// Remember: keep Home Assistant's sign-in on the server (see login.go).
+	Remember bool
 }
 
 type Relay struct {
@@ -63,6 +65,9 @@ type Relay struct {
 	used map[string]int64 // ticket nonce → expiry (unix), single use
 
 	transport http.RoundTripper
+
+	store   *LoginStore // remembered Home Assistant sign-in (nil: off)
+	loginMu sync.Mutex
 }
 
 func New(secret []byte, conf func() Config) *Relay {
@@ -190,6 +195,9 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	case PathPrefix + "enter":
 		r.enter(w, req)
 		return
+	case PathPrefix + "restore.js":
+		r.restoreScript(w, req)
+		return
 	}
 	if strings.HasPrefix(req.URL.Path, PathPrefix) {
 		http.NotFound(w, req)
@@ -209,6 +217,7 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		page(w, http.StatusBadGateway, "Home Assistant address is not valid", "Check it in Home OS → Settings → Home Assistant.")
 		return
 	}
+	tr := readTokenRequest(req)
 	rp := &httputil.ReverseProxy{
 		// Rewrite (not Director): no X-Forwarded-For is added — Home Assistant answers 400
 		// to forwarded requests from a proxy it doesn't trust — and the incoming
@@ -221,10 +230,18 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			if o := pr.Out.Header.Get("Origin"); o != "" {
 				pr.Out.Header.Set("Origin", target.Scheme+"://"+target.Host)
 			}
+			// Answers the relay reads (sign-in, HTML pages): only gzip, which it can unpack.
+			if tr != nil || strings.Contains(pr.Out.Header.Get("Accept"), "text/html") {
+				pr.Out.Header.Set("Accept-Encoding", "gzip")
+			}
 		},
 		Transport:     r.transport,
 		FlushInterval: -1, // event streams, camera streams
 		ModifyResponse: func(resp *http.Response) error {
+			if tr != nil {
+				r.afterToken(tr, resp)
+			}
+			r.injectRestore(req, resp)
 			resp.Header.Del("X-Frame-Options")
 			if csp := resp.Header.Values("Content-Security-Policy"); len(csp) > 0 {
 				resp.Header.Del("Content-Security-Policy")

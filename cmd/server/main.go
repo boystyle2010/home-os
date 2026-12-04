@@ -54,6 +54,7 @@ func main() {
 	}
 
 	serverConf, err := serverconf.Load(database)
+	var haRelay *harelay.Relay // set below; settings changes reach it at request time
 	if err != nil {
 		log.Fatalf("server config: %v", err)
 	}
@@ -237,6 +238,9 @@ func main() {
 		dockerClient.SetLanIP(ip)
 		amClient.Invalidate()
 		odClient.Invalidate()
+		if h := saved.HomeAssistant; haRelay != nil && (!h.Enabled || !h.Relay() || !h.RelayRemember) {
+			haRelay.ForgetLogins() // "remember sign-in" off: drop the saved Home Assistant login
+		}
 		writeJSON(w, http.StatusOK, map[string]any{"config": saved.Public(), "envLanIp": os.Getenv("HOMEOS_LAN_IP")})
 	}))
 
@@ -535,9 +539,13 @@ func main() {
 			log.Printf("ha relay secret: %v", err)
 		}
 	}
-	haRelay := harelay.New([]byte(haSecret), func() harelay.Config {
+	haRelay = harelay.New([]byte(haSecret), func() harelay.Config {
 		h := serverConf.Get().HomeAssistant
-		return harelay.Config{Enabled: h.Enabled && h.Relay(), Target: h.URL}
+		return harelay.Config{Enabled: h.Enabled && h.Relay(), Target: h.URL, Remember: h.RelayRemember}
+	})
+	haRelay.SetLoginStore(&harelay.LoginStore{
+		Load: func() string { v, _ := db.GetKV(database, "ha_relay_logins"); return v },
+		Save: func(v string) error { return db.SetKV(database, "ha_relay_logins", v) },
 	})
 	haPort := ""
 	if p := strings.TrimSpace(cfg.HAPort); p != "" && p != "0" && p != "off" {

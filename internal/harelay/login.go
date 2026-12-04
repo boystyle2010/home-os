@@ -1,0 +1,244 @@
+package harelay
+
+// Keeping the Home Assistant sign-in.
+//
+// Home Assistant's frontend keeps its tokens in the browser (localStorage "hassTokens").
+// In the Home OS frame that storage belongs to another site's frame, and Safari / home
+// screen apps may drop it when the app is closed: Home Assistant then asks for the password
+// every time. The relay remembers the refresh token Home Assistant hands out at sign-in
+// (the answer to POST /auth/token, grant_type=authorization_code) on the Home OS server,
+// and when the frame's storage is empty it gives it back to the page before Home
+// Assistant's own scripts start (/__homeos/restore.js, added to Home Assistant's HTML).
+// Home Assistant then gets a fresh access token with it as usual.
+//
+// Only requests with a relay session (Home OS ticket) can read it. Signing out in Home
+// Assistant (token revoked) or a refresh token Home Assistant refuses forgets it, and so
+// does turning the relay's "remember" off in Home OS.
+
+import (
+	"bytes"
+	"compress/gzip"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
+)
+
+// LoginStore keeps the remembered sign-ins (JSON) on the Home OS server.
+type LoginStore struct {
+	Load func() string
+	Save func(string) error
+}
+
+// savedLogin is one Home Assistant sign-in, per relay address (Home Assistant binds a
+// refresh token to the client_id, i.e. the address the page was opened on).
+type savedLogin struct {
+	RefreshToken string `json:"refresh_token"`
+	Saved        int64  `json:"saved"`
+}
+
+const maxFormBody = 64 << 10
+
+var errEncoding = errors.New("unsupported content encoding")
+
+// SetLoginStore turns on remembering the Home Assistant sign-in.
+func (r *Relay) SetLoginStore(s *LoginStore) {
+	r.mu.Lock()
+	r.store = s
+	r.mu.Unlock()
+}
+
+func (r *Relay) logins() (*LoginStore, map[string]savedLogin) {
+	r.mu.Lock()
+	s := r.store
+	r.mu.Unlock()
+	if s == nil || !r.conf().Remember {
+		return nil, nil
+	}
+	m := map[string]savedLogin{}
+	if raw := s.Load(); raw != "" {
+		_ = json.Unmarshal([]byte(raw), &m)
+	}
+	return s, m
+}
+
+func (r *Relay) updateLogins(fn func(map[string]savedLogin) bool) {
+	r.loginMu.Lock()
+	defer r.loginMu.Unlock()
+	s, m := r.logins()
+	if s == nil || !fn(m) {
+		return
+	}
+	b, _ := json.Marshal(m)
+	_ = s.Save(string(b))
+}
+
+// ForgetLogins drops every remembered Home Assistant sign-in.
+// It works whatever the "remember" setting (turning it off calls this).
+func (r *Relay) ForgetLogins() {
+	r.loginMu.Lock()
+	defer r.loginMu.Unlock()
+	r.mu.Lock()
+	s := r.store
+	r.mu.Unlock()
+	if s != nil && s.Load() != "" {
+		_ = s.Save("")
+	}
+}
+
+// HasLogin tells whether a Home Assistant sign-in is remembered.
+func (r *Relay) HasLogin() bool {
+	_, m := r.logins()
+	return len(m) > 0
+}
+
+// tokenRequest is what the relay needs from a POST /auth/token form.
+type tokenRequest struct {
+	grant, clientID, action, token, refresh string
+}
+
+// readTokenRequest reads the form of POST /auth/token and puts the body back.
+func readTokenRequest(req *http.Request) *tokenRequest {
+	if req.Method != http.MethodPost || req.URL.Path != "/auth/token" || req.Body == nil {
+		return nil
+	}
+	body, err := io.ReadAll(io.LimitReader(req.Body, maxFormBody+1))
+	req.Body.Close()
+	req.Body = io.NopCloser(bytes.NewReader(body))
+	if err != nil || len(body) > maxFormBody {
+		return nil
+	}
+	// Home Assistant's frontend posts FormData (multipart); other clients a plain form.
+	tmp, err := http.NewRequest(http.MethodPost, "/auth/token", bytes.NewReader(body))
+	if err != nil {
+		return nil
+	}
+	tmp.Header.Set("Content-Type", req.Header.Get("Content-Type"))
+	if strings.HasPrefix(strings.ToLower(tmp.Header.Get("Content-Type")), "multipart/") {
+		err = tmp.ParseMultipartForm(maxFormBody)
+	} else {
+		err = tmp.ParseForm()
+	}
+	if err != nil {
+		return nil
+	}
+	f := tmp.Form
+	return &tokenRequest{grant: f.Get("grant_type"), clientID: f.Get("client_id"), action: f.Get("action"), token: f.Get("token"), refresh: f.Get("refresh_token")}
+}
+
+// afterToken learns from Home Assistant's answer to POST /auth/token.
+func (r *Relay) afterToken(tr *tokenRequest, resp *http.Response) {
+	switch {
+	case tr.action == "revoke" && tr.token != "":
+		// Signed out in Home Assistant.
+		r.updateLogins(func(m map[string]savedLogin) bool {
+			changed := false
+			for k, v := range m {
+				if v.RefreshToken == tr.token {
+					delete(m, k)
+					changed = true
+				}
+			}
+			return changed
+		})
+	case tr.grant == "authorization_code" && tr.clientID != "" && resp.StatusCode == http.StatusOK:
+		body, err := readBody(resp)
+		if err != nil {
+			return
+		}
+		var tok struct {
+			RefreshToken string `json:"refresh_token"`
+		}
+		if json.Unmarshal(body, &tok) != nil || tok.RefreshToken == "" {
+			return
+		}
+		r.updateLogins(func(m map[string]savedLogin) bool {
+			m[tr.clientID] = savedLogin{RefreshToken: tok.RefreshToken, Saved: r.now().Unix()}
+			return true
+		})
+	case tr.grant == "refresh_token" && tr.refresh != "" && resp.StatusCode >= 400 && resp.StatusCode < 500:
+		// Home Assistant refused a refresh token (revoked / expired): forget the one
+		// remembered for this address so the page shows Home Assistant's sign-in.
+		r.updateLogins(func(m map[string]savedLogin) bool {
+			if v, ok := m[tr.clientID]; !ok || v.RefreshToken != tr.refresh {
+				return false
+			}
+			delete(m, tr.clientID)
+			return true
+		})
+	}
+}
+
+// readBody reads a response body (gunzipping it if needed) and puts it back unencoded.
+func readBody(resp *http.Response) ([]byte, error) {
+	var rd io.Reader = resp.Body
+	enc := resp.Header.Get("Content-Encoding")
+	gz := strings.EqualFold(enc, "gzip")
+	if enc != "" && !gz && !strings.EqualFold(enc, "identity") {
+		return nil, errEncoding
+	}
+	if gz {
+		z, err := gzip.NewReader(resp.Body)
+		if err != nil {
+			return nil, err
+		}
+		rd = z
+	}
+	body, err := io.ReadAll(io.LimitReader(rd, 8<<20))
+	resp.Body.Close()
+	resp.Body = io.NopCloser(bytes.NewReader(body))
+	if gz {
+		resp.Header.Del("Content-Encoding")
+	}
+	resp.ContentLength = int64(len(body))
+	resp.Header.Set("Content-Length", strconv.Itoa(len(body)))
+	return body, err
+}
+
+const restoreTag = `<script src="` + PathPrefix + `restore.js"></script>`
+
+// injectRestore adds the restore script at the top of Home Assistant's HTML pages, so it
+// runs before Home Assistant's own scripts read the tokens.
+func (r *Relay) injectRestore(req *http.Request, resp *http.Response) {
+	if req.Method != http.MethodGet || resp.StatusCode != http.StatusOK ||
+		!strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "text/html") || !r.HasLogin() {
+		return
+	}
+	body, err := readBody(resp)
+	if err != nil {
+		return
+	}
+	i := bytes.Index(bytes.ToLower(body), []byte("<head>"))
+	if i < 0 {
+		return
+	}
+	i += len("<head>")
+	out := make([]byte, 0, len(body)+len(restoreTag))
+	out = append(append(append(out, body[:i]...), restoreTag...), body[i:]...)
+	resp.Body = io.NopCloser(bytes.NewReader(out))
+	resp.ContentLength = int64(len(out))
+	resp.Header.Set("Content-Length", strconv.Itoa(len(out)))
+	resp.Header.Del("ETag")
+}
+
+// restoreScript gives the remembered sign-in back to the page when its storage has none.
+// window.__tokenCache is where Home Assistant's frontend looks first, so it works even
+// when the frame's storage can't be written.
+func (r *Relay) restoreScript(w http.ResponseWriter, req *http.Request) {
+	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	tokens := map[string]string{}
+	if r.sessionOK(req) {
+		_, m := r.logins()
+		for k, v := range m {
+			tokens[k] = v.RefreshToken
+		}
+	}
+	b, _ := json.Marshal(tokens)
+	// "</" can't appear in JSON output from encoding/json (< is escaped), so this is safe
+	// even if the script were inlined.
+	_, _ = w.Write([]byte(`(function(){try{var all=` + string(b) + `;var o=location.origin,t=all[o+"/"];if(!t)return;var has=null;try{has=localStorage.getItem("hassTokens")}catch(e){}if(has){try{if(JSON.parse(has).hassUrl===o)return}catch(e){}}var d={access_token:"",token_type:"Bearer",expires_in:0,expires:0,refresh_token:t,hassUrl:o,clientId:o+"/"};window.__tokenCache={tokens:d,writeEnabled:true};try{localStorage.setItem("hassTokens",JSON.stringify(d))}catch(e){}}catch(e){}})();`))
+}

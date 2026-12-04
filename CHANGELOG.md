@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Home Assistant remembers its sign-in inside Home OS:** Safari and home screen apps may clear the storage of the Home Assistant frame when Home OS is closed, so Home Assistant asked for the password every time (even with *Keep me logged in*). The relay now keeps the refresh token Home Assistant gives at sign-in on the Home OS server and hands it back to the page before Home Assistant starts when the frame's storage is empty; only a browser with a relay session (Home OS ticket) gets it. Signing out in Home Assistant, a token Home Assistant refuses, or turning off the new *Remember the Home Assistant sign-in* switch (on by default, *Settings → Home Assistant*) makes Home OS forget it.
+
 ### Fixed
 - **Home Assistant icon appears right away:** turning Home Assistant on (or off) in Settings now updates the home screen at once; before, the icon only showed after closing and reopening Home OS.
 - **Home Assistant relay when Home OS is open on its https domain at home:** Home OS used an `http://<domain>:8124` relay address there, which the browser blocks inside an https page. Home OS now uses the Cloudflare relay address whenever Home OS itself is open on https (also at home, with the Access sign-in when needed); the home-network relay defaults to the server's LAN IP instead of the domain name.

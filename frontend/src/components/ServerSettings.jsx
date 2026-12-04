@@ -603,7 +603,7 @@ export function HomeAssistantCard({ server, accent, isLight, t, Toggle, onSaved 
   useEffect(() => {
     if (!server.conf) return;
     const ha = server.conf.homeAssistant || {};
-    setF({ enabled: !!ha.enabled, mode: ha.mode === 'direct' ? 'direct' : 'relay', url: ha.url || '', relayLan: ha.relayLan || '', relayPublic: ha.relayPublic || '', relayAccess: ha.relayAccess !== false });
+    setF({ enabled: !!ha.enabled, mode: ha.mode === 'direct' ? 'direct' : 'relay', url: ha.url || '', relayLan: ha.relayLan || '', relayPublic: ha.relayPublic || '', relayAccess: ha.relayAccess !== false, relayRemember: ha.relayRemember !== false });
     if (ha.url) check(ha.url);
   }, [server.conf]);
   if (!server.conf || !f) return null;
@@ -685,6 +685,10 @@ export function HomeAssistantCard({ server, accent, isLight, t, Toggle, onSaved 
             <Toggle label={t.haRelayAccess} checked={f.relayAccess} onToggle={() => set({ relayAccess: !f.relayAccess })} />
             <p className={`text-[12.5px] ${f.relayAccess ? s.muted : ''}`} style={f.relayAccess ? undefined : { color: 'var(--warn)' }}>
               {f.relayAccess ? t.haRelayAccessHelp : t.haRelayNoAccess}
+            </p>
+            <Toggle label={t.haRelayRemember} checked={f.relayRemember} onToggle={() => set({ relayRemember: !f.relayRemember })} />
+            <p className={`text-[12.5px] ${s.muted}`} data-ha-remember-help>
+              {f.relayRemember ? t.haRelayRememberHelp : t.haRelayRememberOff}
             </p>
           </>
         )}

@@ -1,0 +1,139 @@
+package harelay
+
+import (
+	"bytes"
+	"compress/gzip"
+	"mime/multipart"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+)
+
+// fakeHAAuth answers /auth/token like Home Assistant (gzipped) and serves an HTML page.
+func fakeHAAuth(t *testing.T) *httptest.Server {
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/auth/token":
+			_ = r.ParseMultipartForm(1 << 20)
+			if r.Form.Get("grant_type") == "refresh_token" && r.Form.Get("refresh_token") == "dead" {
+				http.Error(w, `{"error":"invalid_grant"}`, http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Content-Encoding", "gzip")
+			z := gzip.NewWriter(w)
+			_ = json.NewEncoder(z).Encode(map[string]any{"access_token": "acc", "refresh_token": "rt-" + r.Form.Get("code"), "expires_in": 1800, "token_type": "Bearer"})
+			z.Close()
+		default:
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			io.WriteString(w, "<!DOCTYPE html><html><head><title>HA</title></head><body></body></html>")
+		}
+	}))
+}
+
+func TestRememberLogin(t *testing.T) {
+	ha := fakeHAAuth(t)
+	defer ha.Close()
+	saved := ""
+	remember := true
+	r := New([]byte("secret-for-tests"), func() Config { return Config{Enabled: true, Target: ha.URL, Remember: remember} })
+	r.SetLoginStore(&LoginStore{Load: func() string { return saved }, Save: func(v string) error { saved = v; return nil }})
+	srv := httptest.NewServer(r)
+	defer srv.Close()
+	var sess *http.Cookie
+	for _, c := range enter(t, srv, r.SignTicket("")).Cookies() {
+		if c.Name == CookieName {
+			sess = c
+		}
+	}
+	do := func(method, path string, form url.Values, withSession bool) (int, string) {
+		var body io.Reader
+		if form != nil {
+			body = strings.NewReader(form.Encode())
+		}
+		req, _ := http.NewRequest(method, srv.URL+path, body)
+		if form != nil {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
+		req.Header.Set("Accept", "text/html,*/*")
+		if withSession {
+			req.AddCookie(sess)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		return resp.StatusCode, string(b)
+	}
+	client := srv.URL + "/"
+
+	// nothing remembered yet: the page is untouched
+	if _, page := do("GET", "/", nil, true); strings.Contains(page, "restore.js") {
+		t.Fatal("restore script added without a saved login")
+	}
+	// sign-in: the browser still gets the token answer, the relay keeps the refresh token
+	code, body := do("POST", "/auth/token", url.Values{"grant_type": {"authorization_code"}, "code": {"c1"}, "client_id": {client}}, true)
+	if code != 200 || !strings.Contains(body, `"refresh_token":"rt-c1"`) {
+		t.Fatalf("token answer: %d %s", code, body)
+	}
+	if !strings.Contains(saved, "rt-c1") || !r.HasLogin() {
+		t.Fatalf("not remembered: %q", saved)
+	}
+	_, page := do("GET", "/", nil, true)
+	if !strings.Contains(page, `<head><script src="/__homeos/restore.js"></script><title>`) {
+		t.Fatalf("restore script not added: %s", page)
+	}
+	if _, js := do("GET", PathPrefix+"restore.js", nil, true); !strings.Contains(js, `"rt-c1"`) || !strings.Contains(js, "__tokenCache") {
+		t.Fatalf("restore script: %s", js)
+	}
+	// no relay session: no token
+	if _, js := do("GET", PathPrefix+"restore.js", nil, false); strings.Contains(js, "rt-c1") {
+		t.Fatal("token given without a relay session")
+	}
+	// signing out in Home Assistant forgets it
+	do("POST", "/auth/token", url.Values{"action": {"revoke"}, "token": {"rt-c1"}}, true)
+	if r.HasLogin() {
+		t.Fatalf("still remembered after sign-out: %q", saved)
+	}
+	// a refresh token Home Assistant refuses is forgotten too
+	saved = `{"` + client + `":{"refresh_token":"dead"}}`
+	do("POST", "/auth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {"dead"}, "client_id": {client}}, true)
+	if r.HasLogin() {
+		t.Fatalf("refused token still remembered: %q", saved)
+	}
+	// the Home Assistant frontend posts FormData (multipart)
+	var mb bytes.Buffer
+	mw := multipart.NewWriter(&mb)
+	for k, v := range map[string]string{"grant_type": "authorization_code", "code": "m1", "client_id": client} {
+		_ = mw.WriteField(k, v)
+	}
+	mw.Close()
+	req, _ := http.NewRequest("POST", srv.URL+"/auth/token", &mb)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.AddCookie(sess)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if !strings.Contains(saved, "rt-m1") {
+		t.Fatalf("multipart sign-in not remembered: %q", saved)
+	}
+	// setting off: nothing kept, ForgetLogins clears
+	remember = false
+	do("POST", "/auth/token", url.Values{"grant_type": {"authorization_code"}, "code": {"c2"}, "client_id": {client}}, true)
+	if strings.Contains(saved, "rt-c2") {
+		t.Fatal("remembered while turned off")
+	}
+	saved = `{"x":{"refresh_token":"y"}}`
+	r.ForgetLogins()
+	if saved != "" {
+		t.Fatalf("ForgetLogins: %q", saved)
+	}
+}
