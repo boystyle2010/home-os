@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-04
+
 ### Added
 - **Home Assistant as a core app:** new *Settings → Home Assistant* with an on / off switch and the address of any Home Assistant server (a web address or a LAN IP + port). While it's on, a Home Assistant icon sits on the home screen (it can't be removed until the switch is off) and opens full screen inside Home OS, with no address bar and a round button back to Home OS. *Test connection* checks that the address is Home Assistant and whether it allows being shown inside Home OS (without using a failed-login request). When Home Assistant blocks framing (its default), the app shows the steps instead of a blank page: Home Assistant 2026.12+ → Settings → System → Network → HTTP server → More options → turn off *Send X-Frame-Options*, then press *Confirm* after the restart; older versions: `http: use_x_frame_options: false` in `configuration.yaml`. An `http://` Home Assistant inside an `https://` Home OS is explained too (browsers block it).
 - **Home Assistant relay ("Through Home OS", the new default):** Home OS relays Home Assistant on a port of its own (`8124`, env `HOMEOS_HA_PORT`, `off` to disable) and removes the framing block, so nothing has to change in Home Assistant. Only a browser that came from the Home OS icon gets in (a one-time signed ticket, swapped for a signed cookie); Home Assistant's own sign-in still applies. Away from home the relay uses a Cloudflare Tunnel hostname of its own, kept behind Cloudflare Access by default: the first time, Home OS sends the window through the Access sign-in and back, then opens Home Assistant. Settings show the steps; *Directly* keeps the previous mode.

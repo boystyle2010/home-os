@@ -4,9 +4,9 @@ Ideas agreed for upcoming Home OS releases. Items move to `CHANGELOG.md` when th
 
 Hand-off notes for the next work session (state, release steps, rules, 0.7 plan): [`docs/DEV_NOTES.md`](docs/DEV_NOTES.md).
 
-## Next release (0.9.0)
+## Released in 0.9.0
 
-- **Home Assistant as a core app** — done on the branch (see `CHANGELOG.md` → Unreleased; needs the owner's iPhone check): Settings → Home Assistant with an on / off switch and the address of any Home Assistant server (web address or LAN IP + port). When on, a Home Assistant icon appears on the home screen and opens full screen inside Home OS like AppManager Pro (no address bar, back button to Home OS). Opens through a Home OS relay (port 8124, one-time ticket, Cloudflare Access in front away from home) so Home Assistant needs no change. Details in [`docs/DEV_NOTES.md` → 0.9.0](docs/DEV_NOTES.md).
+- **Home Assistant as a core app** — released in 0.9.0 (needs the owner's iPhone check): Settings → Home Assistant with an on / off switch and the address of any Home Assistant server (web address or LAN IP + port). When on, a Home Assistant icon appears on the home screen and opens full screen inside Home OS like AppManager Pro (no address bar, back button to Home OS). Opens through a Home OS relay (port 8124, one-time ticket, Cloudflare Access in front away from home) so Home Assistant needs no change. Details in [`docs/DEV_NOTES.md` → 0.9.0](docs/DEV_NOTES.md).
 - Leftovers from 0.8.0 (iPhone checks, OmniDrive embed mode / SSO, file picker, backups into OmniDrive, more widgets) — same section.
 
 ## Shipped in 0.8.0

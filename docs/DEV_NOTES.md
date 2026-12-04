@@ -5,8 +5,7 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 ## Current state
 
-- Work in progress for **0.9.0** on branch `claude/festive-tesla-m9vd0c` (see "0.9.0 — work done 2026-12-04").
-- Latest release: **0.8.2** (2026-12-03: Weather swipe shows the next place instead of the home screen, page dots only while swiping). Before: **0.8.1** (2026-12-03: core apps survive rename + recreated container, fixed names App Manager / Files, AppManager top gap on iOS, seamless Files viewer). Before: **0.8.0** (2026-12-03) — see "0.9.0 — start here" below. 0.8.0: OmniDrive Pro as the core *Files* app + Storage widget, SSO Home OS → AppManager (needs AppManager 0.29), calendar alerts via Bark (lunar repeats on the server), timer alarm via Bark, Timer & Stopwatch widget, Notes widget note picker, Weather swipe / reorder / locate button / glass look, reorder world clocks, widget drag on iPhone, lower home nav bar, icons redrawn as WebP. Before: 0.7.9 (2026-12-03, the last 0.7.x: Clock app, Weather places, App status XS/S). Before: 0.7.8, 0.7.7, 0.7.6, 0.7.5, 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
+- Latest release: **0.9.0** (2026-12-04: Home Assistant core app through the Home OS relay on port 8124 — ticket + Cloudflare Access bounce, timer banner above bottom bars, Large widget drag fix, Files back button in OmniDrive's header; see "0.9.0 — work done 2026-12-04"). Before: **0.8.2** (2026-12-03: Weather swipe shows the next place instead of the home screen, page dots only while swiping). Before: **0.8.1** (2026-12-03: core apps survive rename + recreated container, fixed names App Manager / Files, AppManager top gap on iOS, seamless Files viewer). Before: **0.8.0** (2026-12-03) — see "0.9.0 — start here" below. 0.8.0: OmniDrive Pro as the core *Files* app + Storage widget, SSO Home OS → AppManager (needs AppManager 0.29), calendar alerts via Bark (lunar repeats on the server), timer alarm via Bark, Timer & Stopwatch widget, Notes widget note picker, Weather swipe / reorder / locate button / glass look, reorder world clocks, widget drag on iPhone, lower home nav bar, icons redrawn as WebP. Before: 0.7.9 (2026-12-03, the last 0.7.x: Clock app, Weather places, App status XS/S). Before: 0.7.8, 0.7.7, 0.7.6, 0.7.5, 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
 - Previous notes: latest was **0.6.3** (widgets you can edit + gallery, Running → Recent,
   PWA cache fixes). Previous: 0.6.2, 0.6.1, 0.6.0, 0.5.x.
 - `main` is the release branch. Work happens on a feature branch, is pushed,
@@ -61,7 +60,7 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
   `page.route`. Check: dock tabs, Settings save/discard, weather, widgets
   edit/add/resize/move, Recent, cache purge, clock alignment.
 
-## 0.9.0 — work done 2026-12-04 (branch `claude/festive-tesla-m9vd0c`, not released)
+## 0.9.0 — work done 2026-12-04 (released 2026-12-04)
 
 Owner's iPhone report after 0.8.2 (screenshots): (1) the "Time's up" banner covered the Clock app's tab bar,
 (2) dragging a Large widget back up left one of the two small widgets behind, (3) the floating Home button in
