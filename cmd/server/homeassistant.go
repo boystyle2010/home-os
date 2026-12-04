@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/boystyle2010/home-os/internal/db"
+	"github.com/boystyle2010/home-os/internal/harelay"
 	"github.com/boystyle2010/home-os/internal/homeassistant"
 	"github.com/boystyle2010/home-os/internal/serverconf"
 )
@@ -52,8 +53,29 @@ func withHomeAssistant(apps []db.App, ha serverconf.HomeAssistant, save func(db.
 	return apps
 }
 
-// registerHomeAssistant adds GET /api/homeassistant/check?url= (url empty = the saved address).
-func registerHomeAssistant(mux *http.ServeMux, protect protector, conf func() serverconf.HomeAssistant) {
+// registerHomeAssistant adds GET /api/homeassistant/check?url= (url empty = the saved address)
+// and GET /api/homeassistant/ticket (one-time ticket for the relay; back=1 adds the way back
+// to this Home OS page after a top-level visit through Cloudflare Access).
+func registerHomeAssistant(mux *http.ServeMux, protect protector, conf func() serverconf.HomeAssistant, relay *harelay.Relay, relayPort string) {
+	mux.HandleFunc("GET /api/homeassistant/ticket", protect(func(w http.ResponseWriter, r *http.Request) {
+		h := conf()
+		if !h.Enabled || !h.Relay() {
+			writeError(w, http.StatusConflict, "Home Assistant is not opened through Home OS")
+			return
+		}
+		if relayPort == "" {
+			writeError(w, http.StatusConflict, "the Home Assistant relay is turned off (HOMEOS_HA_PORT)")
+			return
+		}
+		back := ""
+		if r.URL.Query().Get("back") == "1" {
+			back = homeOSURL(r) + "/?open=" + haAppID
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ticket": relay.SignTicket(back), "enter": harelay.PathPrefix + "enter", "port": relayPort,
+		})
+	}))
 	mux.HandleFunc("GET /api/homeassistant/check", protect(func(w http.ResponseWriter, r *http.Request) {
 		target := strings.TrimSpace(r.URL.Query().Get("url"))
 		if target == "" {
@@ -67,4 +89,18 @@ func registerHomeAssistant(mux *http.ServeMux, protect protector, conf func() se
 		defer cancel()
 		writeJSON(w, http.StatusOK, homeassistant.Check(ctx, target))
 	}))
+}
+
+// homeOSURL is the origin this request reached Home OS on (Cloudflare Tunnel sends
+// X-Forwarded-Proto https). Built by the server, so a ticket's way back can only lead here.
+func homeOSURL(r *http.Request) string {
+	scheme := "http"
+	if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+		scheme = "https"
+	}
+	host := r.Host
+	if host == "" || strings.ContainsAny(host, "/\\@ \r\n") {
+		host = "localhost"
+	}
+	return scheme + "://" + host
 }

@@ -10,6 +10,7 @@ var (
 
 type Config struct {
 	Port         string
+	HAPort       string // Home Assistant relay port ("off" / "0" = no relay)
 	DataDir      string
 	Timezone     string
 	DockerSocket string
@@ -23,6 +24,7 @@ type Config struct {
 func Load() *Config {
 	return &Config{
 		Port:         getEnv("HOMEOS_PORT", "8085"),
+		HAPort:       getEnv("HOMEOS_HA_PORT", "8124"),
 		DataDir:      getEnv("HOMEOS_DATA_DIR", "/data"),
 		Timezone:     getEnv("TZ", "UTC"),
 		DockerSocket: getEnv("HOMEOS_DOCKER_SOCKET", "/var/run/docker.sock"),

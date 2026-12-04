@@ -481,6 +481,22 @@ export default function App() {
     setShowSwitcher(false);
   };
 
+  // ?open=<app id>: open one app on load (Home Assistant comes back here after the window
+  // went through Cloudflare Access). Waits for the apps, network mode and settings.
+  const openParamDone = useRef(false);
+  useEffect(() => {
+    if (!appsLoaded || openParamDone.current) return;
+    openParamDone.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('open');
+    if (!id) return;
+    params.delete('open');
+    const q = params.toString();
+    window.history.replaceState(null, '', window.location.pathname + (q ? `?${q}` : '') + window.location.hash);
+    const app = apps.find((a) => a.id === id);
+    if (app) launchApp(app, true);
+  }, [appsLoaded]);
+
   const closeRunningApp = (id) => {
     setOpenApps((prev) => prev.filter((a) => a.id !== id));
     if (activeAppId === id) setActiveAppId(null);
@@ -1585,6 +1601,7 @@ export default function App() {
               }}
               icon={renderAppIcon(app, 'xl')}
               t={t}
+              mode={effectiveMode}
             />
           );
         }

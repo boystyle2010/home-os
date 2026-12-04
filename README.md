@@ -170,6 +170,7 @@ In CasaOS use **Update** on the app, or AppManager Pro. Your apps and settings l
 | `HOMEOS_ICON_CDN` | jsDelivr mirror of dashboard-icons | Base URL of the icon library (needs `tree.json` and `png/<name>.png`). Change it only to use your own mirror. |
 | `HOMEOS_CF_ACCESS_TEAM_DOMAIN` | *(empty)* | Cloudflare Access team domain, e.g. `myteam.cloudflareaccess.com`. When set, a **signed** Access token from that team skips the PIN. Empty = Access sign-in off. |
 | `HOMEOS_CF_ACCESS_AUD` | *(empty)* | Optional Application Audience (AUD) tag. Restricts accepted tokens to the Home OS Access application (recommended). |
+| `HOMEOS_HA_PORT` | `8124` | Port of the Home Assistant relay (see below). `off` turns the relay off. |
 | `TZ` | `UTC` | Timezone of the container. |
 
 ### Ports & volumes
@@ -177,10 +178,22 @@ In CasaOS use **Update** on the app, or AppManager Pro. Your apps and settings l
 | Container | Host (default) | Purpose |
 |---|---|---|
 | `8085/tcp` | `8084` | Web UI, API and in-app proxy |
+| `8124/tcp` | `8124` | Optional Home Assistant relay (only requests with a one-time ticket from Home OS get through) |
 | `/data` | `/DATA/AppData/home-os/data` | Database: pinned apps, settings, PIN hash, session key |
 | `/var/run/docker.sock` (read-only) | `/var/run/docker.sock` | Container discovery and state. Home OS never starts, stops or changes containers. |
 
 > **Port already in use?** Only change the left side of the mapping (`published: "8084"` or `-p 8084:8085`). The healthcheck inside the image always targets the internal port.
+
+### Home Assistant inside Home OS
+
+Home Assistant refuses to be shown inside another page (`X-Frame-Options`) and needs its own origin, so the normal `/proxy/` path can't host it. Turn it on in *Settings → Home Assistant* and pick **Through Home OS** (recommended):
+
+- Home OS relays Home Assistant on its own port (`8124`) and removes the framing block, so nothing changes in Home Assistant.
+- The relay only lets in a browser that came from the Home OS icon: Home OS signs a one-time ticket (60 s), the relay swaps it for a signed cookie. Anything else gets `401`.
+- Home Assistant's own sign-in still applies.
+- Away from home, give the relay a hostname of its own in your Cloudflare Tunnel (e.g. `hos-ha.example.com` → `http://<server>:8124`) under the **same parent domain** as Home OS, and keep it behind **Cloudflare Access** (on by default in Home OS). The first time, Home OS sends the whole window through the Access sign-in and back, then opens Home Assistant. Three locks: Access, the Home OS ticket and the Home Assistant login. If the frame stays blocked, set the Access app's cookie *SameSite* to `Lax`.
+
+**Directly** keeps the old way: Home OS frames Home Assistant's own address, and you turn off *Send X-Frame-Options* in Home Assistant (Settings → System → Network → HTTP server).
 
 ## 🏷️ Docker labels
 

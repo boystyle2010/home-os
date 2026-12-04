@@ -14,6 +14,12 @@ services:
       - target: 8085
         published: "8084"
         protocol: tcp
+      # Home Assistant relay (optional): Home OS opens Home Assistant through this port so it
+      # can be shown inside Home OS. Only requests carrying a one-time ticket from Home OS get
+      # through. Remove it if you don't use Home Assistant (or set HOMEOS_HA_PORT=off).
+      - target: 8124
+        published: "8124"
+        protocol: tcp
     environment:
       - TZ=America/Denver
       # LAN IP of this server. Used to build app URLs for discovered containers
@@ -61,6 +67,10 @@ services:
           description:
             en_us: Web UI port (host port 8084 by default)
             vi_vn: Cổng giao diện web (mặc định cổng 8084 trên máy chủ)
+        - container: "8124"
+          description:
+            en_us: Home Assistant relay (opens Home Assistant inside Home OS; needs a ticket from Home OS)
+            vi_vn: Cổng chuyển tiếp Home Assistant (mở HA trong Home OS; cần vé do Home OS ký)
       volumes:
         - container: /data
           description:

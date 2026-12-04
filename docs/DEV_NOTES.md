@@ -87,8 +87,7 @@ Files covered OmniDrive's list. Fixed, plus the 0.9.0 feature:
   (`HomeAssistantViewer`, `HaSteps`, `checkHomeAssistant`), `HomeAssistantCard` in ServerSettings, Settings
   can open on a page (`initialPage`, `openSettingsPage`).
   - Why a direct frame and not `/proxy/{id}/`: HA's frontend routes by `location.pathname` and loads chunks
-    from `/frontend_latest/…`, so it can't live under a path prefix; a separate port relay was not built
-    (another Cloudflare hostname would be needed anyway).
+    from `/frontend_latest/…`, so it can't live under a path prefix → the relay on its own port (below).
   - **Tested with a real Home Assistant 2026.12.0 container** (`mirror.gcr.io/homeassistant/home-assistant`):
     default `X-Frame-Options: SAMEORIGIN` → Home OS shows the steps; since 2026.12 the HTTP settings live in
     the UI (`.storage/http`, YAML imported only once — adding `use_x_frame_options` to YAML later did
@@ -98,6 +97,40 @@ Files covered OmniDrive's list. Fixed, plus the 0.9.0 feature:
   - **Not tested:** the owner's iPhone (cross-site iframe storage on iOS: HA may ask to sign in again after
     ITP clears storage; a HA on a subdomain of the Home OS domain is same-site), HA through Cloudflare (its
     own headers), `http://` HA inside an `https://` Home OS is blocked by browsers (the app explains it).
+- **HA relay (default mode "Through Home OS", owner's choice 2026-12-04):** the LAN has no https and the
+  Cloudflare hostname of HA is behind Access, so Home OS relays HA itself. Owner wants **three locks** —
+  Cloudflare Access (trusted more than the home network), the Home OS ticket and the HA login.
+  - `internal/harelay`: own listener `HOMEOS_HA_PORT` (default `8124`, `off` = none) → `httputil.ReverseProxy`
+    to `homeAssistant.url`. Removes `X-Frame-Options` and CSP `frame-ancestors`; WebSocket passes through;
+    never adds `X-Forwarded-For` (HA answers 400 to proxies it doesn't trust) and drops inbound
+    `X-Forwarded-*`; strips the `hos_ha` / `CF_Authorization` cookies and `Cf-Access-Jwt-Assertion` before
+    HA; rewrites `Origin` to HA's.
+  - Gate: `GET /api/homeassistant/ticket[?back=1]` (Home OS session) signs `t1.<b64 JSON{exp,n,b}>.<HMAC>`
+    (60 s, nonce single-use in memory, key = KV `ha_relay_secret`); `/__homeos/enter?t=` swaps it for cookie
+    `hos_ha` = `c1.<exp>.<mac>` (30 days, HttpOnly, SameSite=Lax, Secure on https / `X-Forwarded-Proto`).
+    Everything else without the cookie → 401. `/__homeos/ping` (CORS with credentials) →
+    `{relay, enabled, session}`.
+  - serverconf `homeAssistant {enabled, mode: relay|direct, url, relayLan, relayPublic, relayAccess}`;
+    `relayAccess` defaults to true. Frontend `useHaFrame` (HomeAssistantUI.jsx): LAN mode → `relayLan` or
+    `http://<host>:8124`; tunnel mode → `relayPublic`; ping fails while behind Access → the **whole window**
+    goes to `relayPublic/__homeos/enter?t=<back ticket>` (Access sign-in is top-level, it can't run inside a
+    frame on another site), the relay sets its cookie and redirects to `Home OS/?open=hos-homeassistant`
+    (App.jsx opens the app once apps + network mode are loaded). A second failure within 120 s
+    (`sessionStorage homeos_ha_bounce`) shows "Cloudflare Access doesn't let the frame through" (SameSite
+    Lax + same parent domain) instead of looping.
+  - **Tested:** `go test ./internal/harelay` (no ticket, reuse, tamper, expiry, WebSocket echo, header and
+    cookie stripping); real HA 2026.12 with `X-Frame-Options: SAMEORIGIN` back on → Home OS (LAN,
+    localhost:8085) → relay localhost:8124 → HA login inside the frame → dashboard (WebSocket) → reopen
+    without signing in again. **Fake Cloudflare Access** (Go, scratch only: TLS edge for
+    `home.example.test` → Home OS and `hos-ha.example.test` → relay, both behind "Access"; sign-in page on
+    another site `login.cfaccess.test`; `CF_Authorization` host-only, Secure, HttpOnly, SameSite=Lax;
+    Chromium `--host-resolver-rules`): sign in to Access for Home OS → tap HA → window bounces through
+    Access (auto, team session; and with the Access page shown when the team session was cleared) → back
+    to Home OS → frame opens HA, both `CF_Authorization` and `hos_ha` sent with every frame request
+    (same-site) → HA login → dashboard → reload + reopen without any bounce. Loop case → the error page.
+    curl: no cookie → 401, forged ticket → 403.
+  - **Not tested:** real Cloudflare Access / Tunnel, Safari / iPhone (WebKit isn't in the sandbox; same-site
+    cookies should be first-party for ITP), Access cookie SameSite=None/Strict settings of the owner.
 
 ## 0.9.0 — start here (written 2026-12-03, after releasing 0.8.0)
 

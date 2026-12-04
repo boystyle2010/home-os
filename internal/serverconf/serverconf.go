@@ -59,9 +59,24 @@ type Config struct {
 }
 
 type HomeAssistant struct {
-	Enabled bool   `json:"enabled"`
-	URL     string `json:"url"` // e.g. http://192.168.1.20:8123 or https://ha.example.com
+	Enabled bool `json:"enabled"`
+	// Mode "relay" (default): the frame opens Home OS's Home Assistant relay port, which
+	// forwards to URL (the address the Home OS server reaches, usually the LAN one) and
+	// drops Home Assistant's framing block. "direct": the frame opens URL itself (Home
+	// Assistant must allow framing).
+	Mode string `json:"mode"`
+	URL  string `json:"url"` // e.g. http://192.168.1.20:8123 (relay) or https://ha.example.com (direct)
+	// Relay addresses the phone opens: on the LAN (empty = this Home OS host + the relay
+	// port) and through Cloudflare (a hostname of its own, e.g. https://hos-ha.example.com).
+	RelayLan    string `json:"relayLan"`
+	RelayPublic string `json:"relayPublic"`
+	// RelayAccess: the public relay hostname is behind Cloudflare Access; Home OS sends the
+	// window through Access first when the frame can't get through.
+	RelayAccess bool `json:"relayAccess"`
 }
+
+// Relay reports whether Home Assistant is opened through the Home OS relay.
+func (h HomeAssistant) Relay() bool { return h.Mode != "direct" }
 
 type Store struct {
 	conn *sql.DB
@@ -89,6 +104,8 @@ func defaults() Config {
 	return Config{
 		Notify:      Notify{BarkServer: "https://api.day.app", ContainerDown: true, AppDown: true, DiskPercent: 90, TempC: 80, Timers: true, Events: true},
 		WakeDevices: []WakeDevice{},
+		// Keep Cloudflare Access in front of the public relay address unless turned off.
+		HomeAssistant: HomeAssistant{Mode: "relay", RelayAccess: true},
 	}
 }
 
@@ -156,6 +173,15 @@ func Normalize(c *Config) error {
 	c.HomeAssistant.URL = strings.TrimRight(strings.TrimSpace(c.HomeAssistant.URL), "/")
 	if c.HomeAssistant.URL != "" && !validHTTP(c.HomeAssistant.URL) {
 		return errors.New("Home Assistant address must start with http:// or https://, e.g. http://192.168.1.20:8123")
+	}
+	if c.HomeAssistant.Mode != "direct" {
+		c.HomeAssistant.Mode = "relay"
+	}
+	for _, f := range []*string{&c.HomeAssistant.RelayLan, &c.HomeAssistant.RelayPublic} {
+		*f = strings.TrimRight(strings.TrimSpace(*f), "/")
+		if *f != "" && !validHTTP(*f) {
+			return errors.New("relay address must start with http:// or https://, e.g. https://hos-ha.example.com")
+		}
 	}
 	if c.HomeAssistant.Enabled && c.HomeAssistant.URL == "" {
 		return errors.New("enter the address of your Home Assistant server to turn it on")

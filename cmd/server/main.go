@@ -18,6 +18,7 @@ import (
 	"github.com/boystyle2010/home-os/internal/config"
 	"github.com/boystyle2010/home-os/internal/db"
 	"github.com/boystyle2010/home-os/internal/docker"
+	"github.com/boystyle2010/home-os/internal/harelay"
 	"github.com/boystyle2010/home-os/internal/icons"
 	"github.com/boystyle2010/home-os/internal/monitor"
 	"github.com/boystyle2010/home-os/internal/network"
@@ -525,7 +526,31 @@ func main() {
 	}))
 
 	// 3b. OmniDrive Pro (core "Files" app): storage widget and folder lists (read-only token).
-	registerHomeAssistant(mux, authMgr.Protect, func() serverconf.HomeAssistant { return serverConf.Get().HomeAssistant })
+	// Home Assistant relay (own port): forwards to Home Assistant's LAN address for the
+	// Home OS frame, only with a one-time ticket from Home OS (see internal/harelay).
+	haSecret, _ := db.GetKV(database, "ha_relay_secret")
+	if len(haSecret) < 32 {
+		haSecret = harelay.NewSecret()
+		if err := db.SetKV(database, "ha_relay_secret", haSecret); err != nil {
+			log.Printf("ha relay secret: %v", err)
+		}
+	}
+	haRelay := harelay.New([]byte(haSecret), func() harelay.Config {
+		h := serverConf.Get().HomeAssistant
+		return harelay.Config{Enabled: h.Enabled && h.Relay(), Target: h.URL}
+	})
+	haPort := ""
+	if p := strings.TrimSpace(cfg.HAPort); p != "" && p != "0" && p != "off" {
+		haPort = p
+		go func() {
+			relaySrv := &http.Server{Addr: ":" + p, Handler: haRelay, ReadHeaderTimeout: 10 * time.Second}
+			log.Printf("Home Assistant relay listening on :%s", p)
+			if err := relaySrv.ListenAndServe(); err != nil {
+				log.Printf("Home Assistant relay: %v", err)
+			}
+		}()
+	}
+	registerHomeAssistant(mux, authMgr.Protect, func() serverconf.HomeAssistant { return serverConf.Get().HomeAssistant }, haRelay, haPort)
 	registerOmniDrive(mux, authMgr.Protect, odClient, func(ctx context.Context) string {
 		if u := serverConf.Get().OmniDriveURL; u != "" {
 			return u

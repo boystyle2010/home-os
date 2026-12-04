@@ -590,8 +590,7 @@ export function WakeOnLanPage({ server, accent, isLight, t }) {
 
 export function HomeAssistantCard({ server, accent, isLight, t, Toggle }) {
   const s = useStyles(isLight);
-  const [enabled, setEnabled] = useState(false);
-  const [value, setValue] = useState('');
+  const [f, setF] = useState(null);
   const [state, run] = useSaver(server, t);
   const [status, setStatus] = useState(null);
   const [checking, setChecking] = useState(false);
@@ -604,56 +603,86 @@ export function HomeAssistantCard({ server, accent, isLight, t, Toggle }) {
   useEffect(() => {
     if (!server.conf) return;
     const ha = server.conf.homeAssistant || {};
-    setEnabled(!!ha.enabled);
-    setValue(ha.url || '');
+    setF({ enabled: !!ha.enabled, mode: ha.mode === 'direct' ? 'direct' : 'relay', url: ha.url || '', relayLan: ha.relayLan || '', relayPublic: ha.relayPublic || '', relayAccess: ha.relayAccess !== false });
     if (ha.url) check(ha.url);
   }, [server.conf]);
-  if (!server.conf) return null;
-  const saved = server.conf.homeAssistant || {};
-  const save = (next) => run({ ...server.conf, homeAssistant: next }, () => check(next.url));
-  const mixed = haMixedContent(value);
+  if (!server.conf || !f) return null;
+  const set = (patch) => setF((p) => ({ ...p, ...patch }));
+  const save = (next) => run({ ...server.conf, homeAssistant: { ...next, enabled: next.enabled && !!next.url.trim() } }, () => check(next.url));
+  const relay = f.mode === 'relay';
+  const mixed = !relay && haMixedContent(f.url);
   let statusLine = null;
   if (status) {
-    if (status.error !== undefined && !status.reachable) statusLine = { ok: false, text: status.error || t.saveFailed };
+    if (!status.reachable) statusLine = { ok: false, text: status.error || t.saveFailed };
     else if (!status.homeAssistant) statusLine = { ok: false, text: status.error || t.haNotHa };
+    else if (relay) statusLine = { ok: true, text: t.haOkRelay };
     else if (status.frameBlocked) statusLine = { ok: false, text: t.haFrameBlocked };
     else statusLine = { ok: true, text: t.haOk };
   }
+  const field = (key, label, help, placeholder, data) => (
+    <label className="block">
+      <span className={`block text-[13px] mb-1 ${s.muted}`}>{label}</span>
+      <input
+        className={s.field}
+        value={f[key]}
+        onChange={(e) => set({ [key]: e.target.value })}
+        placeholder={placeholder}
+        inputMode="url"
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck={false}
+        aria-label={label}
+        {...{ [data]: true }}
+      />
+      {help && <span className={`block text-[12.5px] mt-1 ${s.muted}`}>{help}</span>}
+    </label>
+  );
+  const seg = (id, label) => (
+    <button
+      key={id}
+      onClick={() => set({ mode: id })}
+      role="radio"
+      aria-checked={f.mode === id}
+      data-ha-mode={id}
+      className={`flex-1 h-9 rounded-full text-[13.5px] font-medium transition ${f.mode === id ? 'text-white shadow' : s.muted}`}
+      style={f.mode === id ? { backgroundColor: accent } : undefined}
+    >
+      {label}
+    </button>
+  );
+  const lanDefault = `http://${window.location.hostname}:8124`;
   return (
     <div className="space-y-4" data-ha-card>
       <div className={s.card}>
         <Toggle
           label={t.haShowApp}
-          checked={enabled}
+          checked={f.enabled}
           onToggle={() => {
-            const next = !enabled;
-            if (next && !value.trim()) {
-              setEnabled(true);
-              return; // turned on once an address is saved
-            }
-            setEnabled(next);
-            save({ enabled: next, url: value });
+            const next = { ...f, enabled: !f.enabled };
+            setF(next);
+            if (!next.enabled || next.url.trim()) save(next); // turned on once an address is saved
           }}
         />
         <p className={`text-[13px] ${s.muted}`}>{t.haHelp}</p>
       </div>
       <div className={s.card}>
-        <label className="block">
-          <span className={`block text-[13px] mb-1 ${s.muted}`}>{t.amAddress}</span>
-          <input
-            className={s.field}
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            placeholder="http://192.168.1.20:8123"
-            inputMode="url"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            aria-label={t.amAddress}
-            data-ha-url
-          />
-          <span className={`block text-[12.5px] mt-1 ${s.muted}`}>{t.haAddressHelp}</span>
-        </label>
+        <div className="text-[13px] font-medium">{t.haHowOpen}</div>
+        <div className={`flex gap-1 p-1 rounded-full ${isLight ? 'bg-slate-900/[0.05]' : 'bg-white/[0.06]'}`} role="radiogroup" aria-label={t.haHowOpen}>
+          {seg('relay', t.haModeRelay)}
+          {seg('direct', t.haModeDirect)}
+        </div>
+        <p className={`text-[12.5px] ${s.muted}`}>{relay ? t.haModeRelayHelp : t.haModeDirectHelp}</p>
+        {field('url', relay ? t.haUrlRelay : t.amAddress, relay ? t.haUrlRelayHelp : t.haAddressHelp, 'http://192.168.1.20:8123', 'data-ha-url')}
+        {relay && field('relayLan', t.haRelayLan, t.haRelayLanHelp, lanDefault, 'data-ha-relay-lan')}
+        {relay && field('relayPublic', t.haRelayPublic, t.haRelayPublicHelp, 'https://hos-ha.example.com', 'data-ha-relay-public')}
+        {relay && (
+          <>
+            <Toggle label={t.haRelayAccess} checked={f.relayAccess} onToggle={() => set({ relayAccess: !f.relayAccess })} />
+            <p className={`text-[12.5px] ${f.relayAccess ? s.muted : ''}`} style={f.relayAccess ? undefined : { color: 'var(--warn)' }}>
+              {f.relayAccess ? t.haRelayAccessHelp : t.haRelayNoAccess}
+            </p>
+          </>
+        )}
         {mixed && (
           <p className="text-[13px] leading-snug" style={{ color: 'var(--warn)' }} data-ha-mixed>
             {t.haMixed}
@@ -668,9 +697,9 @@ export function HomeAssistantCard({ server, accent, isLight, t, Toggle }) {
           state={state}
           accent={accent}
           t={t}
-          onSave={() => save({ enabled: enabled && !!value.trim(), url: value })}
+          onSave={() => save(f)}
           extra={
-            <button className={s.ghost} onClick={() => check(value.trim() || saved.url)} disabled={checking || !(value.trim() || saved.url)}>
+            <button className={s.ghost} onClick={() => check(f.url.trim())} disabled={checking || !f.url.trim()}>
               {checking && <Loader2 size={14} className="animate-spin" />}
               {t.amTest}
             </button>
@@ -678,8 +707,19 @@ export function HomeAssistantCard({ server, accent, isLight, t, Toggle }) {
         />
       </div>
       <div className={s.card}>
-        <div className="text-[15px] font-medium">{t.haStepTitle}</div>
-        <HaSteps t={t} isLight={isLight} muted={s.muted} />
+        <div className="text-[15px] font-medium">{relay ? t.haRelayStepsTitle : t.haStepTitle}</div>
+        {relay ? (
+          <ol className="space-y-2 text-[14px] leading-snug" data-ha-relay-steps>
+            {[t.haRelayStep1, t.haRelayStep2, t.haRelayStep3, t.haRelayStep4].map((step, i) => (
+              <li key={i} className="flex gap-2.5">
+                <span className="w-6 h-6 shrink-0 rounded-full bg-sky-500/20 text-sky-400 text-[13px] font-semibold flex items-center justify-center">{i + 1}</span>
+                <span className="pt-0.5">{step}</span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <HaSteps t={t} isLight={isLight} muted={s.muted} />
+        )}
       </div>
     </div>
   );

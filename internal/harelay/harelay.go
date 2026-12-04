@@ -1,0 +1,314 @@
+// Package harelay serves Home Assistant to the Home OS frame on a port of its own.
+//
+// Home Assistant can't live under /proxy/{id}/ (its frontend routes by location.pathname
+// and loads /frontend_latest/…, /auth/…, /api/websocket from the root), and by default it
+// forbids framing (X-Frame-Options: SAMEORIGIN). The relay listens on a separate port
+// (HOMEOS_HA_PORT, default 8124), forwards every path to Home Assistant's LAN address and
+// drops the framing headers, so Home Assistant needs no change.
+//
+// Nobody gets through without Home OS: the frame first opens /__homeos/enter?t=<ticket>,
+// a one-time ticket (60 s, HMAC-SHA256 with a secret only the Home OS server knows) that
+// Home OS hands out to signed-in users only. The relay then sets its own signed cookie
+// (hos_ha) and forwards requests that carry it; anything else gets 401 and never reaches
+// Home Assistant. Home Assistant's own sign-in still applies behind it.
+//
+// Behind Cloudflare Access the relay host can stay protected by Access: the frame can't
+// sign in to Access (the Access login is on another site, its cookies are third-party in
+// a frame), so Home OS first sends the whole window through /__homeos/enter with a
+// "back" ticket: Access signs in top-level, the relay sets its cookie and redirects back
+// to Home OS, which then opens the frame. /__homeos/ping (CORS, credentials) tells Home
+// OS whether a request from the page gets through Access already.
+package harelay
+
+import (
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/tls"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"html"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	CookieName = "hos_ha"
+	// PathPrefix is reserved by the relay; Home Assistant has no paths there.
+	PathPrefix = "/__homeos/"
+	TicketTTL  = 60 * time.Second
+	CookieTTL  = 30 * 24 * time.Hour
+)
+
+// Config is read on every request, so settings changes apply at once.
+type Config struct {
+	Enabled bool   // Home Assistant on and opened through the relay
+	Target  string // Home Assistant address the server reaches (LAN), e.g. http://192.168.1.20:8123
+}
+
+type Relay struct {
+	secret []byte
+	conf   func() Config
+	now    func() time.Time
+
+	mu   sync.Mutex
+	used map[string]int64 // ticket nonce → expiry (unix), single use
+
+	transport http.RoundTripper
+}
+
+func New(secret []byte, conf func() Config) *Relay {
+	return &Relay{
+		secret: secret,
+		conf:   conf,
+		now:    time.Now,
+		used:   map[string]int64{},
+		transport: &http.Transport{
+			Proxy: nil, // Home Assistant is on the LAN: never through an outbound proxy
+			// A LAN Home Assistant with https usually has a self-signed certificate.
+			TLSClientConfig:       &tls.Config{InsecureSkipVerify: true},
+			MaxIdleConnsPerHost:   16,
+			IdleConnTimeout:       90 * time.Second,
+			ResponseHeaderTimeout: 60 * time.Second,
+		},
+	}
+}
+
+// NewSecret makes a random relay secret (hex).
+func NewSecret() string {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+type ticket struct {
+	Exp   int64  `json:"exp"`
+	Nonce string `json:"n"`
+	Back  string `json:"b,omitempty"` // where to go after a top-level (Access) visit
+}
+
+func (r *Relay) mac(s string) string {
+	m := hmac.New(sha256.New, r.secret)
+	m.Write([]byte(s))
+	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
+}
+
+// SignTicket makes a one-time ticket. back (optional) is a Home OS URL built by the
+// server, never taken from the browser as is.
+func (r *Relay) SignTicket(back string) string {
+	n := make([]byte, 16)
+	_, _ = rand.Read(n)
+	payload, _ := json.Marshal(ticket{Exp: r.now().Add(TicketTTL).Unix(), Nonce: hex.EncodeToString(n), Back: back})
+	body := base64.RawURLEncoding.EncodeToString(payload)
+	return "t1." + body + "." + r.mac("t1."+body)
+}
+
+var errTicket = errors.New("invalid ticket")
+
+func (r *Relay) verifyTicket(tok string) (*ticket, error) {
+	parts := strings.Split(tok, ".")
+	if len(parts) != 3 || parts[0] != "t1" || len(tok) > 2048 {
+		return nil, errTicket
+	}
+	if !hmac.Equal([]byte(r.mac("t1."+parts[1])), []byte(parts[2])) {
+		return nil, errTicket
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return nil, errTicket
+	}
+	var t ticket
+	if json.Unmarshal(raw, &t) != nil || t.Nonce == "" {
+		return nil, errTicket
+	}
+	now := r.now().Unix()
+	if now > t.Exp || t.Exp-now > int64(TicketTTL/time.Second)+5 {
+		return nil, errors.New("expired ticket")
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for n, exp := range r.used {
+		if exp < now {
+			delete(r.used, n)
+		}
+	}
+	if _, seen := r.used[t.Nonce]; seen {
+		return nil, errors.New("ticket already used")
+	}
+	r.used[t.Nonce] = t.Exp
+	return &t, nil
+}
+
+func (r *Relay) cookieValue(exp time.Time) string {
+	s := "c1." + strconv.FormatInt(exp.Unix(), 10)
+	return s + "." + r.mac(s)
+}
+
+func (r *Relay) sessionOK(req *http.Request) bool {
+	c, err := req.Cookie(CookieName)
+	if err != nil {
+		return false
+	}
+	parts := strings.Split(c.Value, ".")
+	if len(parts) != 3 || parts[0] != "c1" {
+		return false
+	}
+	if !hmac.Equal([]byte(r.mac(parts[0]+"."+parts[1])), []byte(parts[2])) {
+		return false
+	}
+	exp, err := strconv.ParseInt(parts[1], 10, 64)
+	return err == nil && r.now().Unix() < exp
+}
+
+func secureRequest(req *http.Request) bool {
+	return req.TLS != nil || strings.EqualFold(req.Header.Get("X-Forwarded-Proto"), "https")
+}
+
+func (r *Relay) setSession(w http.ResponseWriter, req *http.Request) {
+	exp := r.now().Add(CookieTTL)
+	http.SetCookie(w, &http.Cookie{
+		Name: CookieName, Value: r.cookieValue(exp), Path: "/", Expires: exp, MaxAge: int(CookieTTL / time.Second),
+		HttpOnly: true, Secure: secureRequest(req),
+		// Lax: sent in the Home OS frame (same site: same host / parent domain), not cross-site.
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	switch req.URL.Path {
+	case PathPrefix + "ping":
+		r.ping(w, req)
+		return
+	case PathPrefix + "enter":
+		r.enter(w, req)
+		return
+	}
+	if strings.HasPrefix(req.URL.Path, PathPrefix) {
+		http.NotFound(w, req)
+		return
+	}
+	conf := r.conf()
+	if !conf.Enabled || conf.Target == "" {
+		page(w, http.StatusServiceUnavailable, "Home Assistant through Home OS is turned off", "Turn it on in Home OS → Settings → Home Assistant.")
+		return
+	}
+	if !r.sessionOK(req) {
+		page(w, http.StatusUnauthorized, "Open Home Assistant from Home OS", "This address only works from the Home Assistant icon in Home OS.")
+		return
+	}
+	target, err := url.Parse(conf.Target)
+	if err != nil || target.Host == "" {
+		page(w, http.StatusBadGateway, "Home Assistant address is not valid", "Check it in Home OS → Settings → Home Assistant.")
+		return
+	}
+	rp := &httputil.ReverseProxy{
+		// Rewrite (not Director): no X-Forwarded-For is added — Home Assistant answers 400
+		// to forwarded requests from a proxy it doesn't trust — and the incoming
+		// X-Forwarded-* headers (e.g. from cloudflared) are dropped.
+		Rewrite: func(pr *httputil.ProxyRequest) {
+			pr.SetURL(target)
+			pr.Out.Host = target.Host
+			stripCookies(pr.Out)
+			pr.Out.Header.Del("Cf-Access-Jwt-Assertion")
+			if o := pr.Out.Header.Get("Origin"); o != "" {
+				pr.Out.Header.Set("Origin", target.Scheme+"://"+target.Host)
+			}
+		},
+		Transport:     r.transport,
+		FlushInterval: -1, // event streams, camera streams
+		ModifyResponse: func(resp *http.Response) error {
+			resp.Header.Del("X-Frame-Options")
+			if csp := resp.Header.Values("Content-Security-Policy"); len(csp) > 0 {
+				resp.Header.Del("Content-Security-Policy")
+				for _, v := range csp {
+					if v = dropFrameAncestors(v); v != "" {
+						resp.Header.Add("Content-Security-Policy", v)
+					}
+				}
+			}
+			return nil
+		},
+		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
+			page(w, http.StatusBadGateway, "Can't reach Home Assistant", "Home OS could not connect to "+target.Host+": "+err.Error())
+		},
+	}
+	rp.ServeHTTP(w, req)
+}
+
+// ping answers whether a request from the Home OS page gets through to the relay (and
+// whether this browser has a relay session). It goes through Cloudflare Access like any
+// other request: blocked by Access, the browser's fetch fails and Home OS sends the
+// window through Access first.
+func (r *Relay) ping(w http.ResponseWriter, req *http.Request) {
+	if o := req.Header.Get("Origin"); o != "" {
+		w.Header().Set("Access-Control-Allow-Origin", o)
+		w.Header().Set("Access-Control-Allow-Credentials", "true")
+		w.Header().Set("Vary", "Origin")
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	conf := r.conf()
+	_ = json.NewEncoder(w).Encode(map[string]any{"relay": "homeos", "enabled": conf.Enabled && conf.Target != "", "session": r.sessionOK(req)})
+}
+
+func (r *Relay) enter(w http.ResponseWriter, req *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer") // the ticket is in the URL
+	t, err := r.verifyTicket(req.URL.Query().Get("t"))
+	if err != nil {
+		// A reloaded frame repeats a used ticket: fine while the session cookie is valid.
+		if r.sessionOK(req) {
+			http.Redirect(w, req, "/", http.StatusFound)
+			return
+		}
+		page(w, http.StatusForbidden, "Open Home Assistant from Home OS", "This link is not valid any more ("+err.Error()+"). Tap the Home Assistant icon in Home OS again.")
+		return
+	}
+	r.setSession(w, req)
+	if t.Back != "" {
+		http.Redirect(w, req, t.Back, http.StatusFound)
+		return
+	}
+	http.Redirect(w, req, "/", http.StatusFound)
+}
+
+func stripCookies(r *http.Request) {
+	cs := r.Cookies()
+	r.Header.Del("Cookie")
+	for _, c := range cs {
+		if c.Name == CookieName || c.Name == "CF_Authorization" {
+			continue
+		}
+		r.AddCookie(c)
+	}
+}
+
+func dropFrameAncestors(csp string) string {
+	var keep []string
+	for _, part := range strings.Split(csp, ";") {
+		p := strings.TrimSpace(part)
+		if p == "" || strings.HasPrefix(strings.ToLower(p), "frame-ancestors") {
+			continue
+		}
+		keep = append(keep, p)
+	}
+	return strings.Join(keep, "; ")
+}
+
+func page(w http.ResponseWriter, status int, title, msg string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	fmt.Fprintf(w, `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>%s</title>
+<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0f19;color:#e2e8f0;font:15px/1.5 -apple-system,system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box">
+<div style="max-width:420px"><h1 style="font-size:20px;margin:0 0 8px">%s</h1><p style="color:#94a3b8;margin:0">%s</p></div></body>`,
+		html.EscapeString(title), html.EscapeString(title), html.EscapeString(msg))
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, ExternalLink, Home, Loader2, RotateCw, Settings } from 'lucide-react';
+import { Check, Copy, ExternalLink, Home, RotateCw, Settings } from 'lucide-react';
 
 // Ask the Home OS server about a Home Assistant address (reachable, Home Assistant, framing).
 export async function checkHomeAssistant(url = '') {
@@ -57,40 +57,121 @@ export function HaSteps({ t, isLight = false, muted = 'text-slate-400', dark = f
   );
 }
 
-// Home Assistant as a core app: full screen inside Home OS, no Home OS bar. Home Assistant
-// opens on its own address (its frontend routes by location.pathname, so it can't live under
-// /proxy/{id}/); it pads the status bar itself like in its own PWA. Before the frame is shown
-// the server checks the address, so a Home Assistant that forbids framing (its default
-// X-Frame-Options: SAMEORIGIN) gets a short how-to instead of a blank page.
-export default function HomeAssistantViewer({ app, visible, frameKey, loading, onLoaded, onClose, onSettings, icon, t }) {
-  const [check, setCheck] = useState(null); // null = checking
-  const [tries, setTries] = useState(0);
-  const url = app.localUrl;
+// Where the phone reaches the Home OS Home Assistant relay: the Cloudflare address when Home OS
+// itself is open through Cloudflare, else the LAN one (empty = this host + the relay port).
+export function haRelayBase(ha, mode, port = '8124') {
+  if (mode === 'tunnel' && ha.relayPublic) return ha.relayPublic;
+  return ha.relayLan || `${window.location.protocol}//${window.location.hostname}:${port}`;
+}
+
+const BOUNCE_KEY = 'homeos_ha_bounce';
+
+async function getTicket(back = false) {
+  const res = await fetch(`/api/homeassistant/ticket${back ? '?back=1' : ''}`, { cache: 'no-store' });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(d.error || `HTTP ${res.status}`);
+  return d;
+}
+
+// Does a request from this page get through to the relay (Cloudflare Access included)?
+async function pingRelay(base) {
+  try {
+    const res = await fetch(`${base}/__homeos/ping`, { credentials: 'include', cache: 'no-store' });
+    const d = await res.json();
+    return res.ok && d.relay === 'homeos' ? d : null;
+  } catch {
+    return null; // blocked by Access (redirect to its login), not reachable, or no relay
+  }
+}
+
+// Decide what the Home Assistant viewer shows. Relay mode: one-time ticket → the frame opens
+// <relay>/__homeos/enter?t=…; behind Cloudflare Access the window first goes through Access
+// top-level (the Access sign-in can't run inside a frame), then comes back with ?open=.
+function useHaFrame(app, mode, tries) {
+  const [st, setSt] = useState({ phase: 'checking' });
   useEffect(() => {
     let alive = true;
-    setCheck(null);
-    checkHomeAssistant(url).then((d) => alive && setCheck(d));
+    const set = (v) => alive && setSt(v);
+    (async () => {
+      set({ phase: 'checking' });
+      let ha = {};
+      try {
+        const r = await fetch('/api/server/config', { cache: 'no-store' });
+        ha = (await r.json()).config?.homeAssistant || {};
+      } catch {
+        ha = {};
+      }
+      if (ha.mode === 'direct') {
+        const url = ha.url || app.localUrl;
+        if (haMixedContent(url)) return set({ phase: 'mixed', url });
+        const check = await checkHomeAssistant(url);
+        if (check.homeAssistant && check.frameBlocked) return set({ phase: 'blocked', url });
+        return set({ phase: 'frame', src: url, url });
+      }
+      // Relay
+      let tk;
+      try {
+        tk = await getTicket();
+      } catch (e) {
+        return set({ phase: 'error', title: 'haRelayOff', detail: e.message });
+      }
+      if (mode === 'tunnel' && !ha.relayPublic) return set({ phase: 'error', title: 'haNoPublic' });
+      const base = haRelayBase(ha, mode, tk.port);
+      if (haMixedContent(base)) return set({ phase: 'error', title: 'haRelayMixed', detail: base });
+      const behindAccess = mode === 'tunnel' && ha.relayAccess !== false;
+      const ping = await pingRelay(base);
+      if (!ping) {
+        if (!behindAccess) return set({ phase: 'error', title: 'haRelayUnreachable', detail: base });
+        // Through Cloudflare Access first (top-level), once per try: coming back without a
+        // working session means Access' cookie isn't sent from the frame (SameSite).
+        const last = Number(sessionStorage.getItem(BOUNCE_KEY) || 0);
+        if (Date.now() - last < 120000) {
+          sessionStorage.removeItem(BOUNCE_KEY);
+          return set({ phase: 'error', title: 'haAccessLoop', detail: base });
+        }
+        try {
+          const back = await getTicket(true);
+          sessionStorage.setItem(BOUNCE_KEY, String(Date.now()));
+          set({ phase: 'access', base });
+          window.location.href = `${base}${back.enter}?t=${encodeURIComponent(back.ticket)}`;
+        } catch (e) {
+          set({ phase: 'error', title: 'haRelayOff', detail: e.message });
+        }
+        return undefined;
+      }
+      sessionStorage.removeItem(BOUNCE_KEY);
+      if (!ping.enabled) return set({ phase: 'error', title: 'haRelayOff' });
+      return set({ phase: 'frame', src: `${base}${tk.enter}?t=${encodeURIComponent(tk.ticket)}`, url: base });
+    })();
     return () => {
       alive = false;
     };
-  }, [url, tries]);
-  const mixed = haMixedContent(url);
-  // Unreachable from the server does not mean unreachable from the phone (a web address
-  // through a tunnel, split DNS): only a clear "framing forbidden" or mixed content stops us.
-  const blocked = mixed || (check && check.homeAssistant && check.frameBlocked);
-  const ready = check !== null && !blocked;
+  }, [app.id, app.localUrl, mode, tries]);
+  return st;
+}
+
+// Home Assistant as a core app: full screen inside Home OS, no Home OS bar; Home Assistant
+// pads the status bar itself like in its own PWA. Through the Home OS relay by default (no
+// change in Home Assistant), or directly on its own address (Home Assistant must allow
+// framing: its default X-Frame-Options: SAMEORIGIN gets a how-to instead of a blank page).
+export default function HomeAssistantViewer({ app, visible, frameKey, loading, onLoaded, onClose, onSettings, icon, t, mode }) {
+  const [tries, setTries] = useState(0);
+  const st = useHaFrame(app, mode, tries);
+  const busy = st.phase === 'checking' || st.phase === 'access' || (st.phase === 'frame' && loading);
+  const btn = 'h-11 px-4 rounded-full border border-white/15 bg-white/[0.06] text-[14px] font-medium flex items-center gap-1.5';
   return (
     <div
       data-core-viewer="ha"
+      data-ha-phase={st.phase}
       className={`fixed inset-0 z-40 flex-col ${visible ? 'flex animate-app-open' : 'hidden'}`}
       style={{ background: 'var(--base)' }}
       aria-hidden={!visible}
     >
       <div className="relative flex-1">
-        {ready && (
+        {st.phase === 'frame' && (
           <iframe
-            key={frameKey}
-            src={url}
+            key={`${frameKey}-${tries}`}
+            src={st.src}
             title="Home Assistant"
             onLoad={onLoaded}
             allow="clipboard-read; clipboard-write; fullscreen; autoplay; geolocation; microphone; camera"
@@ -98,29 +179,36 @@ export default function HomeAssistantViewer({ app, visible, frameKey, loading, o
             style={{ background: 'var(--base)' }}
           />
         )}
-        {(check === null || (ready && loading)) && (
+        {busy && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[var(--base)]">
             <div className="animate-soft-pulse">{icon}</div>
-            <div className="text-[14px] text-slate-400">{t.loadingApp.replace('{name}', 'Home Assistant')}</div>
+            <div className="text-[14px] text-slate-400">{st.phase === 'access' ? t.haAccessGoing : t.loadingApp.replace('{name}', 'Home Assistant')}</div>
           </div>
         )}
-        {blocked && (
+        {(st.phase === 'blocked' || st.phase === 'mixed' || st.phase === 'error') && (
           <div className="absolute inset-0 overflow-y-auto bg-[var(--base)]" data-ha-blocked>
             <div className="max-w-md mx-auto px-6 flex flex-col items-center text-center gap-4" style={{ paddingTop: 'calc(var(--safe-top) + 56px)', paddingBottom: 'calc(var(--safe-bottom) + 96px)' }}>
               {icon}
-              <h2 className="text-[20px] font-semibold">{mixed ? t.haMixedTitle : t.haBlockedTitle}</h2>
-              <p className="text-[14px] text-slate-400 leading-relaxed">{mixed ? t.haMixed : t.haBlockedHelp}</p>
-              {!mixed && <HaSteps t={t} dark />}
+              <h2 className="text-[20px] font-semibold">
+                {st.phase === 'mixed' ? t.haMixedTitle : st.phase === 'blocked' ? t.haBlockedTitle : t[`${st.title}Title`] || t.haRelayOffTitle}
+              </h2>
+              <p className="text-[14px] text-slate-400 leading-relaxed">
+                {st.phase === 'mixed' ? t.haMixed : st.phase === 'blocked' ? t.haBlockedHelp : t[st.title]}
+              </p>
+              {st.phase === 'error' && st.detail && <p className="text-[12.5px] text-slate-500 break-all" data-ha-detail>{st.detail}</p>}
+              {st.phase === 'blocked' && <HaSteps t={t} dark />}
               <div className="flex flex-wrap justify-center gap-2 pt-1">
-                <button onClick={() => setTries((n) => n + 1)} className="h-11 px-4 rounded-full border border-white/15 bg-white/[0.06] text-[14px] font-medium flex items-center gap-1.5">
-                  {check === null ? <Loader2 size={15} className="animate-spin" /> : <RotateCw size={15} />}
+                <button onClick={() => setTries((n) => n + 1)} className={btn}>
+                  <RotateCw size={15} />
                   {t.haTryAgain}
                 </button>
-                <a href={url} target="_blank" rel="noreferrer" className="h-11 px-4 rounded-full border border-white/15 bg-white/[0.06] text-[14px] font-medium flex items-center gap-1.5">
-                  <ExternalLink size={15} />
-                  {t.haOpenTab}
-                </a>
-                <button onClick={onSettings} className="h-11 px-4 rounded-full border border-white/15 bg-white/[0.06] text-[14px] font-medium flex items-center gap-1.5">
+                {st.phase === 'blocked' && st.url && (
+                  <a href={st.url} target="_blank" rel="noreferrer" className={btn}>
+                    <ExternalLink size={15} />
+                    {t.haOpenTab}
+                  </a>
+                )}
+                <button onClick={onSettings} className={btn}>
                   <Settings size={15} />
                   {t.settings}
                 </button>

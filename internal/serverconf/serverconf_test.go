@@ -65,3 +65,18 @@ func TestHomeAssistantConfig(t *testing.T) {
 		t.Fatal("address without scheme should fail")
 	}
 }
+
+func TestHomeAssistantRelayConfig(t *testing.T) {
+	c := Config{HomeAssistant: HomeAssistant{URL: "http://192.168.1.20:8123", RelayPublic: " https://hos-ha.example.com/ "}}
+	if err := Normalize(&c); err != nil || c.HomeAssistant.Mode != "relay" || !c.HomeAssistant.Relay() || c.HomeAssistant.RelayPublic != "https://hos-ha.example.com" {
+		t.Fatalf("relay default: %v %+v", err, c.HomeAssistant)
+	}
+	c = Config{HomeAssistant: HomeAssistant{Mode: "direct", URL: "https://ha.example.com"}}
+	if err := Normalize(&c); err != nil || c.HomeAssistant.Relay() {
+		t.Fatalf("direct: %v %+v", err, c.HomeAssistant)
+	}
+	c = Config{HomeAssistant: HomeAssistant{RelayLan: "hos-ha:8124"}}
+	if err := Normalize(&c); err == nil {
+		t.Fatal("relay address without scheme accepted")
+	}
+}
