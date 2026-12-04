@@ -5,6 +5,7 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 ## Current state
 
+- Work in progress for **0.9.0** on branch `claude/festive-tesla-m9vd0c` (see "0.9.0 — work done 2026-12-04").
 - Latest release: **0.8.2** (2026-12-03: Weather swipe shows the next place instead of the home screen, page dots only while swiping). Before: **0.8.1** (2026-12-03: core apps survive rename + recreated container, fixed names App Manager / Files, AppManager top gap on iOS, seamless Files viewer). Before: **0.8.0** (2026-12-03) — see "0.9.0 — start here" below. 0.8.0: OmniDrive Pro as the core *Files* app + Storage widget, SSO Home OS → AppManager (needs AppManager 0.29), calendar alerts via Bark (lunar repeats on the server), timer alarm via Bark, Timer & Stopwatch widget, Notes widget note picker, Weather swipe / reorder / locate button / glass look, reorder world clocks, widget drag on iPhone, lower home nav bar, icons redrawn as WebP. Before: 0.7.9 (2026-12-03, the last 0.7.x: Clock app, Weather places, App status XS/S). Before: 0.7.8, 0.7.7, 0.7.6, 0.7.5, 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
 - Previous notes: latest was **0.6.3** (widgets you can edit + gallery, Running → Recent,
   PWA cache fixes). Previous: 0.6.2, 0.6.1, 0.6.0, 0.5.x.
@@ -59,6 +60,44 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
   and 1280×800, dark and light; Open-Meteo calls were mocked with
   `page.route`. Check: dock tabs, Settings save/discard, weather, widgets
   edit/add/resize/move, Recent, cache purge, clock alignment.
+
+## 0.9.0 — work done 2026-12-04 (branch `claude/festive-tesla-m9vd0c`, not released)
+
+Owner's iPhone report after 0.8.2 (screenshots): (1) the "Time's up" banner covered the Clock app's tab bar,
+(2) dragging a Large widget back up left one of the two small widgets behind, (3) the floating Home button in
+Files covered OmniDrive's list. Fixed, plus the 0.9.0 feature:
+- **Timer banner:** `TimerAlert` (ClockApp.jsx) measures the visible bars marked `data-bottom-bar` (home nav,
+  QuickNav, Clock / Weather / Calendar bottom bars; a bar hidden behind an open app is skipped with
+  `elementFromPoint`) and sits 10 px above the highest one. New bottom bars must get `data-bottom-bar`.
+- **Widget drag:** `widgetDropOrder()` in App.jsx works on the boxes of the page's widgets: rows from the
+  boxes; a widget ≥ 75 % of the grid width moves past a whole row (up → before the row, down → after it); an
+  empty cell picks the nearest widget of the row. `html.widget-drag` turns off scroll anchoring while a widget
+  is lifted (Chromium scrolled the page after the reflow and the finger landed on another row). Tested with
+  CDP touch drags; the old code reproduced the owner's bug in the same script.
+- **Files back button:** OmniDrive (repo `omnidrive-pro-docker`, same branch name) marks `html.in-homeos` when
+  framed with the Home OS proxy shim and shows a round ‹ button instead of its logo (posts `homeos:close`).
+  Home OS reads that class on the iframe's `load` (same origin) and then hides its floating button; the
+  floating one stays for older OmniDrive and its login page. Tested with OmniDrive's real header / footer
+  served by nginx behind the Home OS proxy (the OmniDrive image itself still can't be built in the sandbox).
+- **Home Assistant core app:** serverconf `homeAssistant {enabled, url}`; `withHomeAssistant()` in
+  `cmd/server/homeassistant.go` keeps the row `hos-homeassistant` (`openMode: core`, `core: ha`, icon
+  `hos:home-assistant`) while on and deletes it when off; `GET /api/homeassistant/check?url=`
+  (`internal/homeassistant`: `/manifest.json` name + `X-Frame-Options` / CSP `frame-ancestors` of `/`; never
+  `/api/` — HA logs that as a failed login and can ban the Home OS IP). Frontend: `HomeAssistantUI.jsx`
+  (`HomeAssistantViewer`, `HaSteps`, `checkHomeAssistant`), `HomeAssistantCard` in ServerSettings, Settings
+  can open on a page (`initialPage`, `openSettingsPage`).
+  - Why a direct frame and not `/proxy/{id}/`: HA's frontend routes by `location.pathname` and loads chunks
+    from `/frontend_latest/…`, so it can't live under a path prefix; a separate port relay was not built
+    (another Cloudflare hostname would be needed anyway).
+  - **Tested with a real Home Assistant 2026.12.0 container** (`mirror.gcr.io/homeassistant/home-assistant`):
+    default `X-Frame-Options: SAMEORIGIN` → Home OS shows the steps; since 2026.12 the HTTP settings live in
+    the UI (`.storage/http`, YAML imported only once — adding `use_x_frame_options` to YAML later did
+    nothing); Settings → System → Network → HTTP server → More options → *Send X-Frame-Options* off → Save and
+    restart → **Confirm** dialog (auto-revert after 5 min). Then HA opened in the Home OS frame, signed in
+    inside the frame (localhost ↔ 127.0.0.1, cross-site) and stayed signed in after a reload.
+  - **Not tested:** the owner's iPhone (cross-site iframe storage on iOS: HA may ask to sign in again after
+    ITP clears storage; a HA on a subdomain of the Home OS domain is same-site), HA through Cloudflare (its
+    own headers), `http://` HA inside an `https://` Home OS is blocked by browsers (the app explains it).
 
 ## 0.9.0 — start here (written 2026-12-03, after releasing 0.8.0)
 

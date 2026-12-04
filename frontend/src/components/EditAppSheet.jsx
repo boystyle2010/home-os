@@ -108,12 +108,13 @@ export default function EditAppSheet({ app, health, appManagerUrl, onOpenManager
           </div>
         )}
 
-        {!builtin && app.core !== 'apps' && (
+        {!builtin && app.core !== 'apps' && app.core !== 'ha' && (
           <AppManagerActions app={app} t={t} isLight={isLight} accent={settings.accent} onOpenManager={(o) => (onClose(), onOpenManager?.(o))} />
         )}
         {app.core === 'apps' && <p className={`text-[13px] leading-snug ${muted}`}>{t.amCoreHint}</p>}
         {app.core === 'files' && <p className={`text-[13px] leading-snug ${muted}`}>{t.odCoreHint}</p>}
-        {!builtin && (
+        {app.core === 'ha' && <p className={`text-[13px] leading-snug ${muted}`} data-ha-core-hint>{t.haCoreHint}</p>}
+        {!builtin && app.core !== 'ha' && (
         <>
 
         <label className="block">

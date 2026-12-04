@@ -50,3 +50,18 @@ func TestSaveLoad(t *testing.T) {
 		t.Fatal("not persisted")
 	}
 }
+
+func TestHomeAssistantConfig(t *testing.T) {
+	c := Config{HomeAssistant: HomeAssistant{Enabled: true}}
+	if err := Normalize(&c); err == nil {
+		t.Fatal("enabled without an address should fail")
+	}
+	c = Config{HomeAssistant: HomeAssistant{Enabled: true, URL: " http://192.168.1.20:8123/ "}}
+	if err := Normalize(&c); err != nil || c.HomeAssistant.URL != "http://192.168.1.20:8123" {
+		t.Fatalf("normalize: %v %q", err, c.HomeAssistant.URL)
+	}
+	c = Config{HomeAssistant: HomeAssistant{URL: "192.168.1.20:8123"}}
+	if err := Normalize(&c); err == nil {
+		t.Fatal("address without scheme should fail")
+	}
+}

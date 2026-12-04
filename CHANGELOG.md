@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Home Assistant as a core app:** new *Settings → Home Assistant* with an on / off switch and the address of any Home Assistant server (a web address or a LAN IP + port). While it's on, a Home Assistant icon sits on the home screen (it can't be removed until the switch is off) and opens full screen inside Home OS, with no address bar and a round button back to Home OS. *Test connection* checks that the address is Home Assistant and whether it allows being shown inside Home OS (without using a failed-login request). When Home Assistant blocks framing (its default), the app shows the steps instead of a blank page: Home Assistant 2026.12+ → Settings → System → Network → HTTP server → More options → turn off *Send X-Frame-Options*, then press *Confirm* after the restart; older versions: `http: use_x_frame_options: false` in `configuration.yaml`. An `http://` Home Assistant inside an `https://` Home OS is explained too (browsers block it).
+
 ### Fixed
 - **"Time's up" banner covered the Clock app's tab bar** (and the Weather / Calendar bottom bars): the banner now measures the bars that are on screen and always sits just above the highest one, on the home screen and inside the built-in apps.
 - **Dragging a Large widget back up left one small widget behind:** dragging a full-width widget into a row of two small widgets now moves both small widgets together (up: the large widget goes before the row, down: after it), also when the finger is over the empty half of a row. The page no longer scrolls by itself while a widget is lifted (browser scroll anchoring), which made the finger land on the wrong row.

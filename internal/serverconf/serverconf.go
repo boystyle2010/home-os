@@ -53,6 +53,14 @@ type Config struct {
 	OmniDriveToken string       `json:"omniDriveToken,omitempty"`
 	Notify         Notify       `json:"notify"`
 	WakeDevices    []WakeDevice `json:"wakeDevices"`
+	// Home Assistant as a core app: an icon on the home screen that opens this address
+	// full screen inside Home OS while Enabled is on.
+	HomeAssistant HomeAssistant `json:"homeAssistant"`
+}
+
+type HomeAssistant struct {
+	Enabled bool   `json:"enabled"`
+	URL     string `json:"url"` // e.g. http://192.168.1.20:8123 or https://ha.example.com
 }
 
 type Store struct {
@@ -143,6 +151,14 @@ func Normalize(c *Config) error {
 	c.OmniDriveToken = strings.TrimSpace(c.OmniDriveToken)
 	if c.OmniDriveToken != "" && (!strings.HasPrefix(c.OmniDriveToken, "odp_") || len(c.OmniDriveToken) > 100 || strings.ContainsAny(c.OmniDriveToken, " \r\n\t")) {
 		return errors.New("OmniDrive API token must start with odp_ (create one in OmniDrive → Security → API Tokens)")
+	}
+
+	c.HomeAssistant.URL = strings.TrimRight(strings.TrimSpace(c.HomeAssistant.URL), "/")
+	if c.HomeAssistant.URL != "" && !validHTTP(c.HomeAssistant.URL) {
+		return errors.New("Home Assistant address must start with http:// or https://, e.g. http://192.168.1.20:8123")
+	}
+	if c.HomeAssistant.Enabled && c.HomeAssistant.URL == "" {
+		return errors.New("enter the address of your Home Assistant server to turn it on")
 	}
 
 	n := &c.Notify

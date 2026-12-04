@@ -5,6 +5,7 @@ import (
 
 	"github.com/boystyle2010/home-os/internal/db"
 	"github.com/boystyle2010/home-os/internal/docker"
+	"github.com/boystyle2010/home-os/internal/serverconf"
 )
 
 func TestCoreOf(t *testing.T) {
@@ -66,5 +67,29 @@ func TestCoreOfOmniDriveNames(t *testing.T) {
 		if c := findMovedContainer([]docker.ContainerInfo{{ID: "x", RawName: "omnidrive"}}, db.App{Name: n}, map[string]bool{}); c == nil {
 			t.Errorf("renamed app %q not matched to the OmniDrive container", n)
 		}
+	}
+}
+
+func TestWithHomeAssistant(t *testing.T) {
+	saved := map[string]db.App{}
+	save := func(a db.App) error { saved[a.ID] = a; return nil }
+	removed := ""
+	remove := func(id string) error { removed = id; delete(saved, id); return nil }
+	apps := []db.App{{ID: "a", Name: "A"}}
+	on := serverconf.HomeAssistant{Enabled: true, URL: "http://192.168.1.20:8123"}
+	out := withHomeAssistant(apps, on, save, remove)
+	if len(out) != 2 || out[1].ID != haAppID || out[1].Core != "ha" || out[1].LocalURL != on.URL || saved[haAppID].ID == "" {
+		t.Fatalf("enable: %+v", out)
+	}
+	// Address changed: saved row follows it.
+	on.URL = "https://ha.example.com"
+	out = withHomeAssistant([]db.App{apps[0], saved[haAppID]}, on, save, remove)
+	if out[1].LocalURL != on.URL || saved[haAppID].LocalURL != on.URL {
+		t.Fatalf("url: %+v", out[1])
+	}
+	// Turned off: removed from the list and the database.
+	out = withHomeAssistant([]db.App{apps[0], saved[haAppID]}, serverconf.HomeAssistant{URL: on.URL}, save, remove)
+	if len(out) != 1 || removed != haAppID {
+		t.Fatalf("disable: %+v %q", out, removed)
 	}
 }

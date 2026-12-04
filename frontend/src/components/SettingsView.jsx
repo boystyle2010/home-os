@@ -9,6 +9,7 @@ import {
   FileText,
   Package,
   HardDrive,
+  HousePlug,
   RefreshCw,
   Eraser,
   Loader2,
@@ -35,7 +36,7 @@ import { translations } from '../i18n';
 import { clearAppCache } from '../appCache';
 import AppIcon from './AppIcon';
 import { NavPreview } from './QuickNav';
-import { AppManagerCard, OmniDriveCard, LanIpCard, NotificationsPage, WakeOnLanPage, useServerConfig } from './ServerSettings';
+import { AppManagerCard, HomeAssistantCard, OmniDriveCard, LanIpCard, NotificationsPage, WakeOnLanPage, useServerConfig } from './ServerSettings';
 import ClockWidget from './ClockWidget';
 import ProBadge from './ProBadge';
 import WeatherSettings from './WeatherSettings';
@@ -172,10 +173,11 @@ export default function SettingsView({
   apps = [],
   renderAppIcon,
   appLabel = (a) => a.name,
+  initialPage = 'root',
 }) {
   const [draft, setDraft] = useState(settings);
   const server = useServerConfig();
-  const [page, setPage] = useState('root');
+  const [page, setPage] = useState(initialPage);
   const scrollRef = useRef(null);
   // Every page starts at the top (the scroll container is shared between pages).
   useEffect(() => {
@@ -263,6 +265,7 @@ export default function SettingsView({
     wallpaper: t.wallpaperIcons,
     appmanager: 'AppManager Pro',
     omnidrive: 'OmniDrive Pro',
+    homeassistant: 'Home Assistant',
     language: t.language,
     network: t.networkTitle,
     notify: t.notifications,
@@ -443,6 +446,14 @@ export default function SettingsView({
                     subtitle={server.conf?.omniDriveTokenSet ? t.odTokenOn : t.odTokenOff}
                     accent={accent}
                     onClick={() => setPage('omnidrive')}
+                  />
+                  <SettingsRow
+                    icon={<HousePlug size={18} />}
+                    iconColor="#18bcf2"
+                    title="Home Assistant"
+                    subtitle={server.conf?.homeAssistant?.enabled ? t.haOn : t.haOff}
+                    accent={accent}
+                    onClick={() => setPage('homeassistant')}
                   />
                 </div>
               </Section>
@@ -992,6 +1003,9 @@ export default function SettingsView({
 
           {page === 'appmanager' && <AppManagerCard server={server} accent={accent} isLight={isLight} t={t} />}
           {page === 'omnidrive' && <OmniDriveCard server={server} accent={accent} isLight={isLight} t={t} />}
+          {page === 'homeassistant' && (
+            <HomeAssistantCard server={server} accent={accent} isLight={isLight} t={t} Toggle={(p) => <InlineToggle {...p} accent={accent} />} />
+          )}
 
           {page === 'language' && (
             <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`} role="radiogroup" aria-label={t.language}>

@@ -349,6 +349,9 @@ func main() {
 			}
 		}
 
+		savedApps = withHomeAssistant(savedApps, serverConf.Get().HomeAssistant,
+			func(a db.App) error { return db.UpsertApp(database, a) },
+			func(id string) error { return db.DeleteApp(database, id) })
 		return savedApps, nil
 	}
 
@@ -522,6 +525,7 @@ func main() {
 	}))
 
 	// 3b. OmniDrive Pro (core "Files" app): storage widget and folder lists (read-only token).
+	registerHomeAssistant(mux, authMgr.Protect, func() serverconf.HomeAssistant { return serverConf.Get().HomeAssistant })
 	registerOmniDrive(mux, authMgr.Protect, odClient, func(ctx context.Context) string {
 		if u := serverConf.Get().OmniDriveURL; u != "" {
 			return u

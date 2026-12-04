@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, Loader2, Plus, Power, Send, Trash2 } from 'lucide-react';
 import { loadAppManager } from './AppManagerUI';
 import { fmtBytes, loadOmniDrive } from './OmniDriveUI';
+import { HaSteps, checkHomeAssistant, haMixedContent } from './HomeAssistantUI';
 
 // Server-side settings (stored by the backend, saved immediately — not part of
 // the UI draft / Save bar): LAN IP, notifications, Wake-on-LAN, AppManager.
@@ -584,5 +585,102 @@ export function WakeOnLanPage({ server, accent, isLight, t }) {
         />
       </div>
     </>
+  );
+}
+
+export function HomeAssistantCard({ server, accent, isLight, t, Toggle }) {
+  const s = useStyles(isLight);
+  const [enabled, setEnabled] = useState(false);
+  const [value, setValue] = useState('');
+  const [state, run] = useSaver(server, t);
+  const [status, setStatus] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const check = async (url) => {
+    if (!url) return;
+    setChecking(true);
+    setStatus(await checkHomeAssistant(url));
+    setChecking(false);
+  };
+  useEffect(() => {
+    if (!server.conf) return;
+    const ha = server.conf.homeAssistant || {};
+    setEnabled(!!ha.enabled);
+    setValue(ha.url || '');
+    if (ha.url) check(ha.url);
+  }, [server.conf]);
+  if (!server.conf) return null;
+  const saved = server.conf.homeAssistant || {};
+  const save = (next) => run({ ...server.conf, homeAssistant: next }, () => check(next.url));
+  const mixed = haMixedContent(value);
+  let statusLine = null;
+  if (status) {
+    if (status.error !== undefined && !status.reachable) statusLine = { ok: false, text: status.error || t.saveFailed };
+    else if (!status.homeAssistant) statusLine = { ok: false, text: status.error || t.haNotHa };
+    else if (status.frameBlocked) statusLine = { ok: false, text: t.haFrameBlocked };
+    else statusLine = { ok: true, text: t.haOk };
+  }
+  return (
+    <div className="space-y-4" data-ha-card>
+      <div className={s.card}>
+        <Toggle
+          label={t.haShowApp}
+          checked={enabled}
+          onToggle={() => {
+            const next = !enabled;
+            if (next && !value.trim()) {
+              setEnabled(true);
+              return; // turned on once an address is saved
+            }
+            setEnabled(next);
+            save({ enabled: next, url: value });
+          }}
+        />
+        <p className={`text-[13px] ${s.muted}`}>{t.haHelp}</p>
+      </div>
+      <div className={s.card}>
+        <label className="block">
+          <span className={`block text-[13px] mb-1 ${s.muted}`}>{t.amAddress}</span>
+          <input
+            className={s.field}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder="http://192.168.1.20:8123"
+            inputMode="url"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            aria-label={t.amAddress}
+            data-ha-url
+          />
+          <span className={`block text-[12.5px] mt-1 ${s.muted}`}>{t.haAddressHelp}</span>
+        </label>
+        {mixed && (
+          <p className="text-[13px] leading-snug" style={{ color: 'var(--warn)' }} data-ha-mixed>
+            {t.haMixed}
+          </p>
+        )}
+        {statusLine && (
+          <p className="text-[13px] leading-snug" style={{ color: statusLine.ok ? 'var(--ok)' : 'var(--warn)' }} data-ha-status>
+            {statusLine.text}
+          </p>
+        )}
+        <SaveRow
+          state={state}
+          accent={accent}
+          t={t}
+          onSave={() => save({ enabled: enabled && !!value.trim(), url: value })}
+          extra={
+            <button className={s.ghost} onClick={() => check(value.trim() || saved.url)} disabled={checking || !(value.trim() || saved.url)}>
+              {checking && <Loader2 size={14} className="animate-spin" />}
+              {t.amTest}
+            </button>
+          }
+        />
+      </div>
+      <div className={s.card}>
+        <div className="text-[15px] font-medium">{t.haStepTitle}</div>
+        <HaSteps t={t} isLight={isLight} muted={s.muted} />
+      </div>
+    </div>
   );
 }

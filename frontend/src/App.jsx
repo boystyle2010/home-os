@@ -36,6 +36,7 @@ import { CalendarApp, NotesApp } from './components/BuiltinApps';
 import { AppDock, NavMenu, SearchPill, Spotlight } from './components/HomeDock';
 import { UpdatesWidget, amAppOf, loadAppManager as loadAppManagerNow, useAppManager } from './components/AppManagerUI';
 import { StorageWidget } from './components/OmniDriveUI';
+import HomeAssistantViewer from './components/HomeAssistantUI';
 import { ClockToolsWidget } from './components/ClockWidgets';
 
 function useMediaQuery(query) {
@@ -435,7 +436,10 @@ export default function App() {
     const apply = () => {
       setShowSwitcher(key === 'running');
       setShowDiscovery(key === 'discover');
-      if (key === 'settings') setShowSettings(true);
+      if (key === 'settings') {
+        setSettingsPage('root');
+        setShowSettings(true);
+      }
       if (key === 'home') setActiveAppId(null);
     };
     if (showSettings && key !== 'settings') {
@@ -444,6 +448,13 @@ export default function App() {
       return;
     }
     apply();
+  };
+
+  // Settings opened straight on one page (e.g. Home Assistant from its how-to screen).
+  const [settingsPage, setSettingsPage] = useState('root');
+  const openSettingsPage = (pg) => {
+    setSettingsPage(pg);
+    setShowSettings(true);
   };
 
   const launchApp = (app, force = false) => {
@@ -1558,6 +1569,25 @@ export default function App() {
         // OmniDrive: its page has no safe-area padding, so Home OS keeps the status bar
         // area in OmniDrive's own colour. newer OmniDrive versions show a round back button in its
         // header (replacing its logo); for older versions Home OS adds a floating one.
+        if (app.core === 'ha') {
+          return (
+            <HomeAssistantViewer
+              key={app.id}
+              app={app}
+              visible={isVisible}
+              frameKey={iframeKeys[app.id] || 0}
+              loading={loading}
+              onLoaded={() => setLoadingApps((prev) => ({ ...prev, [app.id]: false }))}
+              onClose={() => setActiveAppId(null)}
+              onSettings={() => {
+                setActiveAppId(null);
+                openSettingsPage('homeassistant');
+              }}
+              icon={renderAppIcon(app, 'xl')}
+              t={t}
+            />
+          );
+        }
         if (app.core === 'apps' || app.core === 'files') {
           const isManager = app.core === 'apps';
           const q = new URLSearchParams({ embed: 'homeos', theme: isLight ? 'light' : 'dark', accent: settings.accent, lang: settings.lang });
@@ -1679,6 +1709,7 @@ export default function App() {
 
       {showSettings && (
         <SettingsView
+          initialPage={settingsPage}
           apps={apps}
           renderAppIcon={renderAppIcon}
           appLabel={appLabel}
@@ -1688,6 +1719,7 @@ export default function App() {
           onClose={() => {
             setDraftSettings(null);
             setShowSettings(false);
+            setSettingsPage('root');
             const go = pendingNav.current;
             pendingNav.current = null;
             go?.();
