@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Home Assistant relay when Home OS is open on its https domain at home:** Home OS used an `http://<domain>:8124` relay address there, which the browser blocks inside an https page. Home OS now uses the Cloudflare relay address whenever Home OS itself is open on https (also at home, with the Access sign-in when needed); the home-network relay defaults to the server's LAN IP instead of the domain name.
+
 ## [0.9.0] - 2026-12-04
 
 ### Added

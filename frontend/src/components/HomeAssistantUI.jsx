@@ -57,11 +57,21 @@ export function HaSteps({ t, isLight = false, muted = 'text-slate-400', dark = f
   );
 }
 
-// Where the phone reaches the Home OS Home Assistant relay: the Cloudflare address when Home OS
-// itself is open through Cloudflare, else the LAN one (empty = this host + the relay port).
-export function haRelayBase(ha, mode, port = '8124') {
-  if (mode === 'tunnel' && ha.relayPublic) return ha.relayPublic;
-  return ha.relayLan || `${window.location.protocol}//${window.location.hostname}:${port}`;
+// The relay goes through Cloudflare when Home OS is away from home, and also when Home OS itself is
+// open on https (its Cloudflare name, even at home): an http:// LAN relay would be blocked there.
+export function haUsesPublicRelay(ha, mode) {
+  return mode === 'tunnel' || (window.location.protocol === 'https:' && !!ha.relayPublic);
+}
+
+// Where the phone reaches the relay. LAN default: the server's LAN IP (Settings / HOMEOS_LAN_IP)
+// + the relay port — never the Cloudflare name, which doesn't serve port 8124.
+export function haRelayLanDefault(lanIp, port = '8124') {
+  return `http://${lanIp || window.location.hostname}:${port}`;
+}
+
+export function haRelayBase(ha, mode, port = '8124', lanIp = '') {
+  if (haUsesPublicRelay(ha, mode) && ha.relayPublic) return ha.relayPublic;
+  return ha.relayLan || haRelayLanDefault(lanIp, port);
 }
 
 const BOUNCE_KEY = 'homeos_ha_bounce';
@@ -95,9 +105,12 @@ function useHaFrame(app, mode, tries) {
     (async () => {
       set({ phase: 'checking' });
       let ha = {};
+      let lanIp = '';
       try {
         const r = await fetch('/api/server/config', { cache: 'no-store' });
-        ha = (await r.json()).config?.homeAssistant || {};
+        const d = await r.json();
+        ha = d.config?.homeAssistant || {};
+        lanIp = d.config?.lanIp || d.envLanIp || '';
       } catch {
         ha = {};
       }
@@ -116,9 +129,10 @@ function useHaFrame(app, mode, tries) {
         return set({ phase: 'error', title: 'haRelayOff', detail: e.message });
       }
       if (mode === 'tunnel' && !ha.relayPublic) return set({ phase: 'error', title: 'haNoPublic' });
-      const base = haRelayBase(ha, mode, tk.port);
-      if (haMixedContent(base)) return set({ phase: 'error', title: 'haRelayMixed', detail: base });
-      const behindAccess = mode === 'tunnel' && ha.relayAccess !== false;
+      const pub = haUsesPublicRelay(ha, mode);
+      const base = haRelayBase(ha, mode, tk.port, lanIp);
+      if (haMixedContent(base)) return set({ phase: 'error', title: ha.relayPublic ? 'haRelayMixed' : 'haNoPublic', detail: base });
+      const behindAccess = pub && ha.relayAccess !== false;
       const ping = await pingRelay(base);
       if (!ping) {
         if (!behindAccess) return set({ phase: 'error', title: 'haRelayUnreachable', detail: base });

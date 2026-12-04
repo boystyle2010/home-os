@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, Loader2, Plus, Power, Send, Trash2 } from 'lucide-react';
 import { loadAppManager } from './AppManagerUI';
 import { fmtBytes, loadOmniDrive } from './OmniDriveUI';
-import { HaSteps, checkHomeAssistant, haMixedContent } from './HomeAssistantUI';
+import { HaSteps, checkHomeAssistant, haMixedContent, haRelayLanDefault } from './HomeAssistantUI';
 
 // Server-side settings (stored by the backend, saved immediately — not part of
 // the UI draft / Save bar): LAN IP, notifications, Wake-on-LAN, AppManager.
@@ -650,7 +650,7 @@ export function HomeAssistantCard({ server, accent, isLight, t, Toggle }) {
       {label}
     </button>
   );
-  const lanDefault = `http://${window.location.hostname}:8124`;
+  const lanDefault = haRelayLanDefault(server.conf.lanIp || server.envLanIp);
   return (
     <div className="space-y-4" data-ha-card>
       <div className={s.card}>
