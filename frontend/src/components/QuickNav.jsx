@@ -41,6 +41,7 @@ export default function QuickNav({ items, accent, isLight, label, mode = 'expand
     const justify = pos === 'left' ? 'justify-start' : pos === 'center' ? 'justify-center' : 'justify-end';
     return (
       <nav
+        data-bottom-bar
         aria-label={label}
         className={`fixed bottom-0 inset-x-0 ${raised ? 'z-[60]' : 'z-30'} flex ${justify} px-safe pointer-events-none`}
         style={{ paddingBottom: 'var(--nav-bottom)' }}
@@ -95,7 +96,7 @@ export default function QuickNav({ items, accent, isLight, label, mode = 'expand
           onClick={() => setOpen(false)}
         />
       )}
-      <nav aria-label={label} className={`fixed z-30 flex flex-col gap-2.5 quicknav-pos quicknav-${pos} ${align}`}>
+      <nav data-bottom-bar aria-label={label} className={`fixed z-30 flex flex-col gap-2.5 quicknav-pos quicknav-${pos} ${align}`}>
         {open && (
           <ul className={`flex flex-col-reverse gap-2.5 ${align}`} role="menu">
             {items.map((it, i) => (

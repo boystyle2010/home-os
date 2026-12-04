@@ -246,7 +246,7 @@ export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onO
 export function AppDock({ apps, renderIcon, appLabel, badgeOf, onLaunch, isLight, surfaceStyle, glassClass, label, onLongPress }) {
   const press = useRef(null);
   return (
-    <nav aria-label={label} className="fixed bottom-0 inset-x-0 z-30 flex justify-center px-safe pointer-events-none" style={{ paddingBottom: 'var(--nav-bottom)' }}>
+    <nav data-bottom-bar aria-label={label} className="fixed bottom-0 inset-x-0 z-30 flex justify-center px-safe pointer-events-none" style={{ paddingBottom: 'var(--nav-bottom)' }}>
       <div
         data-app-dock
         className={`pointer-events-auto ${glassClass} w-full max-w-sm px-3 py-2.5 flex items-center justify-around gap-2`}

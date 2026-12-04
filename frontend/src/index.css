@@ -557,3 +557,7 @@ button.wx-glass:active { transform: scale(0.94); }
 @keyframes clock-icon-sec { to { transform: rotate(360deg); } }
 .clock-icon-sec { animation: clock-icon-sec 60s linear infinite; }
 
+
+/* While a widget is lifted the grid reflows under the finger: no scroll anchoring, or the
+   browser scrolls the page to keep the old anchor in place and the finger lands on another row. */
+html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widget-drag main { overflow-anchor: none; }

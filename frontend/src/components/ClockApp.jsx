@@ -242,11 +242,43 @@ export function useTimerAlerts(enabled = true) {
   return { done, dismiss };
 }
 
+// Space taken at the bottom of the screen by the visible bottom bars (home nav bar,
+// the Clock / Weather / Calendar app bars): the alert sits just above the highest one.
+function bottomBarSpace() {
+  const vh = window.innerHeight;
+  let top = vh;
+  for (const bar of document.querySelectorAll('[data-bottom-bar]')) {
+    for (const el of bar.children) {
+      const r = el.getBoundingClientRect();
+      if (!r.height || !r.width || r.bottom < vh - 220 || r.top > vh) continue;
+      if (getComputedStyle(el).visibility === 'hidden') continue;
+      // Skip a bar hidden behind an open app (the home nav bar under the Clock app).
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 20));
+      if (hit && !bar.contains(hit) && !hit.closest('[data-timer-alert]')) continue;
+      top = Math.min(top, r.top);
+    }
+  }
+  return vh - top;
+}
+
 export function TimerAlert({ timer, onDismiss, lang }) {
+  const [space, setSpace] = useState(0);
+  useEffect(() => {
+    if (!timer) return undefined;
+    const upd = () => setSpace(bottomBarSpace());
+    upd();
+    // Apps open / close and bars move while the alert is up: re-measure often (cheap).
+    const iv = setInterval(upd, 400);
+    window.addEventListener('resize', upd);
+    return () => {
+      clearInterval(iv);
+      window.removeEventListener('resize', upd);
+    };
+  }, [timer]);
   if (!timer) return null;
   const L = T[lang === 'en' ? 'en' : 'vi'];
   return (
-    <div className="fixed inset-x-0 z-[70] flex justify-center px-3 pointer-events-none" style={{ bottom: 'calc(var(--dock-space) + 8px)' }} role="alert" data-timer-alert>
+    <div className="fixed inset-x-0 z-[70] flex justify-center px-3 pointer-events-none" style={{ bottom: `max(calc(var(--safe-bottom) + 8px), ${space + 10}px)` }} role="alert" data-timer-alert>
       <div className="pointer-events-auto w-full max-w-md rounded-[26px] bg-[#1c1c1e]/95 backdrop-blur-xl text-white shadow-2xl px-4 py-3 flex items-center gap-3 animate-app-open">
         <span className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ background: ORANGE }}>
           <Hourglass size={20} />
@@ -923,7 +955,7 @@ export default function ClockApp({ onClose, lang, isLight, use24h, wallpaper, in
         </div>
 
         {/* Floating tab bar (iOS 26) */}
-        <nav className="absolute bottom-0 inset-x-0 z-20 flex justify-center px-safe [--gutter:16px] pointer-events-none" style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)' }}>
+        <nav data-bottom-bar className="absolute bottom-0 inset-x-0 z-20 flex justify-center px-safe [--gutter:16px] pointer-events-none" style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)' }}>
           <div className="ios-glass-btn pointer-events-auto w-full max-w-md h-[64px] rounded-full flex items-center p-1" role="tablist">
             {TABS.map(({ id, Icon }) => {
               const on = tab === id;

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **"Time's up" banner covered the Clock app's tab bar** (and the Weather / Calendar bottom bars): the banner now measures the bars that are on screen and always sits just above the highest one, on the home screen and inside the built-in apps.
+- **Dragging a Large widget back up left one small widget behind:** dragging a full-width widget into a row of two small widgets now moves both small widgets together (up: the large widget goes before the row, down: after it), also when the finger is over the empty half of a row. The page no longer scrolls by itself while a widget is lifted (browser scroll anchoring), which made the finger land on the wrong row.
+
+### Changed
+- **Files (OmniDrive): back button in OmniDrive's own header.** Newer OmniDrive Pro versions replace their logo with a round ‹ button when opened inside Home OS (like App Manager), so the floating Home button no longer covers the file list. With older OmniDrive versions and on OmniDrive's login page Home OS still shows its floating button.
+
 ## [0.8.2] - 2026-12-03
 
 ### Fixed

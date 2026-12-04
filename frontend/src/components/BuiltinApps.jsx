@@ -275,7 +275,7 @@ export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLun
       </div>
 
       {/* Floating bottom controls, like iOS: Today on the left, month arrows on the right */}
-      <div className="absolute bottom-0 inset-x-0 z-20 flex items-center justify-between px-safe [--gutter:16px] pointer-events-none" style={{ paddingBottom: 'calc(var(--safe-bottom) + 14px)' }}>
+      <div data-bottom-bar className="absolute bottom-0 inset-x-0 z-20 flex items-center justify-between px-safe [--gutter:16px] pointer-events-none" style={{ paddingBottom: 'calc(var(--safe-bottom) + 14px)' }}>
         <GlassButton onClick={goToday} label={t.calToday} isLight={isLight} className="pointer-events-auto px-5 h-12 text-[17px]">
           {t.calToday}
         </GlassButton>

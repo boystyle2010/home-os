@@ -79,6 +79,59 @@ function migrateSettings(saved) {
 // OmniDrive Pro's page colour (its status bar area while open in Home OS).
 const FILES_BG = '#0b162c';
 
+// Where a lifted widget goes, from the finger position and the widgets' boxes on its page.
+// Rows are found from the boxes (2 columns on phones, 4 on wide screens). A widget as wide
+// as the grid (Large) moves past a whole row at once: dragged up into a row it goes before
+// that row, down into a row it goes after it, so the two small widgets of a row move
+// together (before, only the one under the finger moved and the other was left behind).
+// A finger over an empty cell picks the nearest widget of that row.
+function widgetDropOrder(st, x, y) {
+  const meEl = document.querySelector(`[data-widget-id="${CSS.escape(st.id)}"]`);
+  const block = meEl?.closest('[data-widgets-block]');
+  if (!block) return null;
+  const items = [...block.querySelectorAll('[data-widget-id]')].map((el) => ({ id: el.getAttribute('data-widget-id'), r: el.getBoundingClientRect() }));
+  const inside = (r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  const me = items.find((it) => it.id === st.id);
+  if (!me || inside(me.r)) return null;
+  const rows = [];
+  for (const it of items) {
+    if (it.id === st.id) continue;
+    let row = rows.find((rw) => Math.abs(rw.top - it.r.top) < 6);
+    if (!row) rows.push((row = { top: it.r.top, bottom: it.r.bottom, items: [] }));
+    row.items.push(it);
+    row.bottom = Math.max(row.bottom, it.r.bottom);
+  }
+  const row = rows.find((rw) => y >= rw.top && y <= rw.bottom);
+  if (!row) return null;
+  row.items.sort((a, b) => a.r.left - b.r.left);
+  const wide = me.r.width > block.getBoundingClientRect().width * 0.75;
+  const up = row.top < me.r.top;
+  let target;
+  let after;
+  if (wide) {
+    target = up ? row.items[0] : row.items[row.items.length - 1];
+    after = !up;
+  } else {
+    const hit = row.items.find((it) => inside(it.r));
+    if (hit) {
+      // Same as before: take the place of the widget under the finger.
+      target = hit;
+      after = st.list.findIndex((it) => it.id === hit.id) > st.list.findIndex((it) => it.id === st.id);
+    } else {
+      const cx = (r) => (r.left + r.right) / 2;
+      target = row.items.reduce((a, b) => (Math.abs(cx(a.r) - x) <= Math.abs(cx(b.r) - x) ? a : b));
+      after = x > cx(target.r);
+    }
+  }
+  const moving = st.list.find((it) => it.id === st.id);
+  const tw = st.list.find((it) => it.id === target.id);
+  if (!moving || !tw || (moving.page || 0) !== (tw.page || 0)) return null;
+  const next = st.list.filter((it) => it.id !== st.id);
+  const at = next.findIndex((it) => it.id === target.id) + (after ? 1 : 0);
+  next.splice(at, 0, moving);
+  return next.map((it) => it.id).join() === st.list.map((it) => it.id).join() ? null : next;
+}
+
 export default function App() {
   const [savedSettings, setSettings] = useState(DEFAULT_SETTINGS);
   // While Settings is open, the whole UI previews the unsaved draft.
@@ -608,18 +661,8 @@ export default function App() {
       st.moved = true;
       if (navigator.vibrate) navigator.vibrate(8);
     }
-    const over = document.elementFromPoint(x, y)?.closest('[data-widget-id]');
-    const overId = over?.getAttribute('data-widget-id');
-    if (overId && overId !== st.id) {
-      const from = st.list.findIndex((it) => it.id === st.id);
-      const to = st.list.findIndex((it) => it.id === overId);
-      if (from >= 0 && to >= 0 && (st.list[from].page || 0) === (st.list[to].page || 0)) {
-        const next = [...st.list];
-        const [m] = next.splice(from, 1);
-        next.splice(to, 0, m);
-        st.list = next;
-      }
-    }
+    const next = widgetDropOrder(st, x, y);
+    if (next) st.list = next;
     setWDrag({ id: st.id, x, y, offX: st.offX, offY: st.offY, w: st.w, h: st.h, list: st.list });
     return true;
   };
@@ -678,6 +721,10 @@ export default function App() {
       window.removeEventListener('pointercancel', up);
     };
   }, [editMode]);
+  const dragging = !!wDrag;
+  useEffect(() => {
+    document.documentElement.classList.toggle('widget-drag', dragging);
+  }, [dragging]);
   const liveWidgets = wDrag ? wDrag.list : widgets;
   const pageWidgetsOf = (p) => liveWidgets.filter((w) => Math.min(w.page || 0, pageCount - 1) === p);
   const pageIdxs = search.trim() ? [0] : Array.from({ length: pageCount }, (_, i) => i);
@@ -1509,7 +1556,8 @@ export default function App() {
         // theme and accent, and pads the status bar itself (iOS gives the frame the same
         // safe area), so Home OS adds no top padding (it would count twice).
         // OmniDrive: its page has no safe-area padding, so Home OS keeps the status bar
-        // area in OmniDrive's own colour and adds a round button back to Home OS.
+        // area in OmniDrive's own colour. newer OmniDrive versions show a round back button in its
+        // header (replacing its logo); for older versions Home OS adds a floating one.
         if (app.core === 'apps' || app.core === 'files') {
           const isManager = app.core === 'apps';
           const q = new URLSearchParams({ embed: 'homeos', theme: isLight ? 'light' : 'dark', accent: settings.accent, lang: settings.lang });
@@ -1518,7 +1566,7 @@ export default function App() {
             : filesPath
             ? `/proxy/${app.id}${filesPath.split('/').map(encodeURIComponent).join('/')}`
             : `/proxy/${app.id}/`;
-          const showBack = !isManager || (!embedReady[app.id] && !loading);
+          const showBack = !embedReady[app.id] && (!isManager || !loading);
           return (
             <div
               key={app.id}
@@ -1532,7 +1580,21 @@ export default function App() {
                   key={iframeKeys[app.id] || 0}
                   src={src}
                   title={appLabel(app)}
-                  onLoad={() => setLoadingApps((prev) => ({ ...prev, [app.id]: false }))}
+                  onLoad={(e) => {
+                    setLoadingApps((prev) => ({ ...prev, [app.id]: false }));
+                    // Newer OmniDrive Pro versions draw its own round "back to Home OS" button in its header
+                    // when it runs inside Home OS (html.in-homeos, same origin through the proxy);
+                    // its login page and older versions don't, so keep ours for those.
+                    if (!isManager) {
+                      let own = false;
+                      try {
+                        own = !!e.currentTarget.contentDocument?.documentElement.classList.contains('in-homeos');
+                      } catch {
+                        own = false;
+                      }
+                      setEmbedReady((r) => ({ ...r, [app.id]: own }));
+                    }
+                  }}
                   allow="clipboard-read; clipboard-write; fullscreen; autoplay"
                   className="absolute inset-0 w-full h-full border-0"
                   style={{ background: isManager ? 'var(--base)' : FILES_BG }}

@@ -439,7 +439,7 @@ function WeatherAppInner({ settings, onClose, onFix, onLocate, onPlaces, store, 
           )}
         </div>
       )}
-      <div className="absolute bottom-0 inset-x-0 z-20 flex items-center justify-between px-safe [--gutter:18px] pointer-events-none" style={{ paddingBottom: 'calc(var(--safe-bottom) + 14px)' }}>
+      <div data-bottom-bar className="absolute bottom-0 inset-x-0 z-20 flex items-center justify-between px-safe [--gutter:18px] pointer-events-none" style={{ paddingBottom: 'calc(var(--safe-bottom) + 14px)' }}>
         <button onClick={onClose} aria-label={L.back} className="wx-glass pointer-events-auto w-12 h-12 rounded-full flex items-center justify-center">
           <ChevronLeft size={24} />
         </button>
