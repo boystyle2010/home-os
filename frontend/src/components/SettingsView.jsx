@@ -1004,7 +1004,7 @@ export default function SettingsView({
           {page === 'appmanager' && <AppManagerCard server={server} accent={accent} isLight={isLight} t={t} />}
           {page === 'omnidrive' && <OmniDriveCard server={server} accent={accent} isLight={isLight} t={t} />}
           {page === 'homeassistant' && (
-            <HomeAssistantCard server={server} accent={accent} isLight={isLight} t={t} Toggle={(p) => <InlineToggle {...p} accent={accent} />} />
+            <HomeAssistantCard server={server} accent={accent} isLight={isLight} t={t} onSaved={onRefreshAll} Toggle={(p) => <InlineToggle {...p} accent={accent} />} />
           )}
 
           {page === 'language' && (

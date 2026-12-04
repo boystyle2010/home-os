@@ -588,7 +588,7 @@ export function WakeOnLanPage({ server, accent, isLight, t }) {
   );
 }
 
-export function HomeAssistantCard({ server, accent, isLight, t, Toggle }) {
+export function HomeAssistantCard({ server, accent, isLight, t, Toggle, onSaved }) {
   const s = useStyles(isLight);
   const [f, setF] = useState(null);
   const [state, run] = useSaver(server, t);
@@ -608,7 +608,12 @@ export function HomeAssistantCard({ server, accent, isLight, t, Toggle }) {
   }, [server.conf]);
   if (!server.conf || !f) return null;
   const set = (patch) => setF((p) => ({ ...p, ...patch }));
-  const save = (next) => run({ ...server.conf, homeAssistant: { ...next, enabled: next.enabled && !!next.url.trim() } }, () => check(next.url));
+  // after saving, reload the home screen's apps so the Home Assistant icon appears / goes away at once
+  const save = (next) =>
+    run({ ...server.conf, homeAssistant: { ...next, enabled: next.enabled && !!next.url.trim() } }, () => {
+      check(next.url);
+      if (onSaved) onSaved();
+    });
   const relay = f.mode === 'relay';
   const mixed = !relay && haMixedContent(f.url);
   let statusLine = null;
