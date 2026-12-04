@@ -3,9 +3,9 @@ package harelay
 import (
 	"bytes"
 	"compress/gzip"
-	"mime/multipart"
 	"encoding/json"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
