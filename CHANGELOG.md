@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-05
+
 ### Added
 - **Home Assistant remembers its sign-in inside Home OS:** Safari and home screen apps may clear the storage of the Home Assistant frame when Home OS is closed, so Home Assistant asked for the password every time (even with *Keep me logged in*). The relay now keeps the refresh token Home Assistant gives at sign-in on the Home OS server and hands it back to the page before Home Assistant starts when the frame's storage is empty; only a browser with a relay session (Home OS ticket) gets it. Signing out in Home Assistant, a token Home Assistant refuses, or turning off the new *Remember the Home Assistant sign-in* switch (on by default, *Settings → Home Assistant*) makes Home OS forget it.
 
