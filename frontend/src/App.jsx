@@ -1611,9 +1611,7 @@ export default function App() {
           const q = new URLSearchParams({ embed: 'homeos', theme: isLight ? 'light' : 'dark', accent: settings.accent, lang: settings.lang });
           const src = isManager
             ? `/api/appmanager/sso?${new URLSearchParams({ app: app.id, next: `/?${q.toString()}${managerQuery ? `&${managerQuery}` : ''}` })}`
-            : filesPath
-            ? `/proxy/${app.id}${filesPath.split('/').map(encodeURIComponent).join('/')}`
-            : `/proxy/${app.id}/`;
+            : `/api/omnidrive/sso?${new URLSearchParams({ app: app.id, next: filesPath ? filesPath.split('/').map(encodeURIComponent).join('/') : '/' })}`;
           const showBack = !embedReady[app.id] && (!isManager || !loading);
           return (
             <div

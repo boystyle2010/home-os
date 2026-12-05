@@ -40,6 +40,13 @@ type WakeDevice struct {
 	Broadcast string `json:"broadcast"` // optional, default 255.255.255.255
 }
 
+// OmniDriveBackup: where (an OmniDrive folder such as "/Backups/Home OS") and whether
+// Home OS saves its settings backup there once a day.
+type OmniDriveBackup struct {
+	Folder string `json:"folder"`
+	Auto   bool   `json:"auto"`
+}
+
 type Config struct {
 	LanIP         string `json:"lanIp"`         // overrides HOMEOS_LAN_IP when set
 	AppManagerURL string `json:"appManagerUrl"` // AppManager Pro address (empty = the detected container)
@@ -50,9 +57,14 @@ type Config struct {
 	AppManagerSSOCode string `json:"appManagerSsoCode,omitempty"`
 	OmniDriveURL      string `json:"omniDriveUrl"` // OmniDrive Pro address (empty = the detected container)
 	// OmniDrive read-only API token (odp_…). Server-to-server only, never sent to the browser.
-	OmniDriveToken string       `json:"omniDriveToken,omitempty"`
-	Notify         Notify       `json:"notify"`
-	WakeDevices    []WakeDevice `json:"wakeDevices"`
+	OmniDriveToken string `json:"omniDriveToken,omitempty"`
+	// OmniDrive "Sign-in from Home OS" code (hos_…): signs the one-time tickets that open
+	// the Files app without OmniDrive's own login. Never sent to the browser.
+	OmniDriveSSOCode string `json:"omniDriveSsoCode,omitempty"`
+	// Home OS settings backups saved into an OmniDrive folder (needs the sign-in code).
+	OmniDriveBackup OmniDriveBackup `json:"omniDriveBackup"`
+	Notify          Notify          `json:"notify"`
+	WakeDevices     []WakeDevice    `json:"wakeDevices"`
 	// Home Assistant as a core app: an icon on the home screen that opens this address
 	// full screen inside Home OS while Enabled is on.
 	HomeAssistant HomeAssistant `json:"homeAssistant"`
@@ -172,6 +184,23 @@ func Normalize(c *Config) error {
 	if c.OmniDriveToken != "" && (!strings.HasPrefix(c.OmniDriveToken, "odp_") || len(c.OmniDriveToken) > 100 || strings.ContainsAny(c.OmniDriveToken, " \r\n\t")) {
 		return errors.New("OmniDrive API token must start with odp_ (create one in OmniDrive → Security → API Tokens)")
 	}
+	c.OmniDriveBackup.Folder = strings.TrimSpace(c.OmniDriveBackup.Folder)
+	if f := c.OmniDriveBackup.Folder; f != "" {
+		if !strings.HasPrefix(f, "/") {
+			f = "/" + f
+		}
+		if len(f) > 1024 || strings.ContainsAny(f, "\r\n\t\\") || strings.Contains("/"+f+"/", "/../") {
+			return errors.New("invalid OmniDrive backup folder")
+		}
+		c.OmniDriveBackup.Folder = f
+	}
+	if c.OmniDriveBackup.Auto && c.OmniDriveBackup.Folder == "" {
+		return errors.New("choose an OmniDrive folder for the daily backup")
+	}
+	c.OmniDriveSSOCode = strings.TrimSpace(c.OmniDriveSSOCode)
+	if c.OmniDriveSSOCode != "" && (!strings.HasPrefix(c.OmniDriveSSOCode, "hos_") || len(c.OmniDriveSSOCode) < 20 || len(c.OmniDriveSSOCode) > 200 || strings.ContainsAny(c.OmniDriveSSOCode, " \r\n\t")) {
+		return errors.New("the OmniDrive sign-in code must start with hos_ (create it in OmniDrive → Security → Sign-in from Home OS)")
+	}
 
 	c.HomeAssistant.URL = strings.TrimRight(strings.TrimSpace(c.HomeAssistant.URL), "/")
 	if c.HomeAssistant.URL != "" && !validHTTP(c.HomeAssistant.URL) {
@@ -247,5 +276,7 @@ func (c Config) Public() map[string]any {
 	out["appManagerSsoCodeSet"] = c.AppManagerSSOCode != ""
 	delete(out, "omniDriveToken")
 	out["omniDriveTokenSet"] = c.OmniDriveToken != ""
+	delete(out, "omniDriveSsoCode")
+	out["omniDriveSsoCodeSet"] = c.OmniDriveSSOCode != ""
 	return out
 }

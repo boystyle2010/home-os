@@ -6,6 +6,8 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 ## Current state
 
 > New session: read "📅 Plan for next week (from 2026-12-07)" below first.
+> 2026-12-05 evening: plan items 2, 4, 5 are done ("Files ↔ Home OS — work done 2026-12-05"), not released yet:
+> release Home OS 0.10.0 after OmniDrive 1.1.13 is out and the owner checked it on the iPhone.
 
 - Latest release: **0.9.3** (2026-12-05: remembered Home Assistant sign-ins encrypted with AES-256-GCM, key file `<data>/ha-relay.key`; Settings → Home Assistant lists them with Forget / Forget all). Before: **0.9.2** (2026-12-05: no light flash when the HA frame reloads — Home OS theme → relay cookie `hos_ha_theme`, HA launch screen painted + `selectedTheme` seeded; glass HA back button on the right). Before: **0.9.1** (2026-12-05: Home Assistant sign-in remembered on the Home OS server — relay keeps the refresh token from /auth/token and gives it back via /__homeos/restore.js when the frame storage is empty, switch "Remember the Home Assistant sign-in"; HA icon appears right after saving; Cloudflare relay used whenever Home OS is on https). Before: **0.9.0** (2026-12-04: Home Assistant core app through the Home OS relay on port 8124 — ticket + Cloudflare Access bounce, timer banner above bottom bars, Large widget drag fix, Files back button in OmniDrive's header; see "0.9.0 — work done 2026-12-04"). Before: **0.8.2** (2026-12-03: Weather swipe shows the next place instead of the home screen, page dots only while swiping). Before: **0.8.1** (2026-12-03: core apps survive rename + recreated container, fixed names App Manager / Files, AppManager top gap on iOS, seamless Files viewer). Before: **0.8.0** (2026-12-03) — see "0.9.0 — start here" below. 0.8.0: OmniDrive Pro as the core *Files* app + Storage widget, SSO Home OS → AppManager (needs AppManager 0.29), calendar alerts via Bark (lunar repeats on the server), timer alarm via Bark, Timer & Stopwatch widget, Notes widget note picker, Weather swipe / reorder / locate button / glass look, reorder world clocks, widget drag on iPhone, lower home nav bar, icons redrawn as WebP. Before: 0.7.9 (2026-12-03, the last 0.7.x: Clock app, Weather places, App status XS/S). Before: 0.7.8, 0.7.7, 0.7.6, 0.7.5, 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
 - Previous notes: latest was **0.6.3** (widgets you can edit + gallery, Running → Recent,
@@ -103,15 +105,15 @@ login page follows Appearance). OmniDrive's own plan: `docs/PLAN.md` in `boystyl
    (title "File Manager", ‹ button, accent follows Home OS, no gap under the status bar) and the HA
    remembered sign-in after 0.9.3 (old plain sign-ins are converted on the next change; if the key
    file is lost, HA just asks for the password once).
-2. **SSO Home OS → OmniDrive** (Files app asks for its own password today). Do it like AppManager 0.29:
+2. ✅ (done 2026-12-05, see "Files ↔ Home OS" above) **SSO Home OS → OmniDrive** (Files app asks for its own password today). Do it like AppManager 0.29:
    link code in OmniDrive, Home OS signs a short ticket (HMAC, ≤ 120 s, one-time nonce), OmniDrive's
    Python API checks it and sets its session cookie. Needs work in both repos; never trust an
    unsigned header.
 3. **OmniDrive Tailwind v4 + split `footer.html`** (OmniDrive `docs/PLAN.md` steps 1–2) — CSS build
    stage in the Dockerfile like AppManager; keep `.github/scripts/vendor_smoke_test.py` green.
-4. **OmniDrive follows Home OS light / dark + radius when embedded** (today only the accent):
+4. ✅ (light / dark in OmniDrive 1.1.7, glass 1.1.11, radius 2026-12-05) **OmniDrive follows Home OS light / dark + radius when embedded** (today only the accent):
    read `--radius-*` / theme from the parent (same origin through `/proxy/{id}/`), add a light theme.
-5. **Files ↔ Home OS features** (section C): file picker for wallpapers / icons from OmniDrive,
+5. ✅ (done 2026-12-05) **Files ↔ Home OS features** (section C): file picker for wallpapers / icons from OmniDrive,
    Home OS backups saved into OmniDrive.
 6. **OmniDrive in Go** — only on a separate branch, only after an automated WebDAV test (litmus) runs
    in CI. Not before 1–5.
@@ -119,6 +121,39 @@ login page follows Appearance). OmniDrive's own plan: `docs/PLAN.md` in `boystyl
 Release rules unchanged: Home OS = CHANGELOG section + `chore: release x.y.z` + run `release.yml`
 (version without `v`); OmniDrive = every push to `main` releases a patch automatically (use
 `[skip ci]` for docs-only pushes); AppManager = manual `release.yml` with `force_release`.
+
+## Files ↔ Home OS — work done 2026-12-05 (after 0.9.3, not released yet)
+
+Plan items 2, 4 and 5 below, done together with OmniDrive Pro (its `docs/PLAN.md` step 3–4; it ships
+as OmniDrive **1.1.13** from its `main`). Home OS side is in `CHANGELOG.md` → Unreleased.
+- **SSO Home OS → OmniDrive:** server config `omniDriveSsoCode` (`hos_…`, never sent to the browser,
+  `omniDriveSsoCodeSet` flag, `clearOmniDriveSsoCode`). The Files viewer always loads
+  `/api/omnidrive/sso?app=<id>&next=<path>` (`cmd/server/main.go`): core Files app only, `omnidrive.SafeNext`
+  (no `//`, no `/__wpro_api`), with a code → `/proxy/<id>/__wpro_api/homeos_sso?ticket&next`, ticket =
+  `appmanager.SignTicket` (same v1 format). OmniDrive reuses a valid session of the same account (no new
+  session per open), new sessions are `via: homeos` (no "new device" warning). Wrong / old code → OmniDrive login page.
+- **Picker:** `components/FilesPicker.jsx` (mode `image` | `folder`, portal, z-80), thumbnails only ≤ 3 MB.
+  Buttons only when `useOmniDrive().ok`. Server: `GET /api/omnidrive/image?path=` (CSP `default-src 'none'`),
+  `POST /api/omnidrive/import {path, kind: wallpaper|icon}` → `iconStore.SaveWallpaper` / `SaveUpload`
+  (their own size / type checks). OmniDrive `GET /__wpro_api/v1/image` (token, pictures ≤ 15 MB, no SVG).
+- **Backups:** config `omniDriveBackup {folder, auto}`; `omniDriveBackup.run` (`cmd/server/omnidrive.go`) exports
+  like `/api/backup/export`, POSTs to OmniDrive `v1/homeos_backup?folder=` with header `X-HomeOS-Ticket`
+  (signed with the SSO code — the read-only token is never allowed to write). Last result in KV
+  `omnidrive_backup_last` `{at, ok, file, kept, error, lastOk}`. `schedule()` checks every 15 min:
+  `dueBackup` = auto + folder + code, last good ≥ 24 h ago, not within 1 h after a failure.
+  UI: `OmniDriveBackupCard` (folder + daily switch save at once).
+- **Radius:** OmniDrive reads Home OS `--radius-card` (≥ 24 Rounded, ≤ 8 Crisp, else Soft).
+- Fixed on the way: *Your photo* preview was empty after a change (React cleared `background-image`
+  when the `background` shorthand went from a value to undefined) → one `background` shorthand.
+- **Tested (sandbox):** `go test ./...` (`TestDueBackup`, `TestSafeNext`, `TestOmniDriveSSOCode`); OmniDrive's
+  real Python API (`wpro_api.py` from entrypoint.sh) behind a mock nginx + fake Docker socket (`homeos.core: files`)
+  with the real Home OS binary: ticket good / replay / wrong code / expired / too long / bad iss / unsafe next;
+  full redirect chain through `/proxy/` (cookie set, second open reuses the session); Playwright 390×844: Files
+  opens signed in (title File Manager, `data-radius=round`), OmniDrive Security section, Home OS settings card,
+  folder picker → backup file written, wallpaper + icon from Files; OmniDrive `vendor_smoke_test.py` passed.
+- **Not tested:** real nginx / Docker image of OmniDrive 1.1.13 (CI builds it), iPhone Safari, Cloudflare
+  Access in front, non-root OmniDrive (`ROOT_ACCESS=false`: backup files are chowned to PUID:PGID, `test -w`
+  as that user), large photo libraries in the picker.
 
 ## ⏭️ Next version (0.9.4 / 0.10.0) — open items (written 2026-12-05 after 0.9.2)
 
@@ -151,8 +186,8 @@ Release rules unchanged: Home OS = CHANGELOG section + `chore: release x.y.z` + 
 - *Directly* mode (no relay) never tried on a phone.
 
 ### C. Left over from earlier versions (unchanged)
-- Files app: SSO Home OS → OmniDrive, file picker for wallpapers / icons, Home OS backups into OmniDrive
-  (check the OmniDrive branch state first; OmniDrive 1.1.1 has the embed back button).
+- ~~Files app: SSO Home OS → OmniDrive, file picker for wallpapers / icons, Home OS backups into OmniDrive~~
+  (done 2026-12-05, see "Files ↔ Home OS"). Ask the owner to try them on the iPhone.
 - In-app bottom bars (Clock / Weather / Calendar) vs the lowered home nav bar — ask the owner.
 - Ideas: Web Push when a timer ends, precipitation map in Weather, drag a widget to another page, drag
   apps into the dock, more widgets (per-container CPU / RAM, network, uptime, bookmarks), Calendar week /

@@ -52,3 +52,21 @@ func TestStatusAndList(t *testing.T) {
 		t.Fatal("relative path accepted")
 	}
 }
+
+func TestSafeNext(t *testing.T) {
+	cases := map[string]string{
+		"/media/My%20Movies/": "/media/My%20Movies/",
+		"/":                   "/",
+		"":                    "/",
+		"//evil.com/":         "/",
+		"https://evil.com/":   "/",
+		"/__wpro_api/exec":    "/",
+		"/a\\b":               "/",
+		"/a\nb":               "/",
+	}
+	for in, want := range cases {
+		if got := SafeNext(in); got != want {
+			t.Errorf("SafeNext(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

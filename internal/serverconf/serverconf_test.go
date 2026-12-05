@@ -80,3 +80,20 @@ func TestHomeAssistantRelayConfig(t *testing.T) {
 		t.Fatal("relay address without scheme accepted")
 	}
 }
+
+func TestOmniDriveSSOCode(t *testing.T) {
+	c := Config{OmniDriveSSOCode: " hos_abcdefghijklmnopqrstuvwxyz "}
+	if err := Normalize(&c); err != nil || c.OmniDriveSSOCode != "hos_abcdefghijklmnopqrstuvwxyz" {
+		t.Fatalf("good code: %v %q", err, c.OmniDriveSSOCode)
+	}
+	pub := c.Public()
+	if _, leak := pub["omniDriveSsoCode"]; leak || pub["omniDriveSsoCodeSet"] != true {
+		t.Fatalf("public config leaks or misses the code flag: %v", pub)
+	}
+	for _, bad := range []string{"odp_abcdefghijklmnopqrstuvwxyz", "hos_short", "hos_abc defghijklmnopqrstuvwxyz"} {
+		c := Config{OmniDriveSSOCode: bad}
+		if err := Normalize(&c); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, Loader2, Plus, Power, Send, Trash2 } from 'lucide-react';
 import { loadAppManager } from './AppManagerUI';
 import { fmtBytes, loadOmniDrive } from './OmniDriveUI';
+import FilesPicker from './FilesPicker';
 import { HaSteps, checkHomeAssistant, haLogins, haMixedContent, haRelayLanDefault } from './HomeAssistantUI';
 
 // Server-side settings (stored by the backend, saved immediately — not part of
@@ -263,6 +264,7 @@ export function OmniDriveCard({ server, accent, isLight, t }) {
   const s = useStyles(isLight);
   const [value, setValue] = useState('');
   const [token, setToken] = useState('');
+  const [ssoCode, setSsoCode] = useState('');
   const [state, run] = useSaver(server, t);
   const [status, setStatus] = useState(null);
   const [checking, setChecking] = useState(false);
@@ -317,6 +319,23 @@ export function OmniDriveCard({ server, accent, isLight, t }) {
         />
         <span className={`block text-[12.5px] mt-1 ${s.muted}`}>{t.odTokenHelp}</span>
       </label>
+      <label className="block">
+        <span className={`block text-[13px] mb-1 ${s.muted}`}>{t.odSsoCode}</span>
+        <input
+          className={s.field}
+          type="password"
+          value={ssoCode}
+          onChange={(e) => setSsoCode(e.target.value)}
+          placeholder={server.conf.omniDriveSsoCodeSet ? t.amSsoCodeSaved : 'hos_…'}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          autoComplete="off"
+          aria-label={t.odSsoCode}
+          data-od-sso
+        />
+        <span className={`block text-[12.5px] mt-1 ${s.muted}`}>{t.odSsoCodeHelp}</span>
+      </label>
       {status && (status.configured || tokenSet) && (
         <p className="text-[13px] leading-snug" style={{ color: status.ok ? 'var(--ok)' : 'var(--warn)' }} data-od-status>
           {status.ok ? t.odConnected.replace('{v}', status.version || '?').replace('{used}', fmtBytes(status.used, t.langCode)).replace('{total}', fmtBytes(status.total, t.langCode)) : status.error}
@@ -327,8 +346,9 @@ export function OmniDriveCard({ server, accent, isLight, t }) {
         accent={accent}
         t={t}
         onSave={() =>
-          run({ ...server.conf, omniDriveUrl: value, omniDriveToken: token }, () => {
+          run({ ...server.conf, omniDriveUrl: value, omniDriveToken: token, omniDriveSsoCode: ssoCode }, () => {
             setToken('');
+            setSsoCode('');
             check();
           })
         }
@@ -349,9 +369,102 @@ export function OmniDriveCard({ server, accent, isLight, t }) {
                 {t.amRemoveToken}
               </button>
             )}
+            {server.conf.omniDriveSsoCodeSet && (
+              <button className={s.ghost} style={{ color: 'var(--bad)' }} onClick={() => run({ ...server.conf, omniDriveUrl: value, clearOmniDriveSsoCode: true })}>
+                {t.amRemoveSso}
+              </button>
+            )}
           </>
         }
       />
+    </div>
+  );
+}
+
+// Home OS settings backups saved into an OmniDrive folder (signed with the sign-in code; the
+// read-only API token can never write). Folder and the daily switch save at once.
+export function OmniDriveBackupCard({ server, accent, isLight, t, Toggle }) {
+  const s = useStyles(isLight);
+  const [state, run] = useSaver(server, t);
+  const [last, setLast] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
+  useEffect(() => {
+    fetch('/api/omnidrive/backup')
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setLast)
+      .catch(() => {});
+  }, []);
+  if (!server.conf) return null;
+  const bk = server.conf.omniDriveBackup || { folder: '', auto: false };
+  const ready = server.conf.omniDriveSsoCodeSet && server.conf.omniDriveTokenSet;
+  const save = (next) => run({ ...server.conf, omniDriveBackup: { ...bk, ...next } });
+  const backupNow = async () => {
+    setBusy(true);
+    const r = await fetch('/api/omnidrive/backup', { method: 'POST' }).catch(() => null);
+    const d = r ? await r.json().catch(() => null) : null;
+    setLast(d || { error: t.saveFailed });
+    setBusy(false);
+  };
+  const when = (ms) => new Date(ms).toLocaleString(t.langCode === 'vi' ? 'vi-VN' : 'en-US', { dateStyle: 'short', timeStyle: 'short' });
+  return (
+    <div className={s.card} data-od-backup>
+      <div>
+        <div className="text-[15px] font-medium">{t.odBackupTitle}</div>
+        <p className={`text-[13px] mt-0.5 ${s.muted}`}>{t.odBackupHelp}</p>
+      </div>
+      <div>
+        <span className={`block text-[13px] mb-1 ${s.muted}`}>{t.odBackupFolder}</span>
+        <div className="flex items-center gap-2">
+          <div className={`${s.field} truncate`} data-od-backup-folder>
+            {bk.folder || <span className={s.muted}>{t.odBackupNone}</span>}
+          </div>
+          <button className={`${s.ghost} shrink-0`} onClick={() => setPicking(true)} disabled={!server.conf.omniDriveTokenSet}>
+            {t.odBackupChoose}
+          </button>
+        </div>
+      </div>
+      {Toggle && bk.folder && (
+        <Toggle label={t.odBackupAuto} checked={!!bk.auto} onToggle={() => save({ auto: !bk.auto })} />
+      )}
+      {last && (last.at || last.error) ? (
+        <p className="text-[13px] leading-snug" style={{ color: last.ok ? 'var(--ok)' : 'var(--warn)' }} data-od-backup-status>
+          {last.ok
+            ? `${t.odBackupDone.replace('{file}', last.file)} · ${when(last.at)}`
+            : `${t.odBackupFailed.replace('{error}', last.error)}${last.lastOk ? ` · ${t.odBackupLast.replace('{time}', when(last.lastOk))}` : ''}`}
+        </p>
+      ) : null}
+      {state.msg && !state.ok && (
+        <p className="text-[13px]" style={{ color: 'var(--bad)' }}>
+          {state.msg}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button
+          className="h-10 px-4 r-control text-[14px] font-semibold text-white flex items-center gap-1.5 disabled:opacity-40"
+          style={{ backgroundColor: accent }}
+          onClick={backupNow}
+          disabled={busy || !bk.folder || !ready}
+          data-od-backup-now
+        >
+          {busy && <Loader2 size={14} className="animate-spin" />}
+          {t.odBackupNow}
+        </button>
+      </div>
+      {picking && (
+        <FilesPicker
+          mode="folder"
+          start={bk.folder || '/'}
+          onPick={(folder) => {
+            setPicking(false);
+            return save({ folder });
+          }}
+          onClose={() => setPicking(false)}
+          t={t}
+          isLight={isLight}
+          accent={accent}
+        />
+      )}
     </div>
   );
 }

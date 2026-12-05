@@ -2,6 +2,7 @@ package main
 
 import (
 	"testing"
+	"time"
 
 	"github.com/boystyle2010/home-os/internal/db"
 	"github.com/boystyle2010/home-os/internal/docker"
@@ -91,5 +92,30 @@ func TestWithHomeAssistant(t *testing.T) {
 	out = withHomeAssistant([]db.App{apps[0], saved[haAppID]}, serverconf.HomeAssistant{URL: on.URL}, save, remove)
 	if len(out) != 1 || removed != haAppID {
 		t.Fatalf("disable: %+v %q", out, removed)
+	}
+}
+
+func TestDueBackup(t *testing.T) {
+	now := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	on := serverconf.Config{OmniDriveSSOCode: "hos_x", OmniDriveBackup: serverconf.OmniDriveBackup{Folder: "/Backups", Auto: true}}
+	ms := func(d time.Duration) int64 { return now.Add(-d).UnixMilli() }
+	cases := []struct {
+		name string
+		c    serverconf.Config
+		last backupResult
+		want bool
+	}{
+		{"never backed up", on, backupResult{}, true},
+		{"auto off", serverconf.Config{OmniDriveSSOCode: "hos_x", OmniDriveBackup: serverconf.OmniDriveBackup{Folder: "/B"}}, backupResult{}, false},
+		{"no code", serverconf.Config{OmniDriveBackup: on.OmniDriveBackup}, backupResult{}, false},
+		{"done 2h ago", on, backupResult{At: ms(2 * time.Hour), OK: true, LastOK: ms(2 * time.Hour)}, false},
+		{"done 25h ago", on, backupResult{At: ms(25 * time.Hour), OK: true, LastOK: ms(25 * time.Hour)}, true},
+		{"failed 10 min ago", on, backupResult{At: ms(10 * time.Minute), LastOK: ms(30 * time.Hour)}, false},
+		{"failed 2h ago", on, backupResult{At: ms(2 * time.Hour), LastOK: ms(30 * time.Hour)}, true},
+	}
+	for _, c := range cases {
+		if got := dueBackup(c.c, c.last, now); got != c.want {
+			t.Errorf("%s: got %v", c.name, got)
+		}
 	}
 }

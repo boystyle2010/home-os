@@ -208,6 +208,7 @@ func main() {
 			ClearAppManagerToken bool `json:"clearAppManagerToken"`
 			ClearOmniDriveToken  bool `json:"clearOmniDriveToken"`
 			ClearAppManagerSSO   bool `json:"clearAppManagerSsoCode"`
+			ClearOmniDriveSSO    bool `json:"clearOmniDriveSsoCode"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid json")
@@ -224,6 +225,11 @@ func main() {
 			body.AppManagerSSOCode = ""
 		} else if body.AppManagerSSOCode == "" {
 			body.AppManagerSSOCode = serverConf.Get().AppManagerSSOCode
+		}
+		if in.ClearOmniDriveSSO {
+			body.OmniDriveSSOCode = ""
+		} else if body.OmniDriveSSOCode == "" {
+			body.OmniDriveSSOCode = serverConf.Get().OmniDriveSSOCode
 		}
 		if in.ClearOmniDriveToken {
 			body.OmniDriveToken = ""
@@ -530,6 +536,34 @@ func main() {
 		http.Redirect(w, r, target, http.StatusFound)
 	}))
 
+	// Opens OmniDrive Pro (core Files app) through the proxy, signed in with a one-time ticket
+	// when the OmniDrive sign-in code is set (same ticket format as AppManager); the ticket only
+	// ever goes to the core Files app.
+	mux.HandleFunc("GET /api/omnidrive/sso", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		id := r.URL.Query().Get("app")
+		apps, _ := buildApps(r.Context())
+		found := false
+		for _, a := range apps {
+			if a.ID == id && a.Core == "files" {
+				found = true
+				break
+			}
+		}
+		if !found {
+			writeError(w, http.StatusNotFound, "OmniDrive is not on this Home OS")
+			return
+		}
+		next := omnidrive.SafeNext(r.URL.Query().Get("next"))
+		target := "/proxy/" + url.PathEscape(id) + next
+		if code := serverConf.Get().OmniDriveSSOCode; code != "" {
+			q := url.Values{"ticket": {appmanager.SignTicket(code, "homeos", time.Now())}, "next": {next}}
+			target = "/proxy/" + url.PathEscape(id) + "/__wpro_api/homeos_sso?" + q.Encode()
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		http.Redirect(w, r, target, http.StatusFound)
+	}))
+
 	// 3b. OmniDrive Pro (core "Files" app): storage widget and folder lists (read-only token).
 	// Home Assistant relay (own port): forwards to Home Assistant's LAN address for the
 	// Home OS frame, only with a one-time ticket from Home OS (see internal/harelay).
@@ -561,7 +595,7 @@ func main() {
 		}()
 	}
 	registerHomeAssistant(mux, authMgr.Protect, func() serverconf.HomeAssistant { return serverConf.Get().HomeAssistant }, haRelay, haPort)
-	registerOmniDrive(mux, authMgr.Protect, odClient, func(ctx context.Context) string {
+	odBase := func(ctx context.Context) string {
 		if u := serverConf.Get().OmniDriveURL; u != "" {
 			return u
 		}
@@ -572,7 +606,22 @@ func main() {
 			}
 		}
 		return ""
-	}, func() string { return serverConf.Get().OmniDriveToken })
+	}
+	registerOmniDrive(mux, authMgr.Protect, odClient, odBase, func() string { return serverConf.Get().OmniDriveToken })
+	odBackup := &omniDriveBackup{
+		od: odClient, base: odBase, conf: serverConf.Get,
+		export: func() ([]byte, error) {
+			p, err := db.ExportBackup(database, config.Version)
+			if err != nil {
+				return nil, err
+			}
+			return json.Marshal(p)
+		},
+		loadLast: func() string { v, _ := db.GetKV(database, "omnidrive_backup_last"); return v },
+		saveLast: func(v string) { _ = db.SetKV(database, "omnidrive_backup_last", v) },
+	}
+	registerOmniDriveFiles(mux, authMgr.Protect, odClient, odBase, func() string { return serverConf.Get().OmniDriveToken }, iconStore, odBackup)
+	go odBackup.schedule(context.Background())
 
 	// 3c. Weather (Open-Meteo through the server, cached) for the widgets and the Weather app.
 	weatherSvc := weather.New()

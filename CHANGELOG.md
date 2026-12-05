@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Single sign-on Home OS → Files (OmniDrive Pro):** Settings → OmniDrive Pro → *Sign-in code* (`hos_…`, made in OmniDrive → Security → Sign-in from Home OS; needs OmniDrive Pro 1.1.13+). With a code, the Files app opens already signed in: Home OS signs a one-time ticket (HMAC-SHA256, valid 60 s) and opens `/api/omnidrive/sso` → OmniDrive's `/__wpro_api/homeos_sso`, the same way as AppManager. The code never reaches the browser; without it Files opens as before.
+- **Pick a wallpaper or app icon from Files:** *From Files* next to *Choose a photo…* (Wallpaper) and *Upload image* (app icon) browses OmniDrive folders with thumbnails and copies the picture into Home OS like an upload (`/api/omnidrive/image`, `POST /api/omnidrive/import`, read-only token, JPEG / PNG / WebP / GIF / AVIF, never SVG).
+- **Back up to Files:** Settings → OmniDrive Pro → *Back up to Files*: choose an OmniDrive folder, *Back up now* and an optional daily backup (`home-os-backup-YYYYMMDD-HHMMSS.json`, OmniDrive keeps the newest 10; retried an hour after a failure). Writing uses a ticket signed with the sign-in code, so the API token stays read-only. API: `GET` / `POST /api/omnidrive/backup`.
+
+### Changed
+- Files follows the Home OS corner style (Rounded / Soft / Crisp) as well as the accent, light / dark and glass (OmniDrive Pro 1.1.13+).
+
+### Fixed
+- Settings → Wallpaper: the preview of *Your photo* stayed empty after choosing a new photo.
+
 ### Changed
 - Settings: redesigned unsaved-changes bar — a floating liquid-glass capsule with a change count, round Undo and an accent Save button; the change list shows old → new values (colour names with swatches) and can undo a single change.
 

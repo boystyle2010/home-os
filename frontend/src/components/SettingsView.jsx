@@ -37,7 +37,9 @@ import { translations } from '../i18n';
 import { clearAppCache } from '../appCache';
 import AppIcon from './AppIcon';
 import { NavPreview } from './QuickNav';
-import { AppManagerCard, HomeAssistantCard, OmniDriveCard, LanIpCard, NotificationsPage, WakeOnLanPage, useServerConfig } from './ServerSettings';
+import FilesPicker from './FilesPicker';
+import { useOmniDrive } from './OmniDriveUI';
+import { AppManagerCard, HomeAssistantCard, OmniDriveBackupCard, OmniDriveCard, LanIpCard, NotificationsPage, WakeOnLanPage, useServerConfig } from './ServerSettings';
 import ClockWidget from './ClockWidget';
 import ProBadge from './ProBadge';
 import WeatherSettings from './WeatherSettings';
@@ -1004,6 +1006,9 @@ export default function SettingsView({
 
           {page === 'appmanager' && <AppManagerCard server={server} accent={accent} isLight={isLight} t={t} />}
           {page === 'omnidrive' && <OmniDriveCard server={server} accent={accent} isLight={isLight} t={t} />}
+          {page === 'omnidrive' && (
+            <OmniDriveBackupCard server={server} accent={accent} isLight={isLight} t={t} Toggle={(p) => <InlineToggle {...p} accent={accent} />} />
+          )}
           {page === 'homeassistant' && (
             <HomeAssistantCard server={server} accent={accent} isLight={isLight} t={t} onSaved={onRefreshAll} Toggle={(p) => <InlineToggle {...p} accent={accent} />} />
           )}
@@ -1636,6 +1641,8 @@ function InlineToggle({ label, checked, onToggle, accent }) {
 function PhotoWallpaper({ draft, update, t, isLight, accent, muted, selectedStyle }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [picking, setPicking] = useState(false);
+  const od = useOmniDrive();
   const active = draft.wallpaper === 'custom' && draft.customWallpaper;
   const src = draft.customWallpaper ? `/api/icons/file/${encodeURIComponent(draft.customWallpaper.slice(4))}` : null;
 
@@ -1655,6 +1662,25 @@ function PhotoWallpaper({ draft, update, t, isLight, accent, muted, selectedStyl
     }
   };
 
+  // A photo from OmniDrive (core Files app), copied into Home OS like an upload.
+  const fromFiles = async (path) => {
+    setError('');
+    try {
+      const res = await fetch('/api/omnidrive/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path, kind: 'wallpaper' }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error);
+      update({ wallpaper: 'custom', customWallpaper: d.image });
+    } catch (e) {
+      setError(e.message || t.fromFilesFailed);
+    } finally {
+      setPicking(false);
+    }
+  };
+
   return (
     <div className="space-y-2.5 pt-1">
       <div className="flex items-center gap-3">
@@ -1663,8 +1689,8 @@ function PhotoWallpaper({ draft, update, t, isLight, accent, muted, selectedStyl
           aria-pressed={!!active}
           className="w-[72px] h-14 r-tile border shrink-0 bg-cover bg-center"
           style={{
-            backgroundImage: src ? `url("${src}")` : undefined,
-            background: src ? undefined : isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.06)',
+            // one shorthand only: React clears background-image when a removed "background" is unset
+            background: src ? `center / cover no-repeat url("${src}")` : isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.06)',
             borderColor: isLight ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.12)',
             ...selectedStyle(!!active),
           }}
@@ -1676,6 +1702,12 @@ function PhotoWallpaper({ draft, update, t, isLight, accent, muted, selectedStyl
             {busy ? t.saving : draft.customWallpaper ? t.photoChange : t.photoChoose}
             <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
           </label>
+          {od?.ok && (
+            <button type="button" onClick={() => setPicking(true)} className="ml-4 text-[14px] font-medium" style={{ color: accent }} data-wallpaper-from-files>
+              {t.fromFiles}
+            </button>
+          )}
+          {picking && <FilesPicker mode="image" onPick={fromFiles} onClose={() => setPicking(false)} t={t} isLight={isLight} accent={accent} />}
         </div>
       </div>
       {error && <p className="text-[13px]" style={{ color: 'var(--bad)' }}>{error}</p>}

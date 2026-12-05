@@ -6,6 +6,8 @@ Hand-off notes for the next work session (state, release steps, rules, 0.7 plan)
 
 ## Next release (0.9.3 / 0.10.0)
 
+- Done on `main` (Unreleased): single sign-on Home OS → Files (OmniDrive), wallpaper / icon picker from Files, Home OS backups into an OmniDrive folder (daily), Files follows the Home OS corner style. Needs OmniDrive Pro 1.1.13.
+
 - Open items after 0.9.2 — iPhone checks of the Home Assistant fixes (remembered sign-in, no light flash, glass back button), relay hardening (encrypt remembered HA tokens, "forget" in Settings), leftovers from 0.8.0 (OmniDrive SSO / file picker / backups, more widgets): [`docs/DEV_NOTES.md` → Next version](docs/DEV_NOTES.md).
 
 ## Released in 0.9.1 – 0.9.2

@@ -5,6 +5,7 @@
 package omnidrive
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -210,4 +211,112 @@ func (c *Client) Invalidate() {
 	c.mu.Lock()
 	c.cached = nil
 	c.mu.Unlock()
+}
+
+// SafeNext keeps a path inside OmniDrive ("/media/Movies/"): no other host, no API path.
+func SafeNext(next string) string {
+	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.Contains(next, "\\") ||
+		strings.HasPrefix(next, "/__wpro_api") || len(next) > 2048 || strings.ContainsAny(next, "\r\n\t") {
+		return "/"
+	}
+	return next
+}
+
+// Image downloads one picture from OmniDrive (read-only token; OmniDrive only serves
+// JPEG / PNG / WebP / GIF / AVIF up to 15 MB on this route). Used by the wallpaper
+// and icon pickers.
+func (c *Client) Image(ctx context.Context, base, token, path string) ([]byte, string, error) {
+	if base == "" || token == "" {
+		return nil, "", &Error{http.StatusPreconditionFailed, "OmniDrive is not connected (address and API token)"}
+	}
+	if !strings.HasPrefix(path, "/") || len(path) > 2048 {
+		return nil, "", &Error{http.StatusBadRequest, "invalid path"}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(base, "/")+"/__wpro_api/v1/image?path="+url.QueryEscape(path), nil)
+	if err != nil {
+		return nil, "", &Error{http.StatusBadGateway, "invalid OmniDrive address"}
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	res, err := c.http.Do(req)
+	if err != nil {
+		return nil, "", &Error{http.StatusBadGateway, "cannot reach OmniDrive: " + shortErr(err)}
+	}
+	defer res.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(res.Body, 16<<20))
+	if err != nil {
+		return nil, "", &Error{http.StatusBadGateway, "OmniDrive stopped sending the picture"}
+	}
+	if res.StatusCode != http.StatusOK {
+		return nil, "", answerError(res.StatusCode, data, "OmniDrive could not send this picture — update OmniDrive Pro if it is older than 1.1.13")
+	}
+	ct := res.Header.Get("Content-Type")
+	if !strings.HasPrefix(ct, "image/") || strings.Contains(ct, "svg") {
+		return nil, "", &Error{http.StatusBadGateway, "OmniDrive did not send a picture"}
+	}
+	return data, ct, nil
+}
+
+// BackupResult is OmniDrive's answer to a Home OS backup upload.
+type BackupResult struct {
+	File    string `json:"file"`
+	Kept    int    `json:"kept"`
+	Removed int    `json:"removed"`
+}
+
+// Backup saves a Home OS settings backup into an OmniDrive folder. Writing is never done
+// with the read-only token: the request carries a one-time ticket signed with the
+// "Sign-in from Home OS" code (header X-HomeOS-Ticket), which OmniDrive checks.
+func (c *Client) Backup(ctx context.Context, base, ticket, folder string, payload []byte) (*BackupResult, error) {
+	if base == "" {
+		return nil, &Error{http.StatusPreconditionFailed, "OmniDrive address is not set"}
+	}
+	if !strings.HasPrefix(folder, "/") || len(folder) > 2048 {
+		return nil, &Error{http.StatusBadRequest, "choose an OmniDrive folder for the backups"}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+"/__wpro_api/v1/homeos_backup?folder="+url.QueryEscape(folder), bytes.NewReader(payload))
+	if err != nil {
+		return nil, &Error{http.StatusBadGateway, "invalid OmniDrive address"}
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-WPro-CSRF", "1")
+	req.Header.Set("X-HomeOS-Ticket", ticket)
+	res, err := c.http.Do(req)
+	if err != nil {
+		return nil, &Error{http.StatusBadGateway, "cannot reach OmniDrive: " + shortErr(err)}
+	}
+	defer res.Body.Close()
+	data, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if res.StatusCode != http.StatusOK {
+		return nil, answerError(res.StatusCode, data, "OmniDrive refused the backup — update OmniDrive Pro if it is older than 1.1.13")
+	}
+	var out BackupResult
+	if err := json.Unmarshal(data, &out); err != nil || out.File == "" {
+		return nil, &Error{http.StatusBadGateway, "OmniDrive sent an unexpected answer"}
+	}
+	return &out, nil
+}
+
+// answerError turns an OmniDrive error answer into a readable error (never a 401 for the browser).
+func answerError(code int, data []byte, fallback string) error {
+	var d struct {
+		Error string `json:"error"`
+	}
+	msg := fallback
+	if json.Unmarshal(data, &d) == nil && d.Error != "" && d.Error != "Unknown endpoint" {
+		msg = d.Error
+	}
+	switch code {
+	case http.StatusUnauthorized:
+		if msg == fallback {
+			msg = "OmniDrive rejected the API token"
+		}
+		return &Error{http.StatusFailedDependency, msg}
+	case http.StatusForbidden:
+		return &Error{http.StatusForbidden, msg}
+	case http.StatusNotFound:
+		return &Error{http.StatusNotFound, msg}
+	case http.StatusTooManyRequests:
+		return &Error{http.StatusTooManyRequests, "OmniDrive is limiting requests, try again shortly"}
+	}
+	return &Error{http.StatusBadGateway, msg}
 }

@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Globe2, Loader2, Search, Upload } from 'lucide-react';
+import { FolderOpen, Globe2, Loader2, Search, Upload } from 'lucide-react';
 import AppIcon, { GLYPHS, HOS_ICONS } from './AppIcon';
+import FilesPicker from './FilesPicker';
+import { useOmniDrive } from './OmniDriveUI';
 
 // Icon chooser: dashboard-icons library search, the app's own favicon, an
 // uploaded image, or one of the built-in glyphs.
 export default function IconPicker({ value, onChange, appName, appUrl, settings, isLight, t }) {
   const [query, setQuery] = useState(appName || '');
+  const [picking, setPicking] = useState(false);
+  const od = useOmniDrive();
   const [results, setResults] = useState([]);
   const [available, setAvailable] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -77,6 +81,25 @@ export default function IconPicker({ value, onChange, appName, appUrl, settings,
     } finally {
       setBusy('');
       if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  // A picture from OmniDrive (core Files app), copied into Home OS like an upload.
+  const fromFiles = async (path) => {
+    setError('');
+    try {
+      const res = await fetch('/api/omnidrive/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path, kind: 'icon' }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error);
+      onChange(d.icon);
+      setPicking(false);
+    } catch (e) {
+      setError(e.message || t.fromFilesFailed);
+      setPicking(false);
     }
   };
 
@@ -181,7 +204,16 @@ export default function IconPicker({ value, onChange, appName, appUrl, settings,
           className="hidden"
           onChange={(e) => upload(e.target.files?.[0])}
         />
+        {od?.ok && (
+          <button type="button" onClick={() => setPicking(true)} disabled={!!busy} className={chip} data-icon-from-files>
+            <FolderOpen size={15} />
+            {t.fromFiles}
+          </button>
+        )}
       </div>
+      {picking && (
+        <FilesPicker mode="image" onPick={fromFiles} onClose={() => setPicking(false)} t={t} isLight={isLight} accent={settings.accent} />
+      )}
       {error && (
         <p className="text-[13px]" style={{ color: 'var(--bad)' }}>
           {error}
