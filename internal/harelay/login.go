@@ -309,6 +309,11 @@ var themeStyle = map[string]string{
 
 const restoreTag = `<script src="` + PathPrefix + `restore.js"></script>`
 
+// noScrollbarStyle hides the scrollbars of Home Assistant's page inside Home OS (iOS draws the
+// framed page's scrollbar fixed at the right edge; Home OS hides its own the same way). It only
+// reaches the page and Home Assistant's light DOM, not scrollers inside its shadow roots.
+const noScrollbarStyle = `<style>html,body{scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0}</style>`
+
 // injectRestore adds the restore script at the top of Home Assistant's HTML pages, so it
 // runs before Home Assistant's own scripts read the tokens.
 func (r *Relay) injectRestore(req *http.Request, resp *http.Response) {
@@ -329,7 +334,7 @@ func (r *Relay) injectRestore(req *http.Request, resp *http.Response) {
 		return
 	}
 	i += len("<head>")
-	tag := themeStyle[theme] + restoreTag
+	tag := themeStyle[theme] + noScrollbarStyle + restoreTag
 	out := make([]byte, 0, len(body)+len(tag))
 	out = append(append(append(out, body[:i]...), tag...), body[i:]...)
 	resp.Body = io.NopCloser(bytes.NewReader(out))

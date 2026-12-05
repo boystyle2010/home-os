@@ -86,7 +86,7 @@ func TestRememberLogin(t *testing.T) {
 		t.Fatalf("not remembered: %q", saved)
 	}
 	_, page := do("GET", "/", nil, true)
-	if !strings.Contains(page, `<head><script src="/__homeos/restore.js"></script><title>`) {
+	if !strings.Contains(page, "<head>"+noScrollbarStyle+`<script src="/__homeos/restore.js"></script><title>`) {
 		t.Fatalf("restore script not added: %s", page)
 	}
 	if _, js := do("GET", PathPrefix+"restore.js", nil, true); !strings.Contains(js, `"rt-c1"`) || !strings.Contains(js, "__tokenCache") {

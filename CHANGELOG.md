@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Home Assistant inside Home OS: the page's scrollbar is hidden (iOS drew it fixed at the right edge), like Home OS's own screens; AppManager Pro and OmniDrive Pro hide theirs the same way.
+
 ## [0.10.0] - 2026-12-05
 
 ### Added
