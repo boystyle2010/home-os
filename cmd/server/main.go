@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -546,6 +547,7 @@ func main() {
 	haRelay.SetLoginStore(&harelay.LoginStore{
 		Load: func() string { v, _ := db.GetKV(database, "ha_relay_logins"); return v },
 		Save: func(v string) error { return db.SetKV(database, "ha_relay_logins", v) },
+		Key:  harelay.LoadKeyFile(filepath.Join(cfg.DataDir, "ha-relay.key")),
 	})
 	haPort := ""
 	if p := strings.TrimSpace(cfg.HAPort); p != "" && p != "0" && p != "off" {

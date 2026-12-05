@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Settings → Home Assistant → Remembered sign-ins:** lists each address Home Assistant is remembered for (LAN / https) with the time it was saved, and a *Forget* / *Forget all* button. API: `GET /api/homeassistant/logins`, `POST /api/homeassistant/logins/forget` (no tokens are ever returned).
+
+### Security
+- **Remembered Home Assistant sign-ins are encrypted:** the refresh tokens kept by the relay are sealed with AES-256-GCM using a key in `ha-relay.key` next to the database (created on first start, mode 0600), so a copy of the database alone no longer reveals them. Sign-ins saved by 0.9.1 / 0.9.2 are still read and get encrypted on the next change.
+
 ## [0.9.2] - 2026-12-05
 
 ### Fixed

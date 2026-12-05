@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, Loader2, Plus, Power, Send, Trash2 } from 'lucide-react';
 import { loadAppManager } from './AppManagerUI';
 import { fmtBytes, loadOmniDrive } from './OmniDriveUI';
-import { HaSteps, checkHomeAssistant, haMixedContent, haRelayLanDefault } from './HomeAssistantUI';
+import { HaSteps, checkHomeAssistant, haLogins, haMixedContent, haRelayLanDefault } from './HomeAssistantUI';
 
 // Server-side settings (stored by the backend, saved immediately — not part of
 // the UI draft / Save bar): LAN IP, notifications, Wake-on-LAN, AppManager.
@@ -588,6 +588,57 @@ export function WakeOnLanPage({ server, accent, isLight, t }) {
   );
 }
 
+// "Remembered sign-ins": one row per address Home Assistant was signed in on, with Forget.
+function HaRememberedLogins({ t, s, isLight }) {
+  const [list, setList] = useState(null);
+  const [busy, setBusy] = useState('');
+  useEffect(() => {
+    haLogins().then(setList);
+  }, []);
+  if (!list) return null;
+  const forget = async (addr) => {
+    setBusy(addr === true ? '*' : addr);
+    const next = await haLogins(addr);
+    if (next) setList(next);
+    setBusy('');
+  };
+  const when = (sec) => new Date(sec * 1000).toLocaleString(t.haDateLocale, { dateStyle: 'medium', timeStyle: 'short' });
+  return (
+    <div className={`rounded-2xl px-3 py-2.5 ${isLight ? 'bg-slate-900/[0.04]' : 'bg-white/[0.05]'}`} data-ha-logins>
+      <div className="flex items-center gap-2">
+        <div className="text-[13px] font-medium flex-1">{t.haLogins}</div>
+        {list.length > 1 && (
+          <button className="text-[13px] font-medium" style={{ color: 'var(--danger, #ef4444)' }} disabled={!!busy} onClick={() => forget(true)} data-ha-forget-all>
+            {t.haForgetAll}
+          </button>
+        )}
+      </div>
+      {list.length === 0 ? (
+        <p className={`text-[12.5px] mt-1 ${s.muted}`}>{t.haLoginsNone}</p>
+      ) : (
+        list.map((l) => (
+          <div key={l.address} className="flex items-center gap-2 mt-2">
+            <div className="min-w-0 flex-1">
+              <div className="text-[13px] truncate">{l.address.replace(/\/$/, '')}</div>
+              <div className={`text-[12px] ${s.muted}`}>{t.haLoginSaved.replace('{when}', when(l.saved))}</div>
+            </div>
+            <button
+              className={`h-8 px-3 rounded-full text-[13px] font-medium inline-flex items-center gap-1.5 ${isLight ? 'bg-slate-900/[0.06]' : 'bg-white/[0.08]'}`}
+              style={{ color: 'var(--danger, #ef4444)' }}
+              disabled={!!busy}
+              onClick={() => forget(l.address)}
+              data-ha-forget={l.address}
+            >
+              {busy === l.address ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+              {t.haForget}
+            </button>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
 export function HomeAssistantCard({ server, accent, isLight, t, Toggle, onSaved }) {
   const s = useStyles(isLight);
   const [f, setF] = useState(null);
@@ -690,6 +741,7 @@ export function HomeAssistantCard({ server, accent, isLight, t, Toggle, onSaved 
             <p className={`text-[12.5px] ${s.muted}`} data-ha-remember-help>
               {f.relayRemember ? t.haRelayRememberHelp : t.haRelayRememberOff}
             </p>
+            {f.relayRemember && server.conf.homeAssistant?.relayRemember !== false && <HaRememberedLogins t={t} s={s} isLight={isLight} />}
           </>
         )}
         {mixed && (

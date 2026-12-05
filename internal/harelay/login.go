@@ -18,18 +18,82 @@ package harelay
 import (
 	"bytes"
 	"compress/gzip"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
+	"os"
+	"sort"
 	"strconv"
 	"strings"
 )
 
 // LoginStore keeps the remembered sign-ins (JSON) on the Home OS server.
+// With a 32-byte Key the JSON is sealed with AES-256-GCM ("v1:" + base64(nonce|data)),
+// so the Home Assistant refresh tokens are not readable from the database alone.
+// Plain JSON saved by older versions is still read (and sealed on the next save).
 type LoginStore struct {
 	Load func() string
 	Save func(string) error
+	Key  []byte
+}
+
+const sealPrefix = "v1:"
+
+func (s *LoginStore) aead() cipher.AEAD {
+	if len(s.Key) != 32 {
+		return nil
+	}
+	b, err := aes.NewCipher(s.Key)
+	if err != nil {
+		return nil
+	}
+	g, err := cipher.NewGCM(b)
+	if err != nil {
+		return nil
+	}
+	return g
+}
+
+// open returns the stored JSON ("" when empty or not readable with this key).
+func (s *LoginStore) open(raw string) string {
+	if !strings.HasPrefix(raw, sealPrefix) {
+		return raw
+	}
+	g := s.aead()
+	data, err := base64.StdEncoding.DecodeString(raw[len(sealPrefix):])
+	if g == nil || err != nil || len(data) < g.NonceSize() {
+		return ""
+	}
+	plain, err := g.Open(nil, data[:g.NonceSize()], data[g.NonceSize():], []byte("ha_relay_logins"))
+	if err != nil {
+		return ""
+	}
+	return string(plain)
+}
+
+func (s *LoginStore) seal(plain string) string {
+	g := s.aead()
+	if g == nil || plain == "" {
+		return plain
+	}
+	nonce := make([]byte, g.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return ""
+	}
+	out := g.Seal(nonce, nonce, []byte(plain), []byte("ha_relay_logins"))
+	return sealPrefix + base64.StdEncoding.EncodeToString(out)
+}
+
+// LoginInfo describes one remembered sign-in, without its token.
+type LoginInfo struct {
+	Address string `json:"address"`
+	Saved   int64  `json:"saved"`
 }
 
 // savedLogin is one Home Assistant sign-in, per relay address (Home Assistant binds a
@@ -58,7 +122,7 @@ func (r *Relay) logins() (*LoginStore, map[string]savedLogin) {
 		return nil, nil
 	}
 	m := map[string]savedLogin{}
-	if raw := s.Load(); raw != "" {
+	if raw := s.open(s.Load()); raw != "" {
 		_ = json.Unmarshal([]byte(raw), &m)
 	}
 	return s, m
@@ -71,8 +135,12 @@ func (r *Relay) updateLogins(fn func(map[string]savedLogin) bool) {
 	if s == nil || !fn(m) {
 		return
 	}
-	b, _ := json.Marshal(m)
-	_ = s.Save(string(b))
+	plain := ""
+	if len(m) > 0 {
+		b, _ := json.Marshal(m)
+		plain = string(b)
+	}
+	_ = s.Save(s.seal(plain))
 }
 
 // ForgetLogins drops every remembered Home Assistant sign-in.
@@ -86,6 +154,30 @@ func (r *Relay) ForgetLogins() {
 	if s != nil && s.Load() != "" {
 		_ = s.Save("")
 	}
+}
+
+// ForgetLogin drops the sign-in remembered for one address; false when there was none.
+func (r *Relay) ForgetLogin(address string) bool {
+	found := false
+	r.updateLogins(func(m map[string]savedLogin) bool {
+		if _, ok := m[address]; ok {
+			delete(m, address)
+			found = true
+		}
+		return found
+	})
+	return found
+}
+
+// Logins lists the remembered sign-ins (address = Home Assistant client_id), newest first.
+func (r *Relay) Logins() []LoginInfo {
+	_, m := r.logins()
+	out := make([]LoginInfo, 0, len(m))
+	for k, v := range m {
+		out = append(out, LoginInfo{Address: k, Saved: v.Saved})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Saved > out[j].Saved })
+	return out
 }
 
 // HasLogin tells whether a Home Assistant sign-in is remembered.
@@ -269,4 +361,25 @@ func (r *Relay) restoreScript(w http.ResponseWriter, req *http.Request) {
 	// "</" can't appear in JSON output from encoding/json (< is escaped), so this is safe
 	// even if the script were inlined.
 	_, _ = w.Write([]byte(`(function(){try{var all=` + string(b) + `;var o=location.origin,t=all[o+"/"];if(!t)return;var has=null;try{has=localStorage.getItem("hassTokens")}catch(e){}if(has){try{if(JSON.parse(has).hassUrl===o)return}catch(e){}}var d={access_token:"",token_type:"Bearer",expires_in:0,expires:0,refresh_token:t,hassUrl:o,clientId:o+"/"};window.__tokenCache={tokens:d,writeEnabled:true};try{localStorage.setItem("hassTokens",JSON.stringify(d))}catch(e){}}catch(e){}})();`))
+}
+
+// LoadKeyFile reads the 32-byte key that seals the remembered sign-ins, creating it
+// (mode 0600) when missing. It lives next to the database, not in it. nil = no sealing.
+func LoadKeyFile(path string) []byte {
+	if b, err := os.ReadFile(path); err == nil {
+		if k, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(b))); err == nil && len(k) == 32 {
+			return k
+		}
+		log.Printf("ha relay key %s: unreadable, remembered Home Assistant sign-ins are not sealed", path)
+		return nil
+	}
+	k := make([]byte, 32)
+	if _, err := rand.Read(k); err != nil {
+		return nil
+	}
+	if err := os.WriteFile(path, []byte(base64.StdEncoding.EncodeToString(k)+"\n"), 0o600); err != nil {
+		log.Printf("ha relay key: %v", err)
+		return nil
+	}
+	return k
 }

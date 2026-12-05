@@ -180,3 +180,54 @@ func TestThemeFirstPaint(t *testing.T) {
 		t.Fatalf("restore script: %s", js)
 	}
 }
+
+func TestSealedLogins(t *testing.T) {
+	saved := `{"http://a:8124/":{"refresh_token":"old-plain","saved":5}}` // stored by 0.9.1 / 0.9.2
+	key := make([]byte, 32)
+	for i := range key {
+		key[i] = byte(i)
+	}
+	r := New([]byte("secret-for-tests"), func() Config { return Config{Enabled: true, Target: "http://ha", Remember: true} })
+	store := &LoginStore{Load: func() string { return saved }, Save: func(v string) error { saved = v; return nil }, Key: key}
+	r.SetLoginStore(store)
+
+	// plain JSON from older versions is still read
+	if l := r.Logins(); len(l) != 1 || l[0].Address != "http://a:8124/" {
+		t.Fatalf("legacy logins = %+v", l)
+	}
+	// the next save seals it: no token in the stored text
+	r.updateLogins(func(m map[string]savedLogin) bool {
+		m["https://b/"] = savedLogin{RefreshToken: "secret-rt", Saved: 9}
+		return true
+	})
+	if !strings.HasPrefix(saved, sealPrefix) || strings.Contains(saved, "secret-rt") || strings.Contains(saved, "old-plain") {
+		t.Fatalf("not sealed: %q", saved)
+	}
+	if l := r.Logins(); len(l) != 2 || l[0].Address != "https://b/" {
+		t.Fatalf("logins = %+v", l)
+	}
+	// wrong key: nothing readable (sign in again), never an error
+	store.Key = make([]byte, 32)
+	if r.HasLogin() {
+		t.Fatal("read with the wrong key")
+	}
+	store.Key = key
+	if !r.ForgetLogin("https://b/") || r.ForgetLogin("https://b/") {
+		t.Fatal("ForgetLogin")
+	}
+	if l := r.Logins(); len(l) != 1 {
+		t.Fatalf("after forget one: %+v", l)
+	}
+	r.ForgetLogin("http://a:8124/")
+	if saved != "" {
+		t.Fatalf("empty map should store nothing, got %q", saved)
+	}
+}
+
+func TestLoadKeyFile(t *testing.T) {
+	p := t.TempDir() + "/k"
+	k1 := LoadKeyFile(p)
+	if len(k1) != 32 || !bytes.Equal(k1, LoadKeyFile(p)) {
+		t.Fatal("key not created / not stable")
+	}
+}

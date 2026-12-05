@@ -101,11 +101,15 @@ Owner's iPhone feedback on 0.9.0 (Access works, single sign-on through Access OK
   SSO inside the AppManager frame (AppManager ≥ 0.29 is out now), a real app update started from Home OS
   and the message shown when an update fails (`jobs` → `result.message` / `error`).
 
+### Done after 0.9.2 (2026-12-05, unreleased — in `[Unreleased]`)
+- Remembered HA sign-ins sealed with AES-256-GCM (`LoginStore.Key`, key file `<data>/ha-relay.key`,
+  `harelay.LoadKeyFile`; legacy plain JSON still read; wrong / lost key = treated as no sign-in).
+- Settings → Home Assistant: list + Forget / Forget all (`HaRememberedLogins`, `haLogins()`).
+- Tested: `go test ./...` (`TestSealedLogins`, `TestLoadKeyFile`), local server + Playwright 390×844
+  (seeded legacy JSON → listed → Forget → stored value is `v1:…`, no token text). Not tested on iPhone.
+
 ### B. Known limitations / ideas for the HA relay
 - Changing Home OS light / dark while HA is open reloads the HA frame once (theme is in the frame URL).
-- `ha_relay_logins` keeps HA refresh tokens in plain text in the Home OS database (same trust as the
-  `ha_relay_secret`); consider encrypting with a key outside the DB, and showing "a sign-in is remembered
-  (forget)" in Settings.
 - HA sign-out on one address (LAN / https) forgets only that address's remembered sign-in.
 - restore.js relies on HA frontend internals (`window.__tokenCache`, `hassTokens`, `selectedTheme`,
   `#ha-launch-screen`): re-test after big HA frontend updates (scratch script idea: sign in → fresh

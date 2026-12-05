@@ -13,6 +13,23 @@ export async function checkHomeAssistant(url = '') {
   }
 }
 
+// Remembered Home Assistant sign-ins kept by the relay (no tokens, only address + time).
+export async function haLogins(forget) {
+  try {
+    const res = forget
+      ? await fetch('/api/homeassistant/logins/forget', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ address: forget === true ? '' : forget }),
+        })
+      : await fetch('/api/homeassistant/logins', { cache: 'no-store' });
+    const d = await res.json().catch(() => ({}));
+    return res.ok ? d.logins || [] : null;
+  } catch {
+    return null;
+  }
+}
+
 // A page served over https can't show an http:// Home Assistant in a frame (mixed content).
 export const haMixedContent = (url) => window.location.protocol === 'https:' && /^http:\/\//i.test(url || '');
 

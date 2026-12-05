@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"time"
@@ -75,6 +76,24 @@ func registerHomeAssistant(mux *http.ServeMux, protect protector, conf func() se
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ticket": relay.SignTicket(back), "enter": harelay.PathPrefix + "enter", "port": relayPort,
 		})
+	}))
+	// Remembered Home Assistant sign-ins (Settings → Home Assistant): list without tokens, forget.
+	mux.HandleFunc("GET /api/homeassistant/logins", protect(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, map[string]any{"logins": relay.Logins()})
+	}))
+	mux.HandleFunc("POST /api/homeassistant/logins/forget", protect(func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Address string `json:"address"`
+		}
+		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in)
+		if in.Address == "" {
+			relay.ForgetLogins()
+		} else if !relay.ForgetLogin(in.Address) {
+			writeError(w, http.StatusNotFound, "no sign-in remembered for this address")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"logins": relay.Logins()})
 	}))
 	mux.HandleFunc("GET /api/homeassistant/check", protect(func(w http.ResponseWriter, r *http.Request) {
 		target := strings.TrimSpace(r.URL.Query().Get("url"))
