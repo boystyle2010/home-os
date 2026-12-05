@@ -4,6 +4,14 @@ Ideas agreed for upcoming Home OS releases. Items move to `CHANGELOG.md` when th
 
 Hand-off notes for the next work session (state, release steps, rules, 0.7 plan): [`docs/DEV_NOTES.md`](docs/DEV_NOTES.md).
 
+## Next release (0.9.3 / 0.10.0)
+
+- Open items after 0.9.2 — iPhone checks of the Home Assistant fixes (remembered sign-in, no light flash, glass back button), relay hardening (encrypt remembered HA tokens, "forget" in Settings), leftovers from 0.8.0 (OmniDrive SSO / file picker / backups, more widgets): [`docs/DEV_NOTES.md` → Next version](docs/DEV_NOTES.md).
+
+## Released in 0.9.1 – 0.9.2
+
+- Home Assistant: Cloudflare relay whenever Home OS is on https, icon appears at once, sign-in remembered on the Home OS server, no light flash on reload, glass back button on the right.
+
 ## Released in 0.9.0
 
 - **Home Assistant as a core app** — released in 0.9.0 (needs the owner's iPhone check): Settings → Home Assistant with an on / off switch and the address of any Home Assistant server (web address or LAN IP + port). When on, a Home Assistant icon appears on the home screen and opens full screen inside Home OS like AppManager Pro (no address bar, back button to Home OS). Opens through a Home OS relay (port 8124, one-time ticket, Cloudflare Access in front away from home) so Home Assistant needs no change. Details in [`docs/DEV_NOTES.md` → 0.9.0](docs/DEV_NOTES.md).

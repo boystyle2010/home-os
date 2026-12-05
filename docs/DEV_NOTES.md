@@ -5,7 +5,7 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 ## Current state
 
-- Latest release: **0.9.1** (2026-12-05: Home Assistant sign-in remembered on the Home OS server — relay keeps the refresh token from /auth/token and gives it back via /__homeos/restore.js when the frame storage is empty, switch "Remember the Home Assistant sign-in"; HA icon appears right after saving; Cloudflare relay used whenever Home OS is on https). Before: **0.9.0** (2026-12-04: Home Assistant core app through the Home OS relay on port 8124 — ticket + Cloudflare Access bounce, timer banner above bottom bars, Large widget drag fix, Files back button in OmniDrive's header; see "0.9.0 — work done 2026-12-04"). Before: **0.8.2** (2026-12-03: Weather swipe shows the next place instead of the home screen, page dots only while swiping). Before: **0.8.1** (2026-12-03: core apps survive rename + recreated container, fixed names App Manager / Files, AppManager top gap on iOS, seamless Files viewer). Before: **0.8.0** (2026-12-03) — see "0.9.0 — start here" below. 0.8.0: OmniDrive Pro as the core *Files* app + Storage widget, SSO Home OS → AppManager (needs AppManager 0.29), calendar alerts via Bark (lunar repeats on the server), timer alarm via Bark, Timer & Stopwatch widget, Notes widget note picker, Weather swipe / reorder / locate button / glass look, reorder world clocks, widget drag on iPhone, lower home nav bar, icons redrawn as WebP. Before: 0.7.9 (2026-12-03, the last 0.7.x: Clock app, Weather places, App status XS/S). Before: 0.7.8, 0.7.7, 0.7.6, 0.7.5, 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
+- Latest release: **0.9.2** (2026-12-05: no light flash when the HA frame reloads — Home OS theme → relay cookie `hos_ha_theme`, HA launch screen painted + `selectedTheme` seeded; glass HA back button on the right). Before: **0.9.1** (2026-12-05: Home Assistant sign-in remembered on the Home OS server — relay keeps the refresh token from /auth/token and gives it back via /__homeos/restore.js when the frame storage is empty, switch "Remember the Home Assistant sign-in"; HA icon appears right after saving; Cloudflare relay used whenever Home OS is on https). Before: **0.9.0** (2026-12-04: Home Assistant core app through the Home OS relay on port 8124 — ticket + Cloudflare Access bounce, timer banner above bottom bars, Large widget drag fix, Files back button in OmniDrive's header; see "0.9.0 — work done 2026-12-04"). Before: **0.8.2** (2026-12-03: Weather swipe shows the next place instead of the home screen, page dots only while swiping). Before: **0.8.1** (2026-12-03: core apps survive rename + recreated container, fixed names App Manager / Files, AppManager top gap on iOS, seamless Files viewer). Before: **0.8.0** (2026-12-03) — see "0.9.0 — start here" below. 0.8.0: OmniDrive Pro as the core *Files* app + Storage widget, SSO Home OS → AppManager (needs AppManager 0.29), calendar alerts via Bark (lunar repeats on the server), timer alarm via Bark, Timer & Stopwatch widget, Notes widget note picker, Weather swipe / reorder / locate button / glass look, reorder world clocks, widget drag on iPhone, lower home nav bar, icons redrawn as WebP. Before: 0.7.9 (2026-12-03, the last 0.7.x: Clock app, Weather places, App status XS/S). Before: 0.7.8, 0.7.7, 0.7.6, 0.7.5, 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
 - Previous notes: latest was **0.6.3** (widgets you can edit + gallery, Running → Recent,
   PWA cache fixes). Previous: 0.6.2, 0.6.1, 0.6.0, 0.5.x.
 - `main` is the release branch. Work happens on a feature branch, is pushed,
@@ -59,6 +59,68 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
   and 1280×800, dark and light; Open-Meteo calls were mocked with
   `page.route`. Check: dock tabs, Settings save/discard, weather, widgets
   edit/add/resize/move, Recent, cache purge, clock alignment.
+
+## 0.9.1 – 0.9.2 — work done 2026-12-04 / 05 (released 2026-12-05)
+
+Owner's iPhone feedback on 0.9.0 (Access works, single sign-on through Access OK):
+- **0.9.1** — (a) Home OS open on its https domain at home used `http://<domain>:8124` (blocked as mixed
+  content): `haUsesPublicRelay` = tunnel mode **or** page on https with `relayPublic` set; LAN default
+  `http://<lanIp>:8124`. (b) HA icon only appeared after reopening Home OS: `HomeAssistantCard` calls
+  `onSaved` (= `loadAll`). (c) HA asked for its password after every close although *Keep me logged in*
+  was ticked (Safari / home screen app drops the frame's storage): `internal/harelay/login.go` keeps the
+  refresh token from `POST /auth/token` (`authorization_code`; HA posts **multipart** FormData) in KV
+  `ha_relay_logins` = `{client_id: {refresh_token, saved}}`; HA HTML gets
+  `<script src="/__homeos/restore.js">` after `<head>` (only gzip asked from HA for HTML / token answers);
+  restore.js (relay session only) sets `window.__tokenCache` + `localStorage.hassTokens` with an expired
+  access token so HA refreshes. Forgotten on revoke (HA sign-out), refused refresh (4xx), switch
+  *Remember the Home Assistant sign-in* off (`homeAssistant.relayRemember`, default true).
+- **0.9.2** — HA flashed light ~1 s when the phone reloaded the frame (back from the iPhone home screen):
+  HA's launch screen / background follow `prefers-color-scheme` until its theme arrives. The frame URL is
+  `/__homeos/enter?theme=dark|light&t=…`; the relay keeps cookie `hos_ha_theme`, adds a `<style>` painting
+  `html` + `#ha-launch-screen` (`var(--primary-background-color, #111|#fafafa) !important`) and restore.js
+  seeds `localStorage.selectedTheme = {theme:"default", dark}` only when missing. HA back button →
+  `ios-glass-btn` (+ `ios-glass-light`), bottom **right**, 48 px.
+- **Tested (sandbox, Chromium, real HA 2026.12):** `go test ./internal/harelay` (remember / restore /
+  revoke / refused / switch off / multipart / theme); sign in once → brand-new browser profile (empty
+  storage) → HA opens on the dashboard without the login; HA sign-out → KV emptied; phone emulated light +
+  Home OS dark + empty storage → frame background sampled every 250 ms stays `rgb(17,17,17)` (launch
+  screen → page). Release workflows green.
+- **Not tested:** Safari / iPhone (no WebKit in the sandbox), real Cloudflare Tunnel / Access with these
+  changes, Home OS in light mode with HA, *Remember* switch off from the UI (unit-tested only).
+
+## ⏭️ Next version (0.9.3 / 0.10.0) — open items (written 2026-12-05 after 0.9.2)
+
+### A. Ask the owner to check on the iPhone first
+- HA remembered sign-in after swiping Home OS away (0.9.1) — both on LAN (`http://<ip>:8085`) and on the
+  https domain. The two are different HA client_ids (origins): each needs **one** sign-in to be remembered.
+- No light flash on return (0.9.2); glass back button bottom right not covering HA controls; Home OS in
+  light mode → HA light, glass button light.
+- HA icon appears / disappears right after the Settings switch (0.9.1).
+- Still open from 0.8.0: Bark timer alarm + calendar alerts on a real phone, widget drag by finger,
+  Weather swipe, lower nav bar next to the home indicator, icon sharpness, new-event glass sheet,
+  SSO inside the AppManager frame (AppManager ≥ 0.29 is out now), a real app update started from Home OS
+  and the message shown when an update fails (`jobs` → `result.message` / `error`).
+
+### B. Known limitations / ideas for the HA relay
+- Changing Home OS light / dark while HA is open reloads the HA frame once (theme is in the frame URL).
+- `ha_relay_logins` keeps HA refresh tokens in plain text in the Home OS database (same trust as the
+  `ha_relay_secret`); consider encrypting with a key outside the DB, and showing "a sign-in is remembered
+  (forget)" in Settings.
+- HA sign-out on one address (LAN / https) forgets only that address's remembered sign-in.
+- restore.js relies on HA frontend internals (`window.__tokenCache`, `hassTokens`, `selectedTheme`,
+  `#ha-launch-screen`): re-test after big HA frontend updates (scratch script idea: sign in → fresh
+  profile → expect the dashboard; sample the frame background while loading).
+- Seeded `selectedTheme` is `default` light/dark only; a custom HA theme still arrives a moment later
+  unless HA saved it in the frame's storage.
+- *Directly* mode (no relay) never tried on a phone.
+
+### C. Left over from earlier versions (unchanged)
+- Files app: SSO Home OS → OmniDrive, file picker for wallpapers / icons, Home OS backups into OmniDrive
+  (check the OmniDrive branch state first; OmniDrive 1.1.1 has the embed back button).
+- In-app bottom bars (Clock / Weather / Calendar) vs the lowered home nav bar — ask the owner.
+- Ideas: Web Push when a timer ends, precipitation map in Weather, drag a widget to another page, drag
+  apps into the dock, more widgets (per-container CPU / RAM, network, uptime, bookmarks), Calendar week /
+  day / list view + search, Notes rich text / folders, Spotlight web search + keyboard navigation.
 
 ## 0.9.0 — work done 2026-12-04 (released 2026-12-04)
 
