@@ -246,6 +246,9 @@ body {
   to { transform: none; opacity: 1; }
 }
 .animate-sheet { animation: sheet-up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* Settings save capsule: springs up, grows smoothly when the change list opens */
+@keyframes savebar-in { from { transform: translateY(22px) scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
+.savebar { animation: savebar-in 0.34s cubic-bezier(0.2, 0.9, 0.25, 1.15); transition: border-radius 0.25s ease, max-width 0.3s ease; }
 
 @keyframes app-open {
   from { transform: scale(0.94); opacity: 0; border-radius: 28px; }

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Settings: redesigned unsaved-changes bar — a floating liquid-glass capsule with a change count, round Undo and an accent Save button; the change list shows old → new values (colour names with swatches) and can undo a single change.
+
 ## [0.9.3] - 2026-12-05
 
 ### Added

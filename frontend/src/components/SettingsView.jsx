@@ -31,6 +31,7 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
+import SaveBar from './SaveBar';
 import { ACCENT_PRESETS, APP_ICON_COLORS, APP_ICON_SHAPES, UI_STYLES, WALLPAPERS, appIconUrl } from '../constants';
 import { translations } from '../i18n';
 import { clearAppCache } from '../appCache';
@@ -82,7 +83,7 @@ function describe(key, value, t) {
     case 'themeMode':
       return [t.themeLabel, t[`theme_${value}`] || value];
     case 'accent':
-      return [t.themeColor, value.toUpperCase()];
+      return [t.themeColor, ACCENT_PRESETS.find((c) => c.hex === String(value).toLowerCase())?.name || String(value).toUpperCase()];
     case 'fontScale':
       return [t.textSize, `${Math.round(value * 100)}%`];
     case 'uiStyle':
@@ -1182,90 +1183,23 @@ export default function SettingsView({
       </div>
 
       {/* SAVE BAR */}
-      {(dirty || saveState === 'saved' || saveState === 'error') && (
-        <div
-          className="absolute inset-x-0 bottom-0 px-3 pointer-events-none"
-          style={{ paddingBottom: docked ? 'var(--dock-space)' : 'calc(var(--safe-bottom) + 12px)' }}
-        >
-          <div
-            className={`pointer-events-auto animate-sheet max-w-xl mx-auto r-sheet border shadow-2xl ${
-              isLight ? 'bg-white border-slate-900/10' : 'bg-[#1a1f31] border-white/10'
-            }`}
-            role="region"
-            aria-live="polite"
-            aria-label={t.unsavedTitle}
-          >
-            {showChanges && dirty && (
-              <ul className={`px-4 pt-3 pb-1 space-y-1.5 max-h-48 overflow-y-auto text-[13.5px] border-b ${isLight ? 'border-slate-900/8' : 'border-white/8'}`}>
-                {changedKeys.map((k) => {
-                  const [label, before] = describe(k, settings[k], t);
-                  const [, after] = describe(k, draft[k], t);
-                  return (
-                    <li key={k} className="flex items-center justify-between gap-3">
-                      <span className={`truncate ${muted}`}>{label}</span>
-                      <span className="flex items-center gap-1.5 min-w-0 max-w-[65%] font-medium">
-                        {k === 'accent' && <span className="w-3 h-3 rounded-full" style={{ background: settings[k] }} />}
-                        <span className={`line-through truncate ${muted}`}>{before}</span>
-                        <ChevronRight size={14} className={`shrink-0 ${muted}`} />
-                        {k === 'accent' && <span className="w-3 h-3 rounded-full shrink-0" style={{ background: draft[k] }} />}
-                        <span className="truncate">{after}</span>
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            <div className="flex items-center gap-2 p-2 pl-4">
-              <button
-                onClick={() => dirty && setShowChanges((v) => !v)}
-                className="flex-1 min-w-0 text-left"
-                aria-expanded={showChanges}
-              >
-                {saveState === 'error' ? (
-                  <span className="block text-[14px] font-medium" style={{ color: 'var(--bad)' }}>
-                    {t.saveFailed}
-                  </span>
-                ) : saveState === 'saved' && !dirty ? (
-                  <span className="flex items-center gap-1.5 text-[14px] font-medium" style={{ color: 'var(--ok)' }}>
-                    <Check size={16} strokeWidth={3} />
-                    {t.saved}
-                  </span>
-                ) : (
-                  <>
-                    <span className="block text-[14px] font-semibold">
-                      {changedKeys.length === 1 ? t.unsavedCountOne : t.unsavedCount.replace('{n}', changedKeys.length)}
-                    </span>
-                    <span className={`block text-[12.5px] ${muted}`}>
-                      {showChanges ? t.hideChanges : t.viewChanges}
-                    </span>
-                  </>
-                )}
-              </button>
-              {dirty && (
-                <>
-                  <button
-                    onClick={discard}
-                    className={`h-10 px-3.5 rounded-full text-[14px] font-medium flex items-center gap-1.5 ${
-                      isLight ? 'bg-slate-900/5' : 'bg-white/10'
-                    }`}
-                  >
-                    <RotateCcw size={15} />
-                    {t.discard}
-                  </button>
-                  <button
-                    onClick={save}
-                    disabled={saveState === 'saving'}
-                    className="h-10 px-5 rounded-full text-[14px] font-semibold text-white disabled:opacity-60"
-                    style={{ backgroundColor: accent }}
-                  >
-                    {saveState === 'saving' ? t.saving : t.save}
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <SaveBar
+        t={t}
+        isLight={isLight}
+        accent={accent}
+        dirty={dirty}
+        changedKeys={changedKeys}
+        settings={settings}
+        draft={draft}
+        describe={describe}
+        saveState={saveState}
+        showChanges={showChanges}
+        setShowChanges={setShowChanges}
+        onDiscard={discard}
+        onSave={save}
+        onRevert={(k) => update({ [k]: settings[k] })}
+        docked={docked}
+      />
 
       {/* LEAVE WITH UNSAVED CHANGES */}
       {confirmClose && (
