@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Home Assistant no longer flashes light for a second when Home OS comes back:** after the phone reloads the frame (back from the iPhone home screen), Home Assistant painted its launch screen and first page like the phone's light / dark setting and only switched to its own theme once connected. Home OS now hands its light / dark to the relay with the ticket; the relay paints Home Assistant's launch screen and background in it and gives Home Assistant a light / dark theme when the frame has none saved.
+
+### Changed
+- **Home Assistant back button:** glass button on the bottom right (was dark, on the left).
+
 ## [0.9.1] - 2026-12-05
 
 ### Added

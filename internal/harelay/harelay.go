@@ -290,6 +290,12 @@ func (r *Relay) enter(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	r.setSession(w, req)
+	if th := req.URL.Query().Get("theme"); th == "dark" || th == "light" {
+		http.SetCookie(w, &http.Cookie{
+			Name: ThemeCookie, Value: th, Path: "/", MaxAge: int(CookieTTL / time.Second),
+			HttpOnly: true, Secure: secureRequest(req), SameSite: http.SameSiteLaxMode,
+		})
+	}
 	if t.Back != "" {
 		http.Redirect(w, req, t.Back, http.StatusFound)
 		return
@@ -301,7 +307,7 @@ func stripCookies(r *http.Request) {
 	cs := r.Cookies()
 	r.Header.Del("Cookie")
 	for _, c := range cs {
-		if c.Name == CookieName || c.Name == "CF_Authorization" {
+		if c.Name == CookieName || c.Name == ThemeCookie || c.Name == "CF_Authorization" {
 			continue
 		}
 		r.AddCookie(c)

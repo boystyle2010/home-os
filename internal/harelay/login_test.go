@@ -137,3 +137,46 @@ func TestRememberLogin(t *testing.T) {
 		t.Fatalf("ForgetLogins: %q", saved)
 	}
 }
+
+func TestThemeFirstPaint(t *testing.T) {
+	ha := fakeHAAuth(t)
+	defer ha.Close()
+	r := New([]byte("secret-for-tests"), func() Config { return Config{Enabled: true, Target: ha.URL} })
+	srv := httptest.NewServer(r)
+	defer srv.Close()
+	resp, err := client().Get(srv.URL + PathPrefix + "enter?theme=dark&t=" + url.QueryEscape(r.SignTicket("")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	var cookies []*http.Cookie
+	for _, c := range resp.Cookies() {
+		if c.Name == CookieName || c.Name == ThemeCookie {
+			cookies = append(cookies, c)
+		}
+	}
+	if len(cookies) != 2 {
+		t.Fatalf("cookies: %+v", resp.Cookies())
+	}
+	get := func(path string) string {
+		req, _ := http.NewRequest("GET", srv.URL+path, nil)
+		req.Header.Set("Accept", "text/html")
+		for _, c := range cookies {
+			req.AddCookie(c)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		return string(b)
+	}
+	page := get("/")
+	if !strings.Contains(page, "#ha-launch-screen{background-color:var(--primary-background-color,#111)") || !strings.Contains(page, "restore.js") {
+		t.Fatalf("dark first paint missing: %s", page)
+	}
+	if js := get(PathPrefix + "restore.js"); !strings.Contains(js, `var th="dark"`) || !strings.Contains(js, "selectedTheme") {
+		t.Fatalf("restore script: %s", js)
+	}
+}

@@ -97,7 +97,7 @@ async function pingRelay(base) {
 // Decide what the Home Assistant viewer shows. Relay mode: one-time ticket → the frame opens
 // <relay>/__homeos/enter?t=…; behind Cloudflare Access the window first goes through Access
 // top-level (the Access sign-in can't run inside a frame), then comes back with ?open=.
-function useHaFrame(app, mode, tries) {
+function useHaFrame(app, mode, tries, isLight) {
   const [st, setSt] = useState({ phase: 'checking' });
   useEffect(() => {
     let alive = true;
@@ -155,12 +155,14 @@ function useHaFrame(app, mode, tries) {
       }
       sessionStorage.removeItem(BOUNCE_KEY);
       if (!ping.enabled) return set({ phase: 'error', title: 'haRelayOff' });
-      return set({ phase: 'frame', src: `${base}${tk.enter}?t=${encodeURIComponent(tk.ticket)}`, url: base });
+      // theme: Home OS's light / dark for Home Assistant's first paint (relay cookie)
+      const theme = isLight ? 'light' : 'dark';
+      return set({ phase: 'frame', src: `${base}${tk.enter}?theme=${theme}&t=${encodeURIComponent(tk.ticket)}`, url: base });
     })();
     return () => {
       alive = false;
     };
-  }, [app.id, app.localUrl, mode, tries]);
+  }, [app.id, app.localUrl, mode, tries, isLight]);
   return st;
 }
 
@@ -168,9 +170,9 @@ function useHaFrame(app, mode, tries) {
 // pads the status bar itself like in its own PWA. Through the Home OS relay by default (no
 // change in Home Assistant), or directly on its own address (Home Assistant must allow
 // framing: its default X-Frame-Options: SAMEORIGIN gets a how-to instead of a blank page).
-export default function HomeAssistantViewer({ app, visible, frameKey, loading, onLoaded, onClose, onSettings, icon, t, mode }) {
+export default function HomeAssistantViewer({ app, visible, frameKey, loading, onLoaded, onClose, onSettings, icon, t, mode, isLight = false }) {
   const [tries, setTries] = useState(0);
-  const st = useHaFrame(app, mode, tries);
+  const st = useHaFrame(app, mode, tries, isLight);
   const busy = st.phase === 'checking' || st.phase === 'access' || (st.phase === 'frame' && loading);
   const btn = 'h-11 px-4 rounded-full border border-white/15 bg-white/[0.06] text-[14px] font-medium flex items-center gap-1.5';
   return (
@@ -234,7 +236,7 @@ export default function HomeAssistantViewer({ app, visible, frameKey, loading, o
           onClick={onClose}
           aria-label={t.backHome}
           data-core-back
-          className="absolute left-3 z-10 w-11 h-11 rounded-full border border-white/20 bg-slate-900/70 backdrop-blur-xl flex items-center justify-center text-white shadow-lg shadow-black/40"
+          className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} absolute right-3 z-10 w-12 h-12 rounded-full flex items-center justify-center transition-transform active:scale-95`}
           style={{ bottom: 'calc(var(--nav-bottom) + 4px)' }}
         >
           <Home size={19} />

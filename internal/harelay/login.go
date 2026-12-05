@@ -197,13 +197,35 @@ func readBody(resp *http.Response) ([]byte, error) {
 	return body, err
 }
 
+// ThemeCookie keeps Home OS's light / dark (sent with the ticket) for Home Assistant's
+// first paint: its launch screen and background follow the phone's setting otherwise.
+const ThemeCookie = "hos_ha_theme"
+
+func themeOf(req *http.Request) string {
+	if c, err := req.Cookie(ThemeCookie); err == nil && (c.Value == "dark" || c.Value == "light") {
+		return c.Value
+	}
+	return ""
+}
+
+// themeStyle paints Home Assistant's page and launch screen in Home OS's light / dark until
+// Home Assistant's own theme sets --primary-background-color.
+var themeStyle = map[string]string{
+	"dark":  `<style>html{background-color:var(--primary-background-color,#111)!important;color:var(--primary-text-color,#e1e1e1)}body #ha-launch-screen{background-color:var(--primary-background-color,#111)!important;color:#e1e1e1}</style>`,
+	"light": `<style>html{background-color:var(--primary-background-color,#fafafa)!important;color:var(--primary-text-color,#212121)}body #ha-launch-screen{background-color:var(--primary-background-color,#fafafa)!important;color:#212121}</style>`,
+}
+
 const restoreTag = `<script src="` + PathPrefix + `restore.js"></script>`
 
 // injectRestore adds the restore script at the top of Home Assistant's HTML pages, so it
 // runs before Home Assistant's own scripts read the tokens.
 func (r *Relay) injectRestore(req *http.Request, resp *http.Response) {
 	if req.Method != http.MethodGet || resp.StatusCode != http.StatusOK ||
-		!strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "text/html") || !r.HasLogin() {
+		!strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "text/html") {
+		return
+	}
+	theme := themeOf(req)
+	if theme == "" && !r.HasLogin() {
 		return
 	}
 	body, err := readBody(resp)
@@ -215,8 +237,9 @@ func (r *Relay) injectRestore(req *http.Request, resp *http.Response) {
 		return
 	}
 	i += len("<head>")
-	out := make([]byte, 0, len(body)+len(restoreTag))
-	out = append(append(append(out, body[:i]...), restoreTag...), body[i:]...)
+	tag := themeStyle[theme] + restoreTag
+	out := make([]byte, 0, len(body)+len(tag))
+	out = append(append(append(out, body[:i]...), tag...), body[i:]...)
 	resp.Body = io.NopCloser(bytes.NewReader(out))
 	resp.ContentLength = int64(len(out))
 	resp.Header.Set("Content-Length", strconv.Itoa(len(out)))
@@ -238,6 +261,11 @@ func (r *Relay) restoreScript(w http.ResponseWriter, req *http.Request) {
 		}
 	}
 	b, _ := json.Marshal(tokens)
+	th, _ := json.Marshal(themeOf(req))
+	// Home OS's light / dark for a Home Assistant without a theme saved in this frame
+	// (its storage dropped): otherwise it starts light or dark like the phone and switches
+	// a second later, when its own setting arrives.
+	_, _ = w.Write([]byte(`(function(){try{var th=` + string(th) + `;if(th&&localStorage.getItem("selectedTheme")===null)localStorage.setItem("selectedTheme",JSON.stringify({theme:"default",dark:th==="dark"}))}catch(e){}})();`))
 	// "</" can't appear in JSON output from encoding/json (< is escaped), so this is safe
 	// even if the script were inlined.
 	_, _ = w.Write([]byte(`(function(){try{var all=` + string(b) + `;var o=location.origin,t=all[o+"/"];if(!t)return;var has=null;try{has=localStorage.getItem("hassTokens")}catch(e){}if(has){try{if(JSON.parse(has).hassUrl===o)return}catch(e){}}var d={access_token:"",token_type:"Bearer",expires_in:0,expires:0,refresh_token:t,hassUrl:o,clientId:o+"/"};window.__tokenCache={tokens:d,writeEnabled:true};try{localStorage.setItem("hassTokens",JSON.stringify(d))}catch(e){}}catch(e){}})();`))

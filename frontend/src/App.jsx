@@ -1602,6 +1602,7 @@ export default function App() {
               icon={renderAppIcon(app, 'xl')}
               t={t}
               mode={effectiveMode}
+              isLight={isLight}
             />
           );
         }
