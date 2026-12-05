@@ -5,7 +5,7 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 ## Current state
 
-- Latest release: **0.9.2** (2026-12-05: no light flash when the HA frame reloads — Home OS theme → relay cookie `hos_ha_theme`, HA launch screen painted + `selectedTheme` seeded; glass HA back button on the right). Before: **0.9.1** (2026-12-05: Home Assistant sign-in remembered on the Home OS server — relay keeps the refresh token from /auth/token and gives it back via /__homeos/restore.js when the frame storage is empty, switch "Remember the Home Assistant sign-in"; HA icon appears right after saving; Cloudflare relay used whenever Home OS is on https). Before: **0.9.0** (2026-12-04: Home Assistant core app through the Home OS relay on port 8124 — ticket + Cloudflare Access bounce, timer banner above bottom bars, Large widget drag fix, Files back button in OmniDrive's header; see "0.9.0 — work done 2026-12-04"). Before: **0.8.2** (2026-12-03: Weather swipe shows the next place instead of the home screen, page dots only while swiping). Before: **0.8.1** (2026-12-03: core apps survive rename + recreated container, fixed names App Manager / Files, AppManager top gap on iOS, seamless Files viewer). Before: **0.8.0** (2026-12-03) — see "0.9.0 — start here" below. 0.8.0: OmniDrive Pro as the core *Files* app + Storage widget, SSO Home OS → AppManager (needs AppManager 0.29), calendar alerts via Bark (lunar repeats on the server), timer alarm via Bark, Timer & Stopwatch widget, Notes widget note picker, Weather swipe / reorder / locate button / glass look, reorder world clocks, widget drag on iPhone, lower home nav bar, icons redrawn as WebP. Before: 0.7.9 (2026-12-03, the last 0.7.x: Clock app, Weather places, App status XS/S). Before: 0.7.8, 0.7.7, 0.7.6, 0.7.5, 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
+- Latest release: **0.9.3** (2026-12-05: remembered Home Assistant sign-ins encrypted with AES-256-GCM, key file `<data>/ha-relay.key`; Settings → Home Assistant lists them with Forget / Forget all). Before: **0.9.2** (2026-12-05: no light flash when the HA frame reloads — Home OS theme → relay cookie `hos_ha_theme`, HA launch screen painted + `selectedTheme` seeded; glass HA back button on the right). Before: **0.9.1** (2026-12-05: Home Assistant sign-in remembered on the Home OS server — relay keeps the refresh token from /auth/token and gives it back via /__homeos/restore.js when the frame storage is empty, switch "Remember the Home Assistant sign-in"; HA icon appears right after saving; Cloudflare relay used whenever Home OS is on https). Before: **0.9.0** (2026-12-04: Home Assistant core app through the Home OS relay on port 8124 — ticket + Cloudflare Access bounce, timer banner above bottom bars, Large widget drag fix, Files back button in OmniDrive's header; see "0.9.0 — work done 2026-12-04"). Before: **0.8.2** (2026-12-03: Weather swipe shows the next place instead of the home screen, page dots only while swiping). Before: **0.8.1** (2026-12-03: core apps survive rename + recreated container, fixed names App Manager / Files, AppManager top gap on iOS, seamless Files viewer). Before: **0.8.0** (2026-12-03) — see "0.9.0 — start here" below. 0.8.0: OmniDrive Pro as the core *Files* app + Storage widget, SSO Home OS → AppManager (needs AppManager 0.29), calendar alerts via Bark (lunar repeats on the server), timer alarm via Bark, Timer & Stopwatch widget, Notes widget note picker, Weather swipe / reorder / locate button / glass look, reorder world clocks, widget drag on iPhone, lower home nav bar, icons redrawn as WebP. Before: 0.7.9 (2026-12-03, the last 0.7.x: Clock app, Weather places, App status XS/S). Before: 0.7.8, 0.7.7, 0.7.6, 0.7.5, 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
 - Previous notes: latest was **0.6.3** (widgets you can edit + gallery, Running → Recent,
   PWA cache fixes). Previous: 0.6.2, 0.6.1, 0.6.0, 0.5.x.
 - `main` is the release branch. Work happens on a feature branch, is pushed,
@@ -88,7 +88,37 @@ Owner's iPhone feedback on 0.9.0 (Access works, single sign-on through Access OK
 - **Not tested:** Safari / iPhone (no WebKit in the sandbox), real Cloudflare Tunnel / Access with these
   changes, Home OS in light mode with HA, *Remember* switch off from the UI (unit-tested only).
 
-## ⏭️ Next version (0.9.3 / 0.10.0) — open items (written 2026-12-05 after 0.9.2)
+## 📅 Plan for next week (from 2026-12-07) — START HERE in a new session
+
+Agreed with the owner on 2026-12-05. Order = priority. Talk to the owner in Vietnamese.
+
+**Family state on 2026-12-05:** Home OS **0.9.3**, AppManager Pro **0.30.0**, OmniDrive Pro **1.1.3**
+(new UI matching Home OS / AppManager: glass tokens, Settings screen with Appearance / About / copyright,
+solid PWA status bar, new icon, "File Manager" title inside Home OS, round corners = pill text boxes,
+login page follows Appearance). OmniDrive's own plan: `docs/PLAN.md` in `boystyle2010/omnidrive-pro-docker`.
+
+1. **Ask the owner for iPhone feedback first** (section A below) — especially OmniDrive inside Home OS
+   (title "File Manager", ‹ button, accent follows Home OS, no gap under the status bar) and the HA
+   remembered sign-in after 0.9.3 (old plain sign-ins are converted on the next change; if the key
+   file is lost, HA just asks for the password once).
+2. **SSO Home OS → OmniDrive** (Files app asks for its own password today). Do it like AppManager 0.29:
+   link code in OmniDrive, Home OS signs a short ticket (HMAC, ≤ 120 s, one-time nonce), OmniDrive's
+   Python API checks it and sets its session cookie. Needs work in both repos; never trust an
+   unsigned header.
+3. **OmniDrive Tailwind v4 + split `footer.html`** (OmniDrive `docs/PLAN.md` steps 1–2) — CSS build
+   stage in the Dockerfile like AppManager; keep `.github/scripts/vendor_smoke_test.py` green.
+4. **OmniDrive follows Home OS light / dark + radius when embedded** (today only the accent):
+   read `--radius-*` / theme from the parent (same origin through `/proxy/{id}/`), add a light theme.
+5. **Files ↔ Home OS features** (section C): file picker for wallpapers / icons from OmniDrive,
+   Home OS backups saved into OmniDrive.
+6. **OmniDrive in Go** — only on a separate branch, only after an automated WebDAV test (litmus) runs
+   in CI. Not before 1–5.
+
+Release rules unchanged: Home OS = CHANGELOG section + `chore: release x.y.z` + run `release.yml`
+(version without `v`); OmniDrive = every push to `main` releases a patch automatically (use
+`[skip ci]` for docs-only pushes); AppManager = manual `release.yml` with `force_release`.
+
+## ⏭️ Next version (0.9.4 / 0.10.0) — open items (written 2026-12-05 after 0.9.2)
 
 ### A. Ask the owner to check on the iPhone first
 - HA remembered sign-in after swiping Home OS away (0.9.1) — both on LAN (`http://<ip>:8085`) and on the
@@ -101,7 +131,7 @@ Owner's iPhone feedback on 0.9.0 (Access works, single sign-on through Access OK
   SSO inside the AppManager frame (AppManager ≥ 0.29 is out now), a real app update started from Home OS
   and the message shown when an update fails (`jobs` → `result.message` / `error`).
 
-### Done after 0.9.2 (2026-12-05, unreleased — in `[Unreleased]`)
+### 0.9.3 — done 2026-12-05 (released 2026-12-05)
 - Remembered HA sign-ins sealed with AES-256-GCM (`LoginStore.Key`, key file `<data>/ha-relay.key`,
   `harelay.LoadKeyFile`; legacy plain JSON still read; wrong / lost key = treated as no sign-in).
 - Settings → Home Assistant: list + Forget / Forget all (`HaRememberedLogins`, `haLogins()`).

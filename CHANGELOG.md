@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-05
+
 ### Added
 - **Settings → Home Assistant → Remembered sign-ins:** lists each address Home Assistant is remembered for (LAN / https) with the time it was saved, and a *Forget* / *Forget all* button. API: `GET /api/homeassistant/logins`, `POST /api/homeassistant/logins/forget` (no tokens are ever returned).
 
