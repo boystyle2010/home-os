@@ -497,6 +497,26 @@ export default function App() {
     if (app) launchApp(app, true);
   }, [appsLoaded]);
 
+  // Web Push notifications (sw-push.js): tapping one opens the Clock (timer) or the Calendar (reminder),
+  // through ?show= when Home OS starts, or a message from the service worker when it is already open.
+  useEffect(() => {
+    const show = (k) => {
+      if (k === 'clock') setBuiltin({ kind: 'clock', tab: 'timers' });
+      else if (k === 'calendar') setBuiltin({ kind: 'calendar' });
+    };
+    const params = new URLSearchParams(window.location.search);
+    const k = params.get('show');
+    if (k) {
+      params.delete('show');
+      const q = params.toString();
+      window.history.replaceState(null, '', window.location.pathname + (q ? `?${q}` : '') + window.location.hash);
+      show(k);
+    }
+    const onMsg = (e) => e.data && e.data.type === 'homeos:show' && show(e.data.show);
+    navigator.serviceWorker?.addEventListener('message', onMsg);
+    return () => navigator.serviceWorker?.removeEventListener('message', onMsg);
+  }, []);
+
   const closeRunningApp = (id) => {
     setOpenApps((prev) => prev.filter((a) => a.id !== id));
     if (activeAppId === id) setActiveAppId(null);

@@ -20,7 +20,7 @@ export default defineConfig({
         'icons/homeos-aurora-512.png',
       ],
       workbox: {
-        importScripts: ['/sw-bypass.js'],
+        importScripts: ['/sw-bypass.js', '/sw-push.js'],
         navigateFallbackDenylist: [/^\/api\//, /^\/proxy\//, /^\/__homeos__\//],
         cleanupOutdatedCaches: true,
       },

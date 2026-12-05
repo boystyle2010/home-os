@@ -6,9 +6,12 @@ Hand-off notes for the next work session (state, release steps, rules, 0.7 plan)
 
 ## Next release (0.11.0, planned 2026-12-06)
 
-- Done on `main` (Unreleased): Home Assistant scrollbar hidden inside Home OS; Search on the web (Google, open a typed address) and with the keyboard.
-- To do: the ideas in [`docs/DEV_NOTES.md` → C](docs/DEV_NOTES.md) (Web Push when a timer ends, precipitation map, widget to another page, apps into the dock, more widgets, Calendar views + search, Notes formatting / folders).
+- To do (all of it, 2026-12-06): the ideas in [`docs/DEV_NOTES.md` → C](docs/DEV_NOTES.md) — precipitation map in Weather, drag a widget to another page, drag apps into the dock, more widgets (per-container CPU / RAM, network, uptime, bookmarks), Calendar week / day / list view + search, Notes rich text / folders, choose the search engine for Spotlight.
 - Week after: OmniDrive Pro Tailwind v4, split `footer.html`, faster folder opening (OmniDrive `docs/PLAN.md`).
+
+## Released in 0.10.1
+
+- Web Push for Clock timers and Calendar reminders (Settings → Notifications), Spotlight web search + keyboard, Home Assistant scrollbar hidden.
 
 ## Released in 0.10.0
 

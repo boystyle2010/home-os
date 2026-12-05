@@ -7,12 +7,13 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 > New session: read "📅 Plan for next week (from 2026-12-07)" below first.
 > 2026-12-05 late: the owner checked everything on the iPhone — **all OK** (HA, Files SSO / picker / backups,
-> AppManager in Home OS, 0.8.0 leftovers). Unreleased on `main`: HA scrollbar hidden, Spotlight web search +
-> keyboard. **Tomorrow (2026-12-06): 0.11.0** = the ideas in section C below (owner: "do the rest tomorrow").
+> AppManager in Home OS, 0.8.0 leftovers). Released the same night as **0.10.1**: Web Push, HA scrollbar hidden,
+> Spotlight web search + keyboard. **Tomorrow (2026-12-06): 0.11.0** = ALL the remaining ideas in section C
+> below (owner: "do all of it tomorrow in 0.11.0"). Owner still has to try Web Push on the iPhone (Home Screen, https).
 > Plan item 3 (OmniDrive Tailwind v4 / split footer / folder speed T1–T10) moved to the week after.
 > HA relay limitations (section B) are accepted by the owner as they are.
 
-- Latest release: **0.10.0** (2026-12-05: SSO Home OS → Files (OmniDrive 1.1.13+), wallpaper / icon from Files, daily backups into an OmniDrive folder, redesigned unsaved-changes capsule; released together with OmniDrive 1.1.14 and AppManager 0.31.0). Before: **0.9.3** (2026-12-05: remembered Home Assistant sign-ins encrypted with AES-256-GCM, key file `<data>/ha-relay.key`; Settings → Home Assistant lists them with Forget / Forget all). Before: **0.9.2** (2026-12-05: no light flash when the HA frame reloads — Home OS theme → relay cookie `hos_ha_theme`, HA launch screen painted + `selectedTheme` seeded; glass HA back button on the right). Before: **0.9.1** (2026-12-05: Home Assistant sign-in remembered on the Home OS server — relay keeps the refresh token from /auth/token and gives it back via /__homeos/restore.js when the frame storage is empty, switch "Remember the Home Assistant sign-in"; HA icon appears right after saving; Cloudflare relay used whenever Home OS is on https). Before: **0.9.0** (2026-12-04: Home Assistant core app through the Home OS relay on port 8124 — ticket + Cloudflare Access bounce, timer banner above bottom bars, Large widget drag fix, Files back button in OmniDrive's header; see "0.9.0 — work done 2026-12-04"). Before: **0.8.2** (2026-12-03: Weather swipe shows the next place instead of the home screen, page dots only while swiping). Before: **0.8.1** (2026-12-03: core apps survive rename + recreated container, fixed names App Manager / Files, AppManager top gap on iOS, seamless Files viewer). Before: **0.8.0** (2026-12-03) — see "0.9.0 — start here" below. 0.8.0: OmniDrive Pro as the core *Files* app + Storage widget, SSO Home OS → AppManager (needs AppManager 0.29), calendar alerts via Bark (lunar repeats on the server), timer alarm via Bark, Timer & Stopwatch widget, Notes widget note picker, Weather swipe / reorder / locate button / glass look, reorder world clocks, widget drag on iPhone, lower home nav bar, icons redrawn as WebP. Before: 0.7.9 (2026-12-03, the last 0.7.x: Clock app, Weather places, App status XS/S). Before: 0.7.8, 0.7.7, 0.7.6, 0.7.5, 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
+- Latest release: **0.10.1** (2026-12-05: Web Push for Clock timers / Calendar reminders (`internal/webpush`, Settings → Notifications), Spotlight web search + keyboard, HA scrollbar hidden). Before: **0.10.0** (2026-12-05: SSO Home OS → Files (OmniDrive 1.1.13+), wallpaper / icon from Files, daily backups into an OmniDrive folder, redesigned unsaved-changes capsule; released together with OmniDrive 1.1.14 and AppManager 0.31.0). Before: **0.9.3** (2026-12-05: remembered Home Assistant sign-ins encrypted with AES-256-GCM, key file `<data>/ha-relay.key`; Settings → Home Assistant lists them with Forget / Forget all). Before: **0.9.2** (2026-12-05: no light flash when the HA frame reloads — Home OS theme → relay cookie `hos_ha_theme`, HA launch screen painted + `selectedTheme` seeded; glass HA back button on the right). Before: **0.9.1** (2026-12-05: Home Assistant sign-in remembered on the Home OS server — relay keeps the refresh token from /auth/token and gives it back via /__homeos/restore.js when the frame storage is empty, switch "Remember the Home Assistant sign-in"; HA icon appears right after saving; Cloudflare relay used whenever Home OS is on https). Before: **0.9.0** (2026-12-04: Home Assistant core app through the Home OS relay on port 8124 — ticket + Cloudflare Access bounce, timer banner above bottom bars, Large widget drag fix, Files back button in OmniDrive's header; see "0.9.0 — work done 2026-12-04"). Before: **0.8.2** (2026-12-03: Weather swipe shows the next place instead of the home screen, page dots only while swiping). Before: **0.8.1** (2026-12-03: core apps survive rename + recreated container, fixed names App Manager / Files, AppManager top gap on iOS, seamless Files viewer). Before: **0.8.0** (2026-12-03) — see "0.9.0 — start here" below. 0.8.0: OmniDrive Pro as the core *Files* app + Storage widget, SSO Home OS → AppManager (needs AppManager 0.29), calendar alerts via Bark (lunar repeats on the server), timer alarm via Bark, Timer & Stopwatch widget, Notes widget note picker, Weather swipe / reorder / locate button / glass look, reorder world clocks, widget drag on iPhone, lower home nav bar, icons redrawn as WebP. Before: 0.7.9 (2026-12-03, the last 0.7.x: Clock app, Weather places, App status XS/S). Before: 0.7.8, 0.7.7, 0.7.6, 0.7.5, 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
 - Previous notes: latest was **0.6.3** (widgets you can edit + gallery, Running → Recent,
   PWA cache fixes). Previous: 0.6.2, 0.6.1, 0.6.0, 0.5.x.
 - `main` is the release branch. Work happens on a feature branch, is pushed,
@@ -192,12 +193,19 @@ as OmniDrive **1.1.13** from its `main`). Home OS side is in `CHANGELOG.md` → 
 - ~~Files app: SSO Home OS → OmniDrive, file picker for wallpapers / icons, Home OS backups into OmniDrive~~
   (done 2026-12-05, see "Files ↔ Home OS"). Ask the owner to try them on the iPhone.
 - In-app bottom bars (Clock / Weather / Calendar) vs the lowered home nav bar — ask the owner.
-- **0.11.0 (owner: tomorrow, 2026-12-06)** — the ideas below. Done already (2026-12-05, unreleased): Spotlight
-  web search (Google; *Open website* for an address) + keyboard (arrows / Enter, `HomeDock.jsx` `items` / `onKey`).
-  Possible follow-up: choose the search engine in Settings.
-- Ideas: Web Push when a timer ends, precipitation map in Weather, drag a widget to another page, drag
-  apps into the dock, more widgets (per-container CPU / RAM, network, uptime, bookmarks), Calendar week /
-  day / list view + search, Notes rich text / folders, ~~Spotlight web search + keyboard navigation~~ (done).
+- Done in 0.10.1 (2026-12-05): Spotlight web search (Google; *Open website* for an address) + keyboard
+  (arrows / Enter, `HomeDock.jsx` `items` / `onKey`); **Web Push** — `internal/webpush` (RFC 8291 aes128gcm +
+  VAPID RFC 8292 ES256, stdlib only; KV `webpush_vapid` / `webpush_subs`, ≤ 20 devices, 404/410 → removed,
+  push hosts allowlist `AllowHost`), `cmd/server/webpush.go` (`/api/webpush*`, `withWebPush` wraps the Bark
+  senders of `watchTimers` / `watchReminders`; same Timers / Events switches), `frontend/public/sw-push.js`
+  (imported by the Workbox SW; click → `?show=clock|calendar`, handled in `App.jsx`), card `WebPushCard` in
+  `ServerSettings.jsx`. Tested: Go tests (decrypt as the browser, VAPID signature, 410), SW handler with a
+  stubbed showNotification, the card in Chromium. NOT tested: a real push service / iPhone (headless
+  Chromium cannot subscribe) — ask the owner.
+- **0.11.0 (owner: do ALL of it tomorrow, 2026-12-06)**, in this order: (1) precipitation map in Weather,
+  (2) drag a widget to another page, (3) drag apps into the dock, (4) more widgets — per-container CPU / RAM,
+  network, uptime, bookmarks, (5) Calendar week / day / list view + search, (6) Notes rich text / folders,
+  (7) choose the search engine for Spotlight (Settings). Then release 0.11.0.
 
 ## 0.9.0 — work done 2026-12-04 (released 2026-12-04)
 

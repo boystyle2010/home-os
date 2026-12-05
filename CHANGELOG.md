@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-05
+
 ### Added
+- **Web Push (notifications on this device):** Settings → Notifications → *Notifications on this device* → *Turn on notifications*. When a Clock timer ends or a Calendar reminder is due, the Home OS server sends a Web Push to every device that turned it on, even when Home OS is closed (no Bark needed; the *Timers* / *Event reminders* switches still decide what is sent). Tapping the notification opens the Clock / Calendar. *Send test*, *Turn off*. Encryption RFC 8291 (aes128gcm) and VAPID RFC 8292 (ES256) with the Go standard library only; at most 20 devices, a device the push service reports gone (404 / 410) is removed. Needs https (or localhost); on iPhone, Home OS must be added to the Home Screen (iOS 16.4+). API: `GET /api/webpush`, `POST /api/webpush/subscribe|unsubscribe|test`.
 - **Search (Spotlight) on the web:** after the apps, notes and events, *Search Google for “…”*, and *Open website* when the text is an address (`example.com`, `http://192.168.1.5:8080/…`); both open in a new tab.
 - **Search with the keyboard:** the arrow keys pick a result (the app grid moves by row and column), Enter opens the picked one; the first result is picked as you type (Return / *Search* on the iPhone keyboard opens it).
 

@@ -28,6 +28,7 @@ import (
 	"github.com/boystyle2010/home-os/internal/serverconf"
 	"github.com/boystyle2010/home-os/internal/system"
 	"github.com/boystyle2010/home-os/internal/weather"
+	"github.com/boystyle2010/home-os/internal/webpush"
 	"github.com/boystyle2010/home-os/internal/wol"
 	"github.com/boystyle2010/home-os/web"
 )
@@ -386,8 +387,14 @@ func main() {
 		func() serverconf.Notify { return serverConf.Get().Notify },
 	)
 	go mon.Run(context.Background())
-	go watchTimers(context.Background(), database, mon.Alarm)
-	go watchReminders(context.Background(), database, mon.Remind)
+	push := webpush.New(database)
+	registerWebPush(mux, authMgr, database, push)
+	notifyConf := func() serverconf.Notify { return serverConf.Get().Notify }
+	// a Clock timer that ends tags "timer" (a new one replaces the old notification); tapping opens the Clock
+	go watchTimers(context.Background(), database, withWebPush(push, notifyConf,
+		func(n serverconf.Notify) bool { return n.Timers }, "timer", "/?show=clock", mon.Alarm))
+	go watchReminders(context.Background(), database, withWebPush(push, notifyConf,
+		func(n serverconf.Notify) bool { return n.Events }, "", "/?show=calendar", mon.Remind))
 
 	mux.HandleFunc("GET /api/apps/health", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, mon.Statuses())
@@ -901,7 +908,7 @@ func setStaticCacheHeaders(w http.ResponseWriter, path string) {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	case strings.HasPrefix(path, "icons/apps/"):
 		w.Header().Set("Cache-Control", "no-cache") // redrawn icons show up at once
-	case path == "index.html", path == "sw.js", path == "sw-bypass.js", path == "registerSW.js",
+	case path == "index.html", path == "sw.js", path == "sw-bypass.js", path == "sw-push.js", path == "registerSW.js",
 		path == "manifest.webmanifest", strings.HasPrefix(path, "workbox-"):
 		w.Header().Set("Cache-Control", "no-cache")
 	default:

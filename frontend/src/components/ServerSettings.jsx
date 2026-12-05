@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Loader2, Plus, Power, Send, Trash2 } from 'lucide-react';
+import { BellRing, Check, Loader2, Plus, Power, Send, Trash2 } from 'lucide-react';
 import { loadAppManager } from './AppManagerUI';
 import { fmtBytes, loadOmniDrive } from './OmniDriveUI';
 import FilesPicker from './FilesPicker';
@@ -469,6 +469,164 @@ export function OmniDriveBackupCard({ server, accent, isLight, t, Toggle }) {
   );
 }
 
+// Web Push on this device: Clock timers and Calendar reminders shown by the browser / Home Screen
+// web app itself (no Bark needed). The server keeps the devices; this page turns this one on or off.
+const b64ToBytes = (b64) => {
+  const s = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(s, (c) => c.charCodeAt(0));
+};
+const swReady = () =>
+  Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('no service worker')), 8000))]);
+function deviceName() {
+  const ua = navigator.userAgent;
+  const dev = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad'
+    : /Android/.test(ua) ? 'Android' : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : '';
+  const br = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+  const standalone = window.navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches;
+  return [dev, standalone ? 'Home Screen' : br].filter(Boolean).join(' · ') || 'Browser';
+}
+
+function WebPushCard({ accent, isLight, t }) {
+  const s = useStyles(isLight);
+  const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const ios = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const standalone = window.navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches;
+  const [st, setSt] = useState({ loading: true, on: false, devices: 0, key: '', endpoint: '' });
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState({ text: '', ok: false });
+
+  const load = async () => {
+    try {
+      const res = await fetch('/api/webpush');
+      const d = await res.json();
+      let endpoint = '';
+      if (supported && window.isSecureContext) {
+        const reg = await swReady().catch(() => null);
+        const sub = reg && (await reg.pushManager.getSubscription());
+        endpoint = sub ? sub.endpoint : '';
+      }
+      const devices = d.devices || [];
+      setSt({ loading: false, on: !!endpoint && devices.some((x) => x.endpoint === endpoint), devices: devices.length, key: d.publicKey, endpoint });
+    } catch {
+      setSt((p) => ({ ...p, loading: false }));
+    }
+  };
+  useEffect(() => {
+    load();
+  }, []);
+
+  const post = (path, body) =>
+    fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(async (r) => {
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || t.saveFailed);
+      return d;
+    });
+
+  const enable = async () => {
+    setBusy('on');
+    setMsg({ text: '', ok: false });
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') throw new Error(t.webPushDenied);
+      const reg = await swReady();
+      let sub = await reg.pushManager.getSubscription();
+      const key = b64ToBytes(st.key);
+      const same = sub?.options?.applicationServerKey && new Uint8Array(sub.options.applicationServerKey).every((v, i) => v === key[i]);
+      if (sub && !same) {
+        await sub.unsubscribe();
+        sub = null;
+      }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      const j = sub.toJSON();
+      await post('/api/webpush/subscribe', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, name: deviceName() });
+      setMsg({ text: t.webPushOnDone, ok: true });
+    } catch (e) {
+      setMsg({ text: e.message || t.saveFailed, ok: false });
+    }
+    setBusy('');
+    load();
+  };
+  const disable = async () => {
+    setBusy('off');
+    try {
+      await post('/api/webpush/unsubscribe', { endpoint: st.endpoint });
+      const reg = await swReady().catch(() => null);
+      const sub = reg && (await reg.pushManager.getSubscription());
+      if (sub) await sub.unsubscribe();
+      setMsg({ text: '', ok: false });
+    } catch (e) {
+      setMsg({ text: e.message, ok: false });
+    }
+    setBusy('');
+    load();
+  };
+  const test = async () => {
+    setBusy('test');
+    try {
+      await post('/api/webpush/test', { endpoint: st.endpoint });
+      setMsg({ text: t.webPushSent, ok: true });
+    } catch (e) {
+      setMsg({ text: e.message, ok: false });
+    }
+    setBusy('');
+  };
+
+  let note = '';
+  if (!window.isSecureContext) note = t.webPushHttps;
+  else if (ios && !standalone) note = t.webPushIos;
+  else if (!supported) note = t.webPushUnsupported;
+  else if (Notification.permission === 'denied') note = t.webPushDenied;
+
+  return (
+    <div className={s.card} data-webpush>
+      <div className="flex items-center gap-3">
+        <span className="w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0 text-white" style={{ backgroundColor: accent }}>
+          <BellRing size={18} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[15px] font-medium">{t.webPushTitle}</div>
+          <div className={`text-[12.5px] ${s.muted}`}>
+            {st.loading ? '…' : st.on ? t.webPushOn : t.off}
+            {st.devices > 0 ? ` · ${t.webPushDevices.replace('{n}', st.devices)}` : ''}
+          </div>
+        </div>
+      </div>
+      <p className={`text-[13px] ${s.muted}`}>{t.webPushHelp}</p>
+      {note && !st.on && <p className="text-[13px] font-medium" style={{ color: 'var(--warn, #f59e0b)' }}>{note}</p>}
+      <div className="flex flex-wrap gap-2">
+        {st.on ? (
+          <>
+            <button className={s.ghost} onClick={test} disabled={!!busy} data-webpush-test>
+              {busy === 'test' ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
+              {t.notifyTest}
+            </button>
+            <button className={s.ghost} onClick={disable} disabled={!!busy}>
+              {busy === 'off' && <Loader2 size={15} className="animate-spin" />}
+              {t.webPushDisable}
+            </button>
+          </>
+        ) : (
+          <button
+            className="h-10 px-4 r-control text-[14px] font-semibold text-white flex items-center gap-1.5 disabled:opacity-40"
+            style={{ backgroundColor: accent }}
+            onClick={enable}
+            disabled={!!busy || st.loading || !!note || !st.key}
+            data-webpush-on
+          >
+            {busy === 'on' && <Loader2 size={15} className="animate-spin" />}
+            {t.webPushEnable}
+          </button>
+        )}
+      </div>
+      {msg.text && (
+        <p className="text-[13px] font-medium" style={{ color: msg.ok ? 'var(--ok)' : 'var(--bad)' }}>
+          {msg.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function NotificationsPage({ server, accent, isLight, t, Toggle }) {
   const s = useStyles(isLight);
   const [n, setN] = useState(null);
@@ -497,6 +655,7 @@ export function NotificationsPage({ server, accent, isLight, t, Toggle }) {
 
   return (
     <>
+      <WebPushCard accent={accent} isLight={isLight} t={t} />
       <div className={s.card}>
         <Toggle label={t.notifyEnable} checked={n.enabled} onToggle={() => set({ enabled: !n.enabled })} />
         <p className={`text-[13px] ${s.muted}`}>{t.notifyHelp}</p>
