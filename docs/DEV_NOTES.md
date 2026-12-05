@@ -6,8 +6,11 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 ## Current state
 
 > New session: read "📅 Plan for next week (from 2026-12-07)" below first.
-> 2026-12-05 evening: plan items 2, 4, 5 are done ("Files ↔ Home OS — work done 2026-12-05"), not released yet:
-> release Home OS 0.10.0 after OmniDrive 1.1.13 is out and the owner checked it on the iPhone.
+> 2026-12-05 late: the owner checked everything on the iPhone — **all OK** (HA, Files SSO / picker / backups,
+> AppManager in Home OS, 0.8.0 leftovers). Unreleased on `main`: HA scrollbar hidden, Spotlight web search +
+> keyboard. **Tomorrow (2026-12-06): 0.11.0** = the ideas in section C below (owner: "do the rest tomorrow").
+> Plan item 3 (OmniDrive Tailwind v4 / split footer / folder speed T1–T10) moved to the week after.
+> HA relay limitations (section B) are accepted by the owner as they are.
 
 - Latest release: **0.10.0** (2026-12-05: SSO Home OS → Files (OmniDrive 1.1.13+), wallpaper / icon from Files, daily backups into an OmniDrive folder, redesigned unsaved-changes capsule; released together with OmniDrive 1.1.14 and AppManager 0.31.0). Before: **0.9.3** (2026-12-05: remembered Home Assistant sign-ins encrypted with AES-256-GCM, key file `<data>/ha-relay.key`; Settings → Home Assistant lists them with Forget / Forget all). Before: **0.9.2** (2026-12-05: no light flash when the HA frame reloads — Home OS theme → relay cookie `hos_ha_theme`, HA launch screen painted + `selectedTheme` seeded; glass HA back button on the right). Before: **0.9.1** (2026-12-05: Home Assistant sign-in remembered on the Home OS server — relay keeps the refresh token from /auth/token and gives it back via /__homeos/restore.js when the frame storage is empty, switch "Remember the Home Assistant sign-in"; HA icon appears right after saving; Cloudflare relay used whenever Home OS is on https). Before: **0.9.0** (2026-12-04: Home Assistant core app through the Home OS relay on port 8124 — ticket + Cloudflare Access bounce, timer banner above bottom bars, Large widget drag fix, Files back button in OmniDrive's header; see "0.9.0 — work done 2026-12-04"). Before: **0.8.2** (2026-12-03: Weather swipe shows the next place instead of the home screen, page dots only while swiping). Before: **0.8.1** (2026-12-03: core apps survive rename + recreated container, fixed names App Manager / Files, AppManager top gap on iOS, seamless Files viewer). Before: **0.8.0** (2026-12-03) — see "0.9.0 — start here" below. 0.8.0: OmniDrive Pro as the core *Files* app + Storage widget, SSO Home OS → AppManager (needs AppManager 0.29), calendar alerts via Bark (lunar repeats on the server), timer alarm via Bark, Timer & Stopwatch widget, Notes widget note picker, Weather swipe / reorder / locate button / glass look, reorder world clocks, widget drag on iPhone, lower home nav bar, icons redrawn as WebP. Before: 0.7.9 (2026-12-03, the last 0.7.x: Clock app, Weather places, App status XS/S). Before: 0.7.8, 0.7.7, 0.7.6, 0.7.5, 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
 - Previous notes: latest was **0.6.3** (widgets you can edit + gallery, Running → Recent,
@@ -109,7 +112,7 @@ login page follows Appearance). OmniDrive's own plan: `docs/PLAN.md` in `boystyl
    link code in OmniDrive, Home OS signs a short ticket (HMAC, ≤ 120 s, one-time nonce), OmniDrive's
    Python API checks it and sets its session cookie. Needs work in both repos; never trust an
    unsigned header.
-3. **OmniDrive Tailwind v4 + split `footer.html`** (OmniDrive `docs/PLAN.md` steps 1–2) — CSS build
+3. ⏭️ (moved to the week after, owner 2026-12-05) **OmniDrive Tailwind v4 + split `footer.html`** (OmniDrive `docs/PLAN.md` steps 1–2) — CSS build
    stage in the Dockerfile like AppManager; keep `.github/scripts/vendor_smoke_test.py` green.
 4. ✅ (light / dark in OmniDrive 1.1.7, glass 1.1.11, radius 2026-12-05) **OmniDrive follows Home OS light / dark + radius when embedded** (today only the accent):
    read `--radius-*` / theme from the parent (same origin through `/proxy/{id}/`), add a light theme.
@@ -189,9 +192,12 @@ as OmniDrive **1.1.13** from its `main`). Home OS side is in `CHANGELOG.md` → 
 - ~~Files app: SSO Home OS → OmniDrive, file picker for wallpapers / icons, Home OS backups into OmniDrive~~
   (done 2026-12-05, see "Files ↔ Home OS"). Ask the owner to try them on the iPhone.
 - In-app bottom bars (Clock / Weather / Calendar) vs the lowered home nav bar — ask the owner.
+- **0.11.0 (owner: tomorrow, 2026-12-06)** — the ideas below. Done already (2026-12-05, unreleased): Spotlight
+  web search (Google; *Open website* for an address) + keyboard (arrows / Enter, `HomeDock.jsx` `items` / `onKey`).
+  Possible follow-up: choose the search engine in Settings.
 - Ideas: Web Push when a timer ends, precipitation map in Weather, drag a widget to another page, drag
   apps into the dock, more widgets (per-container CPU / RAM, network, uptime, bookmarks), Calendar week /
-  day / list view + search, Notes rich text / folders, Spotlight web search + keyboard navigation.
+  day / list view + search, Notes rich text / folders, ~~Spotlight web search + keyboard navigation~~ (done).
 
 ## 0.9.0 — work done 2026-12-04 (released 2026-12-04)
 

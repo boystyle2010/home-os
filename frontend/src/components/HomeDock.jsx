@@ -2,7 +2,7 @@
 // into page dots while swiping, the Spotlight-style search screen, and the dock
 // variant that shows app icons instead of the Home / Recent / Discover / Settings tabs.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, Compass, Layers, LayoutGrid, Search, Settings, X } from 'lucide-react';
+import { CalendarDays, Compass, Globe, Layers, LayoutGrid, Search, Settings, X } from 'lucide-react';
 import { noteParts, usePim } from '../pim';
 import { NotesGlyph } from './PimWidgets';
 
@@ -81,7 +81,8 @@ export function SearchPill({ pageCount, page, showDots, onSearch, onPage, isLigh
   );
 }
 
-// Spotlight: apps, notes and events in one search, recent apps when empty.
+// Spotlight: apps, notes and events in one search, recent apps when empty, then the web (Google search, or
+// open the typed address). Keyboard: arrows pick a result (the app grid moves by row / column), Enter opens it.
 export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onOpenNote, onOpenCalendar, onClose, isLight, t, lang }) {
   const [q, setQ] = useState('');
   const input = useRef(null);
@@ -126,6 +127,55 @@ export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onO
   }, [sf, apps, recentIds]);
   const noteHits = sf ? (notes || []).filter((n) => fold(n.body).includes(sf)).slice(0, 4) : [];
   const eventHits = sf ? (events || []).filter((e) => fold(`${e.title} ${e.location}`).includes(sf)).slice(0, 4) : [];
+  const qt = q.trim();
+  // A typed address (example.com, http://192.168.1.5:8080/x) can be opened as it is.
+  const urlLike = !!qt && !/\s/.test(qt) && /^(https?:\/\/)?(localhost|(\d{1,3}\.){3}\d{1,3}|([a-z0-9-]+\.)+[a-z]{2,})(:\d{1,5})?([/?#]\S*)?$/i.test(qt);
+  const webHits = qt
+    ? [
+        ...(urlLike ? [{ id: 'url', url: /^https?:\/\//i.test(qt) ? qt : `https://${qt}`, label: qt.replace(/^https?:\/\//i, '') }] : []),
+        { id: 'web', url: `https://www.google.com/search?q=${encodeURIComponent(qt)}`, label: t.spotlightWebSearch.replace('{q}', qt) },
+      ]
+    : [];
+  // One list for the keyboard, in screen order: apps, notes, events, web.
+  const items = [
+    ...appHits.map((a) => ({ kind: 'app', a })),
+    ...noteHits.map((n) => ({ kind: 'note', n })),
+    ...eventHits.map((e) => ({ kind: 'event', e })),
+    ...webHits.map((w) => ({ kind: 'web', w })),
+  ];
+  const [sel, setSel] = useState(-1);
+  useEffect(() => setSel(qt ? 0 : -1), [qt]);
+  useEffect(() => {
+    if (sel >= 0) document.querySelector(`[data-sp-idx="${sel}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [sel]);
+  const openItem = (it) => {
+    if (!it) return;
+    if (it.kind === 'app') onLaunch(it.a);
+    else if (it.kind === 'note') onOpenNote(it.n.id);
+    else if (it.kind === 'event') onOpenCalendar();
+    else window.open(it.w.url, '_blank', 'noopener,noreferrer');
+  };
+  const nApps = appHits.length;
+  const onKey = (e) => {
+    const k = e.key;
+    if (k === 'Enter') {
+      e.preventDefault();
+      openItem(items[sel >= 0 ? sel : 0]);
+      return;
+    }
+    if (!items.length) return;
+    const inApps = sel >= 0 && sel < nApps;
+    let next = sel;
+    if (k === 'ArrowDown') next = sel < 0 ? 0 : inApps ? (sel + 4 < nApps ? sel + 4 : nApps < items.length ? nApps : sel) : Math.min(items.length - 1, sel + 1);
+    else if (k === 'ArrowUp') next = inApps ? (sel - 4 >= 0 ? sel - 4 : sel) : sel - 1 >= 0 ? sel - 1 : 0;
+    else if (inApps && k === 'ArrowRight') next = Math.min(nApps - 1, sel + 1);
+    else if (inApps && k === 'ArrowLeft') next = Math.max(0, sel - 1);
+    else return;
+    e.preventDefault();
+    setSel(next);
+  };
+  const ring = isLight ? 'ring-2 ring-slate-900/25 bg-slate-900/[0.05]' : 'ring-2 ring-white/45 bg-white/[0.08]';
+  const selCls = (i) => (i === sel ? ring : '');
   const muted = isLight ? 'text-slate-500' : 'text-white/60';
   const card = `rounded-[22px] p-3 ${isLight ? 'bg-white/55' : 'bg-white/[0.08]'} backdrop-blur-xl border ${isLight ? 'border-white/70' : 'border-white/10'}`;
   const fmtDay = (d) => {
@@ -153,8 +203,8 @@ export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onO
             <section className={card}>
               <div className={`px-1 pb-2 text-[13px] font-semibold ${muted}`}>{sf ? t.spotlightApps : t.spotlightSuggested}</div>
               <div className="grid grid-cols-4 gap-y-4">
-                {appHits.map((a) => (
-                  <button key={a.id} onClick={() => onLaunch(a)} className="flex flex-col items-center gap-1.5 min-w-0">
+                {appHits.map((a, i) => (
+                  <button key={a.id} data-sp-idx={i} onClick={() => onLaunch(a)} className={`flex flex-col items-center gap-1.5 min-w-0 rounded-[18px] py-1.5 ${selCls(i)}`}>
                     {renderIcon(a, 'xl')}
                     <span className="text-[12.5px] font-medium truncate max-w-full px-1">{appLabel(a)}</span>
                   </button>
@@ -166,10 +216,11 @@ export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onO
           {noteHits.length > 0 && (
             <section className={card}>
               <div className={`px-1 pb-1 text-[13px] font-semibold ${muted}`}>{t.notesApp}</div>
-              {noteHits.map((n) => {
+              {noteHits.map((n, j) => {
                 const { title, preview } = noteParts(n.body);
+                const i = nApps + j;
                 return (
-                  <button key={n.id} onClick={() => onOpenNote(n.id)} className="w-full flex items-center gap-3 px-1 py-2 text-left min-w-0">
+                  <button key={n.id} data-sp-idx={i} onClick={() => onOpenNote(n.id)} className={`w-full flex items-center gap-3 px-1.5 py-2 rounded-[14px] text-left min-w-0 ${selCls(i)}`}>
                     <span className="w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0" style={{ background: '#ffd60a', color: '#5b4500' }}>
                       <NotesGlyph size={18} />
                     </span>
@@ -186,8 +237,8 @@ export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onO
           {eventHits.length > 0 && (
             <section className={card}>
               <div className={`px-1 pb-1 text-[13px] font-semibold ${muted}`}>{t.calendarApp}</div>
-              {eventHits.map((e) => (
-                <button key={e.id} onClick={onOpenCalendar} className="w-full flex items-center gap-3 px-1 py-2 text-left min-w-0">
+              {eventHits.map((e, j) => (
+                <button key={e.id} data-sp-idx={nApps + noteHits.length + j} onClick={onOpenCalendar} className={`w-full flex items-center gap-3 px-1.5 py-2 rounded-[14px] text-left min-w-0 ${selCls(nApps + noteHits.length + j)}`}>
                   <span className="w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0 bg-white text-[#ff3b30]">
                     <CalendarDays size={18} />
                   </span>
@@ -205,6 +256,26 @@ export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onO
 
           {sf && appHits.length + noteHits.length + eventHits.length === 0 && (
             <p className={`text-center text-[15px] pt-8 ${muted}`}>{t.noResults.replace('{q}', q.trim())}</p>
+          )}
+
+          {webHits.length > 0 && (
+            <section className={card}>
+              <div className={`px-1 pb-1 text-[13px] font-semibold ${muted}`}>{t.spotlightWeb}</div>
+              {webHits.map((w, j) => {
+                const i = items.length - webHits.length + j;
+                return (
+                  <button key={w.id} data-sp-idx={i} onClick={() => openItem({ kind: 'web', w })} className={`w-full flex items-center gap-3 px-1.5 py-2 rounded-[14px] text-left min-w-0 ${selCls(i)}`}>
+                    <span className={`w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0 ${isLight ? 'bg-slate-900/[0.07] text-slate-700' : 'bg-white/[0.12] text-white'}`}>
+                      {w.id === 'url' ? <Globe size={18} /> : <Search size={18} />}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[15px] font-semibold truncate">{w.label}</span>
+                      <span className={`block text-[13px] truncate ${muted}`}>{w.id === 'url' ? t.spotlightOpenUrl : 'Google'}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </section>
           )}
         </div>
       </div>
@@ -224,7 +295,7 @@ export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onO
               placeholder={t.spotlightPlaceholder}
               aria-label={t.spotlightPlaceholder}
               enterKeyHint="search"
-              onKeyDown={(e) => e.key === 'Enter' && appHits[0] && onLaunch(appHits[0])}
+              onKeyDown={onKey}
               className="flex-1 bg-transparent outline-none text-[17px] min-w-0"
             />
             {q && (

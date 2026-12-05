@@ -4,11 +4,15 @@ Ideas agreed for upcoming Home OS releases. Items move to `CHANGELOG.md` when th
 
 Hand-off notes for the next work session (state, release steps, rules, 0.7 plan): [`docs/DEV_NOTES.md`](docs/DEV_NOTES.md).
 
-## Next release (0.9.3 / 0.10.0)
+## Next release (0.11.0, planned 2026-12-06)
 
-- Done on `main` (Unreleased): single sign-on Home OS → Files (OmniDrive), wallpaper / icon picker from Files, Home OS backups into an OmniDrive folder (daily), Files follows the Home OS corner style. Needs OmniDrive Pro 1.1.13.
+- Done on `main` (Unreleased): Home Assistant scrollbar hidden inside Home OS; Search on the web (Google, open a typed address) and with the keyboard.
+- To do: the ideas in [`docs/DEV_NOTES.md` → C](docs/DEV_NOTES.md) (Web Push when a timer ends, precipitation map, widget to another page, apps into the dock, more widgets, Calendar views + search, Notes formatting / folders).
+- Week after: OmniDrive Pro Tailwind v4, split `footer.html`, faster folder opening (OmniDrive `docs/PLAN.md`).
 
-- Open items after 0.9.2 — iPhone checks of the Home Assistant fixes (remembered sign-in, no light flash, glass back button), relay hardening (encrypt remembered HA tokens, "forget" in Settings), leftovers from 0.8.0 (OmniDrive SSO / file picker / backups, more widgets): [`docs/DEV_NOTES.md` → Next version](docs/DEV_NOTES.md).
+## Released in 0.10.0
+
+- Single sign-on Home OS → Files (OmniDrive), wallpaper / icon picker from Files, Home OS backups into an OmniDrive folder (daily), Files follows the Home OS corner style, redesigned unsaved-changes capsule.
 
 ## Released in 0.9.1 – 0.9.2
 

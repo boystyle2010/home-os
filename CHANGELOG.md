@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Search (Spotlight) on the web:** after the apps, notes and events, *Search Google for “…”*, and *Open website* when the text is an address (`example.com`, `http://192.168.1.5:8080/…`); both open in a new tab.
+- **Search with the keyboard:** the arrow keys pick a result (the app grid moves by row and column), Enter opens the picked one; the first result is picked as you type (Return / *Search* on the iPhone keyboard opens it).
+
 ### Fixed
 - Home Assistant inside Home OS: the page's scrollbar is hidden (iOS drew it fixed at the right edge), like Home OS's own screens; AppManager Pro and OmniDrive Pro hide theirs the same way.
 
