@@ -80,6 +80,26 @@ function migrateSettings(saved) {
 // OmniDrive Pro's page colour (its status bar area while open in Home OS).
 const FILES_BG = '#0b162c';
 
+// Apps opened in a Home OS frame (same origin through /proxy/): hide the page's own scrollbars, like
+// Home OS hides its own. iOS draws the framed page's scroll indicator fixed at the right edge, and
+// only a ::-webkit-scrollbar rule that also matches the root element hides it (WebKit bug 203178);
+// a rule written for descendants only (html.x ::-webkit-scrollbar) leaves the page's own one.
+const FRAME_NO_SCROLLBAR =
+  'html,body{scrollbar-width:none!important}' +
+  '::-webkit-scrollbar{display:none!important;width:0!important;height:0!important;background:transparent!important}';
+function hideFrameScrollbars(frame) {
+  try {
+    const doc = frame && frame.contentDocument;
+    if (!doc || !doc.documentElement || doc.getElementById('homeos-no-scrollbar')) return;
+    const st = doc.createElement('style');
+    st.id = 'homeos-no-scrollbar';
+    st.textContent = FRAME_NO_SCROLLBAR;
+    (doc.head || doc.documentElement).appendChild(st);
+  } catch {
+    // another origin (a direct link): nothing to do
+  }
+}
+
 // Where a lifted widget goes, from the finger position and the widgets' boxes on its page.
 // Rows are found from the boxes (2 columns on phones, 4 on wide screens). A widget as wide
 // as the grid (Large) moves past a whole row at once: dragged up into a row it goes before
@@ -199,6 +219,12 @@ export default function App() {
     }
   };
   const [activeAppId, setActiveAppId] = useState(null);
+  // An app open full screen (AppManager, Files, Home Assistant, any proxied app): lock the home screen
+  // behind it. A swipe the framed page cannot use (a short page, or its top / bottom) otherwise
+  // scrolls Home OS underneath, and iOS shows that scroll indicator over the app.
+  useEffect(() => {
+    document.documentElement.classList.toggle('app-open', !!activeAppId);
+  }, [activeAppId]);
   const openAppsRef = useRef(openApps);
   openAppsRef.current = openApps;
   const [iframeKeys, setIframeKeys] = useState({});
@@ -1647,6 +1673,7 @@ export default function App() {
                   src={src}
                   title={appLabel(app)}
                   onLoad={(e) => {
+                    hideFrameScrollbars(e.currentTarget);
                     setLoadingApps((prev) => ({ ...prev, [app.id]: false }));
                     // Newer OmniDrive Pro versions draw its own round "back to Home OS" button in its header
                     // when it runs inside Home OS (html.in-homeos, same origin through the proxy);
@@ -1726,7 +1753,10 @@ export default function App() {
                 key={iframeKeys[app.id] || 0}
                 src={`/proxy/${app.id}/`}
                 title={app.name}
-                onLoad={() => setLoadingApps((prev) => ({ ...prev, [app.id]: false }))}
+                onLoad={(e) => {
+                  hideFrameScrollbars(e.currentTarget);
+                  setLoadingApps((prev) => ({ ...prev, [app.id]: false }));
+                }}
                 allow="clipboard-read; clipboard-write; fullscreen; autoplay"
                 className="absolute inset-0 w-full h-full border-0 bg-[var(--base)]"
               />

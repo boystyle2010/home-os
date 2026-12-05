@@ -9,7 +9,9 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 > 2026-12-05 late: the owner checked everything on the iPhone — **all OK** (HA, Files SSO / picker / backups,
 > AppManager in Home OS, 0.8.0 leftovers). Released the same night as **0.10.1**: Web Push, HA scrollbar hidden,
 > Spotlight web search + keyboard. **Tomorrow (2026-12-06): 0.11.0** = ALL the remaining ideas in section C
-> below (owner: "do all of it tomorrow in 0.11.0"). Owner still has to try Web Push on the iPhone (Home Screen, https).
+> below (owner: "do all of it tomorrow in 0.11.0"). Unreleased after 0.10.1: scrollbars over apps in Home OS fixed —
+> `html.app-open` locks the home screen while an app is open (the indicator was Home OS's own page scroll chained
+> from the frame), root scrollbar hidden, `hideFrameScrollbars()` in App.jsx styles same-origin frames. Owner still has to try Web Push on the iPhone (Home Screen, https).
 > Plan item 3 (OmniDrive Tailwind v4 / split footer / folder speed T1–T10) moved to the week after.
 > HA relay limitations (section B) are accepted by the owner as they are.
 

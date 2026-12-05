@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Apps opened inside Home OS (App Manager, Files, Home Assistant, any app through the proxy) showed scrollbars on iPhone, even on a short page: a swipe the app could not use scrolled the Home OS home screen behind it, and iOS drew that scroll indicator over the app. The home screen is now locked while an app is open, Home OS hides its own page scrollbar, and the framed page gets a no-scrollbar style (same-origin apps).
+
 ## [0.10.1] - 2026-12-05
 
 ### Added

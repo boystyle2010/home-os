@@ -319,6 +319,11 @@ body {
 .r-sheet, .r-sheet * { overscroll-behavior: contain; scrollbar-width: none; }
 .r-sheet::-webkit-scrollbar, .r-sheet *::-webkit-scrollbar { display: none; }
 html.sheet-open, html.sheet-open body { overflow: hidden; }
+/* An app open full screen: the home screen behind it never scrolls (see App.jsx app-open). */
+html.app-open, html.app-open body { overflow: hidden; overscroll-behavior: none; }
+/* Home OS's own page scroller: no scrollbar, like its sheets and pagers. */
+html, body { scrollbar-width: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
 /* Glass finish drawn over Home OS's own full-bleed icons (their background is
    tinted, semi-transparent glass): top sheen, bright rim, soft bottom edge. */
