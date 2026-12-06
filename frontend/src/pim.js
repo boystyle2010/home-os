@@ -2,6 +2,7 @@
 // One fetch feeds every widget and the app; saves update all of them at once.
 import { useEffect, useState } from 'react';
 import { lunarOf } from './lunar';
+import { plainText } from './components/NoteRich';
 
 const stores = {
   events: { url: '/api/calendar/events', data: null, at: 0, subs: new Set(), loading: null },
@@ -168,16 +169,16 @@ export function timeLabel(e, t, use24h = true) {
 }
 
 // Note title = first non-empty line; preview = the rest.
+// Formatting marks (# heading, - [ ] checklist, **bold**…) are left out.
 export function noteParts(body) {
-  const lines = (body || '').split('\n');
-  const i = lines.findIndex((l) => l.trim());
+  const lines = (body || '').split('\n').map((l) => plainText(l).trim());
+  const i = lines.findIndex(Boolean);
   if (i < 0) return { title: '', preview: '' };
   const preview = lines
     .slice(i + 1)
-    .map((l) => l.trim())
     .filter(Boolean)
     .join(' ');
-  return { title: lines[i].trim(), preview };
+  return { title: lines[i], preview };
 }
 
 export function relTime(ms, lang) {

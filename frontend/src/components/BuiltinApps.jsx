@@ -1,7 +1,9 @@
 // The built-in Calendar and Notes apps (full screen, Apple-style), opened from
 // their home-screen icons and widgets. Data: /api/calendar/events, /api/notes.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Loader2, MapPin, Pin, PinOff, Plus, Search, SquarePen, Trash2, X } from 'lucide-react';
+import { flushSync } from 'react-dom';
+import { Bold, Check, ChevronLeft, ChevronRight, Folder, FolderMinus, FolderPlus, Heading1, Heading2, Italic, List, ListChecks, ListOrdered, Loader2, MapPin, Pencil, Pin, PinOff, Plus, Quote, Search, SquarePen, Strikethrough, Trash2, X } from 'lucide-react';
+import { NoteRender, applyInline, applyLineFormat, continueList, toggleCheck } from './NoteRich';
 import { lunarOf, lunarYearName } from '../lunar';
 import {
   EVENT_COLORS,
@@ -635,12 +637,24 @@ export function NotesApp({ onClose, t, lang, isLight, initial, wallpaper }) {
   const notes = usePim('notes');
   const [openId, setOpenId] = useState(initial?.noteId || (initial?.newNote ? 'new' : null));
   const [q, setQ] = useState('');
+  // Folders (0.11.0): null = all notes; a name = that folder. Folders are the names used by
+  // notes, plus ones made here that are still empty (kept until the app closes).
+  const [folder, setFolder] = useState(null);
+  const [made, setMade] = useState([]);
+  const [folderSheet, setFolderSheet] = useState(null); // { mode: 'new' | 'rename' | 'delete', name }
   const muted = isLight ? 'text-slate-500' : 'text-[#8e8e93]';
+  const folders = useMemo(() => {
+    const set = new Set(made);
+    for (const n of notes || []) if (n.folder) set.add(n.folder);
+    return [...set].sort((a, b) => a.localeCompare(b, localeOf(lang)));
+  }, [notes, made, lang]);
+  const countIn = (f) => (notes || []).filter((n) => n.folder === f).length;
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
-    const list = notes || [];
+    let list = notes || [];
+    if (folder != null) list = list.filter((n) => n.folder === folder);
     return s ? list.filter((n) => n.body.toLowerCase().includes(s)) : list;
-  }, [notes, q]);
+  }, [notes, q, folder]);
   // iOS-style sections: Pinned, Today, Yesterday, Previous 7 days, then by month.
   const sections = useMemo(() => {
     const locale = localeOf(lang);
@@ -672,6 +686,30 @@ export function NotesApp({ onClose, t, lang, isLight, initial, wallpaper }) {
   const card = `rounded-[22px] overflow-hidden backdrop-blur-xl ${isLight ? 'bg-white/70' : 'bg-white/[0.09]'}`;
   const line = isLight ? 'border-slate-900/8' : 'border-white/[0.1]';
 
+  // Rename / delete a folder = change the folder of every note in it.
+  const moveAll = async (from, to) => {
+    for (const n of (notes || []).filter((x) => x.folder === from)) {
+      await saveNote({ ...n, folder: to });
+    }
+  };
+  const submitFolder = async (name) => {
+    const sheet = folderSheet;
+    setFolderSheet(null);
+    if (sheet.mode === 'delete') {
+      await moveAll(sheet.name, '').catch(() => {});
+      setMade((m) => m.filter((x) => x !== sheet.name));
+      setFolder(null);
+      return;
+    }
+    const clean = (name || '').trim().slice(0, 40);
+    if (!clean) return;
+    if (sheet.mode === 'rename') {
+      await moveAll(sheet.name, clean).catch(() => {});
+      setMade((m) => m.map((x) => (x === sheet.name ? clean : x)));
+    } else if (!folders.includes(clean)) setMade((m) => [...m, clean]);
+    setFolder(clean);
+  };
+
   if (openId) {
     const note = openId === 'new' ? null : (notes || []).find((n) => n.id === openId);
     if (openId !== 'new' && notes && !note) {
@@ -680,21 +718,66 @@ export function NotesApp({ onClose, t, lang, isLight, initial, wallpaper }) {
     }
     return (
       <AppScreen isLight={isLight} label={t.notesApp} wallpaper={wallpaper}>
-        <NoteEditor key="editor" note={note} onBack={() => setOpenId(null)} onCreated={(n) => setOpenId(n.id)} t={t} lang={lang} isLight={isLight} />
+        <NoteEditor
+          key="editor"
+          note={note}
+          folder={folder || ''}
+          folders={folders}
+          onNewFolder={(f) => setMade((m) => (m.includes(f) ? m : [...m, f]))}
+          onBack={() => setOpenId(null)}
+          onCreated={(n) => setOpenId(n.id)}
+          t={t}
+          lang={lang}
+          isLight={isLight}
+        />
       </AppScreen>
     );
   }
 
+  const chip = (active) =>
+    `h-9 px-3.5 rounded-full text-[14.5px] font-semibold whitespace-nowrap flex items-center gap-1.5 shrink-0 ${
+      active ? 'text-black' : `ios-glass-btn ${isLight ? 'ios-glass-light' : ''}`
+    }`;
   return (
     <AppScreen isLight={isLight} label={t.notesApp} wallpaper={wallpaper}>
       <TopBar isLight={isLight} left={<GlassButton onClick={onClose} label={t.home} isLight={isLight} className="w-11 px-0"><ChevronLeft size={24} /></GlassButton>} />
       <div className="flex-1 overflow-y-auto overscroll-contain" style={topPad}>
         <div className="max-w-2xl mx-auto px-safe [--gutter:16px] pb-16">
-          <h1 className="text-[34px] font-bold tracking-tight leading-tight">{t.notesApp}</h1>
-          <div className={`text-[15px] ${muted}`}>{t.notesCount.replace('{n}', (notes || []).length)}</div>
+          <div className="flex items-end gap-2">
+            <h1 className="flex-1 min-w-0 text-[34px] font-bold tracking-tight leading-tight truncate">{folder ?? t.notesApp}</h1>
+            {folder != null && (
+              <span className="flex gap-1.5 pb-1.5">
+                <button onClick={() => setFolderSheet({ mode: 'rename', name: folder })} aria-label={t.notesFolderRename} className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} w-10 h-10 rounded-full flex items-center justify-center`} style={{ color: NOTES_YELLOW }} data-folder-rename>
+                  <Pencil size={17} />
+                </button>
+                <button onClick={() => setFolderSheet({ mode: 'delete', name: folder })} aria-label={t.notesFolderDelete} className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} w-10 h-10 rounded-full flex items-center justify-center`} style={{ color: NOTES_YELLOW }} data-folder-delete>
+                  <FolderMinus size={17} />
+                </button>
+              </span>
+            )}
+          </div>
+          <div className={`text-[15px] ${muted}`}>{t.notesCount.replace('{n}', folder == null ? (notes || []).length : countIn(folder))}</div>
+
+          {/* Folders */}
+          <div className="mt-3 -mx-1 px-1 flex gap-2 overflow-x-auto no-scrollbar pb-1" data-note-folders>
+            <button onClick={() => setFolder(null)} className={chip(folder == null)} style={folder == null ? { backgroundColor: NOTES_YELLOW } : undefined} aria-pressed={folder == null}>
+              {t.notesFolderAll}
+            </button>
+            {folders.map((f) => (
+              <button key={f} onClick={() => setFolder(f)} className={chip(folder === f)} style={folder === f ? { backgroundColor: NOTES_YELLOW } : undefined} aria-pressed={folder === f} data-folder={f}>
+                <Folder size={15} />
+                {f}
+                <span className="opacity-60 tabular-nums">{countIn(f)}</span>
+              </button>
+            ))}
+            <button onClick={() => setFolderSheet({ mode: 'new', name: '' })} className={chip(false)} aria-label={t.notesFolderNew} data-folder-new>
+              <FolderPlus size={16} style={{ color: NOTES_YELLOW }} />
+              {t.notesFolderNew}
+            </button>
+          </div>
 
           {/* Search (glass capsule) with New note beside it */}
-          <div className="mt-4 flex items-center gap-2.5">
+          <div className="mt-3 flex items-center gap-2.5">
             <label className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} flex-1 h-12 px-4 rounded-full flex items-center gap-2.5`} data-notes-search>
               <Search size={19} className={muted} />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.notesSearch} aria-label={t.notesSearch} className="flex-1 min-w-0 bg-transparent outline-none text-[17px]" />
@@ -712,7 +795,7 @@ export function NotesApp({ onClose, t, lang, isLight, initial, wallpaper }) {
           {notes == null ? (
             <Loader2 size={18} className={`mt-6 animate-spin ${muted}`} />
           ) : filtered.length === 0 ? (
-            <p className={`text-center text-[15px] pt-12 ${muted}`}>{q ? t.noResults.replace('{q}', q.trim()) : t.notesEmpty}</p>
+            <p className={`text-center text-[15px] pt-12 ${muted}`}>{q ? t.noResults.replace('{q}', q.trim()) : folder != null ? t.notesFolderEmpty : t.notesEmpty}</p>
           ) : (
             sections.map((sec) => (
               <section key={sec.key} className="mt-6">
@@ -729,6 +812,12 @@ export function NotesApp({ onClose, t, lang, isLight, initial, wallpaper }) {
                             {'  '}
                             {preview || t.notesNoText}
                           </span>
+                          {folder == null && n.folder && (
+                            <span className={`flex items-center gap-1 text-[12.5px] mt-0.5 ${muted}`}>
+                              <Folder size={12} />
+                              {n.folder}
+                            </span>
+                          )}
                         </button>
                       </li>
                     );
@@ -739,40 +828,121 @@ export function NotesApp({ onClose, t, lang, isLight, initial, wallpaper }) {
           )}
         </div>
       </div>
+      {folderSheet && <FolderSheet sheet={folderSheet} count={folderSheet.name ? countIn(folderSheet.name) : 0} onSubmit={submitFolder} onClose={() => setFolderSheet(null)} t={t} isLight={isLight} />}
     </AppScreen>
   );
 }
 
-function NoteEditor({ note, onBack, onCreated, t, lang, isLight }) {
+// New folder / rename / delete (notes stay, they move out of the folder).
+function FolderSheet({ sheet, count, onSubmit, onClose, t, isLight }) {
+  const [name, setName] = useState(sheet.mode === 'rename' ? sheet.name : '');
+  const muted = isLight ? 'text-slate-500' : 'text-[#8e8e93]';
+  const del = sheet.mode === 'delete';
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-3" onClick={onClose}>
+      <form
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSubmit(name);
+        }}
+        className={`animate-sheet w-full max-w-sm rounded-[14px] p-4 space-y-3 ${isLight ? 'bg-white' : 'bg-[#1c1c1e]'}`}
+        style={{ marginBottom: 'var(--safe-bottom)' }}
+        data-folder-sheet={sheet.mode}
+      >
+        <p className="text-[16px] font-semibold text-center">{del ? t.notesFolderDelete : sheet.mode === 'rename' ? t.notesFolderRename : t.notesFolderNew}</p>
+        {del ? (
+          <p className={`text-[13.5px] text-center ${muted}`}>{t.notesFolderDeleteHelp.replace('{name}', sheet.name).replace('{n}', count)}</p>
+        ) : (
+          <input
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={40}
+            placeholder={t.notesFolderName}
+            aria-label={t.notesFolderName}
+            className={`w-full h-11 px-3 rounded-[10px] outline-none text-[16px] ${isLight ? 'bg-slate-900/[0.06]' : 'bg-white/[0.1]'}`}
+            data-folder-name
+          />
+        )}
+        <div className="flex gap-2">
+          <button type="button" onClick={onClose} className={`flex-1 h-11 rounded-[10px] text-[15px] ${isLight ? 'bg-slate-900/5' : 'bg-white/10'}`}>
+            {t.cancel}
+          </button>
+          <button
+            type="submit"
+            disabled={!del && !name.trim()}
+            className="flex-1 h-11 rounded-[10px] text-[15px] font-semibold disabled:opacity-40"
+            style={del ? { backgroundColor: 'var(--bad)', color: '#fff' } : { backgroundColor: NOTES_YELLOW, color: '#000' }}
+            data-folder-ok
+          >
+            {del ? t.notesFolderDelete : sheet.mode === 'rename' ? t.save : t.add}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+// Moves the format bar above the on-screen keyboard (iOS keeps fixed elements behind it).
+function useKeyboardInset() {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return undefined;
+    const set = () => setInset(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+    set();
+    vv.addEventListener('resize', set);
+    vv.addEventListener('scroll', set);
+    return () => {
+      vv.removeEventListener('resize', set);
+      vv.removeEventListener('scroll', set);
+    };
+  }, []);
+  return inset;
+}
+
+function NoteEditor({ note, folder: newFolder = '', folders, onNewFolder, onBack, onCreated, t, lang, isLight }) {
   const [body, setBody] = useState(note?.body || '');
   const [state, setState] = useState(''); // '' | saving | error
   const [confirmDel, setConfirmDel] = useState(false);
+  // A note opens formatted (checklists can be ticked); tapping the text edits it.
+  const [editing, setEditing] = useState(!note);
+  const [folder, setFolder] = useState(note?.folder ?? newFolder);
+  const [pickFolder, setPickFolder] = useState(false);
   const saved = useRef(note?.body || '');
+  const savedFolder = useRef(note?.folder ?? newFolder);
   const idRef = useRef(note?.id || null);
   const timer = useRef(null);
   const creating = useRef(null);
+  const area = useRef(null);
+  const kb = useKeyboardInset();
   const muted = isLight ? 'text-slate-500' : 'text-[#8e8e93]';
+  const meta = () => ({ pinned: note?.pinned || false, color: note?.color || '' });
 
-  const flush = async (text) => {
+  const flush = async (text, f = folder) => {
     clearTimeout(timer.current);
-    if (text === saved.current) return;
+    if (text === saved.current && f === savedFolder.current) return;
     if (!idRef.current && !text.trim()) return;
     setState('saving');
     try {
       if (!idRef.current) {
         // Only one create, even when typing fast.
-        creating.current = creating.current || saveNote({ body: text });
+        creating.current = creating.current || saveNote({ body: text, folder: f });
         const n = await creating.current;
         idRef.current = n.id;
         saved.current = n.body;
-        if (n.body !== text) {
-          const u = await saveNote({ ...n, body: text });
+        savedFolder.current = n.folder || '';
+        if (n.body !== text || savedFolder.current !== f) {
+          const u = await saveNote({ ...n, body: text, folder: f });
           saved.current = u.body;
+          savedFolder.current = u.folder || '';
         }
         onCreated?.(n);
       } else {
-        const u = await saveNote({ id: idRef.current, body: text, pinned: note?.pinned || false, color: note?.color || '' });
+        const u = await saveNote({ id: idRef.current, body: text, folder: f, ...meta() });
         saved.current = u.body;
+        savedFolder.current = u.folder || '';
       }
       setState('');
     } catch {
@@ -792,8 +962,42 @@ function NoteEditor({ note, onBack, onCreated, t, lang, isLight }) {
   };
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  // Format bar / Enter: change the text and keep the selection where it belongs.
+  const apply = (fn) => {
+    const el = area.current;
+    if (!el) return;
+    const r = fn(el.value, el.selectionStart, el.selectionEnd);
+    if (!r) return false;
+    // Commit at once and put the caret back before the next key arrives.
+    flushSync(() => change(r.value));
+    el.focus();
+    el.setSelectionRange(r.start, r.end);
+    return true;
+  };
+  const startEditing = (atEnd = true) => {
+    setEditing(true);
+    requestAnimationFrame(() => {
+      const el = area.current;
+      if (!el) return;
+      el.focus();
+      if (atEnd) el.setSelectionRange(el.value.length, el.value.length);
+    });
+  };
+  const tools = [
+    ['h1', t.notesFmtTitle, <Heading1 key="i" size={19} />, (v, a, b) => applyLineFormat(v, a, b, 'h1')],
+    ['h2', t.notesFmtHeading, <Heading2 key="i" size={19} />, (v, a, b) => applyLineFormat(v, a, b, 'h2')],
+    ['bold', t.notesFmtBold, <Bold key="i" size={18} />, (v, a, b) => applyInline(v, a, b, '**')],
+    ['italic', t.notesFmtItalic, <Italic key="i" size={18} />, (v, a, b) => applyInline(v, a, b, '*')],
+    ['strike', t.notesFmtStrike, <Strikethrough key="i" size={18} />, (v, a, b) => applyInline(v, a, b, '~~')],
+    ['check', t.notesFmtChecklist, <ListChecks key="i" size={19} />, (v, a, b) => applyLineFormat(v, a, b, 'check')],
+    ['bullet', t.notesFmtBullets, <List key="i" size={19} />, (v, a, b) => applyLineFormat(v, a, b, 'bullet')],
+    ['number', t.notesFmtNumbers, <ListOrdered key="i" size={19} />, (v, a, b) => applyLineFormat(v, a, b, 'number')],
+    ['quote', t.notesFmtQuote, <Quote key="i" size={17} />, (v, a, b) => applyLineFormat(v, a, b, 'quote')],
+  ];
+
   const when = note ? new Date(note.updatedAt) : new Date();
   const stamp = new Intl.DateTimeFormat(localeOf(lang), { dateStyle: 'long', timeStyle: 'short' }).format(when);
+  const glass = `ios-glass-btn ${isLight ? 'ios-glass-light' : ''}`;
   return (
     <>
       <TopBar
@@ -807,42 +1011,164 @@ function NoteEditor({ note, onBack, onCreated, t, lang, isLight }) {
           <>
             {state === 'saving' && <Loader2 size={16} className={`animate-spin ${muted}`} aria-label={t.saving} />}
             {state === 'error' && <span className="text-[12.5px]" style={{ color: 'var(--bad)' }}>{t.saveFailed}</span>}
+            <button onClick={() => setPickFolder(true)} aria-label={t.notesMoveToFolder} title={t.notesMoveToFolder} className={`${glass} w-11 h-11 rounded-full flex items-center justify-center`} style={{ color: NOTES_YELLOW }} data-note-folder-btn>
+              <Folder size={19} />
+            </button>
             {note && (
               <button
-                onClick={() => saveNote({ ...note, body: saved.current, pinned: !note.pinned }).catch(() => setState('error'))}
+                onClick={() => saveNote({ ...note, body: saved.current, folder: savedFolder.current, pinned: !note.pinned }).catch(() => setState('error'))}
                 aria-label={note.pinned ? t.notesUnpin : t.notesPin}
                 aria-pressed={note.pinned}
-                className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} w-11 h-11 rounded-full flex items-center justify-center`}
+                className={`${glass} w-11 h-11 rounded-full flex items-center justify-center`}
                 style={{ color: NOTES_YELLOW }}
               >
                 {note.pinned ? <PinOff size={19} /> : <Pin size={19} />}
               </button>
             )}
             {note && (
-              <button onClick={() => setConfirmDel(true)} aria-label={t.notesDelete} className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} w-11 h-11 rounded-full flex items-center justify-center`} style={{ color: NOTES_YELLOW }}>
+              <button onClick={() => setConfirmDel(true)} aria-label={t.notesDelete} className={`${glass} w-11 h-11 rounded-full flex items-center justify-center`} style={{ color: NOTES_YELLOW }}>
                 <Trash2 size={19} />
               </button>
             )}
-            <button onClick={() => document.activeElement?.blur()} className={`ios-glass-btn ${isLight ? 'ios-glass-light' : ''} h-11 px-4 rounded-full text-[16px] font-semibold`} style={{ color: NOTES_YELLOW }}>
-              {t.done}
-            </button>
+            {editing ? (
+              <button
+                onClick={() => {
+                  document.activeElement?.blur();
+                  flush(body);
+                  if (body.trim()) setEditing(false);
+                }}
+                className={`${glass} h-11 px-4 rounded-full text-[16px] font-semibold`}
+                style={{ color: NOTES_YELLOW }}
+                data-note-done
+              >
+                {t.done}
+              </button>
+            ) : (
+              <button onClick={() => startEditing()} aria-label={t.notesEdit} className={`${glass} w-11 h-11 rounded-full flex items-center justify-center`} style={{ color: NOTES_YELLOW }} data-note-edit>
+                <SquarePen size={19} />
+              </button>
+            )}
           </>
         }
       />
       <div className="flex-1 overflow-y-auto overscroll-contain" style={topPad}>
         <div className="max-w-2xl mx-auto px-safe [--gutter:18px] h-full flex flex-col">
-          <div className={`text-center text-[12.5px] pt-1 pb-2 ${muted}`}>{stamp}</div>
-          <textarea
-            value={body}
-            onChange={(e) => change(e.target.value)}
-            onBlur={() => flush(body)}
-            autoFocus={!note}
-            placeholder={t.notesPlaceholder}
-            aria-label={t.notesApp}
-            className="flex-1 min-h-[60dvh] w-full bg-transparent outline-none resize-none text-[17px] leading-[1.45] pb-24"
-          />
+          <div className={`text-center text-[12.5px] pt-1 pb-2 ${muted}`}>
+            {stamp}
+            {folder && (
+              <>
+                {' · '}
+                <Folder size={11} className="inline -mt-0.5" /> {folder}
+              </>
+            )}
+          </div>
+          {editing ? (
+            <textarea
+              ref={area}
+              value={body}
+              onChange={(e) => change(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.currentTarget.selectionStart === e.currentTarget.selectionEnd) {
+                  if (apply((v, a) => continueList(v, a))) e.preventDefault();
+                }
+              }}
+              onBlur={() => flush(body)}
+              autoFocus={!note}
+              placeholder={t.notesPlaceholder}
+              aria-label={t.notesApp}
+              className="flex-1 min-h-[60dvh] w-full bg-transparent outline-none resize-none text-[17px] leading-[1.45] pb-40"
+              data-note-text
+            />
+          ) : (
+            <div
+              className="flex-1 min-h-[60dvh] text-[17px] leading-[1.45] pb-24 cursor-text"
+              onClick={(e) => !e.target.closest('a,button') && startEditing()}
+              style={{ '--note-link': NOTES_YELLOW }}
+              data-note-view
+            >
+              {body.trim() ? (
+                <NoteRender
+                  body={body}
+                  isLight={isLight}
+                  accent={NOTES_YELLOW}
+                  onToggle={(i) => {
+                    const next = toggleCheck(body, i);
+                    setBody(next);
+                    flush(next);
+                  }}
+                />
+              ) : (
+                <span className={muted}>{t.notesPlaceholder}</span>
+              )}
+            </div>
+          )}
         </div>
       </div>
+      {editing && (
+        <div className="fixed inset-x-0 z-30 flex justify-center px-safe [--gutter:10px] pointer-events-none" style={{ bottom: kb ? kb + 6 : 'calc(var(--safe-bottom) + 10px)' }}>
+          <div className={`${glass} pointer-events-auto max-w-full overflow-x-auto no-scrollbar rounded-full p-1 flex gap-0.5`} role="toolbar" aria-label={t.notesFormat} data-note-toolbar>
+            {tools.map(([k, label, icon, fn]) => (
+              <button
+                key={k}
+                type="button"
+                // Keep the keyboard and the selection: the button never takes the focus.
+                onPointerDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => apply(fn)}
+                aria-label={label}
+                title={label}
+                className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center ${isLight ? 'active:bg-slate-900/10' : 'active:bg-white/15'}`}
+                data-fmt={k}
+              >
+                {icon}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {pickFolder && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-3" onClick={() => setPickFolder(false)}>
+          <div onClick={(e) => e.stopPropagation()} className={`animate-sheet w-full max-w-sm rounded-[14px] p-2 ${isLight ? 'bg-white' : 'bg-[#1c1c1e]'}`} style={{ marginBottom: 'var(--safe-bottom)' }} data-folder-picker>
+            <p className="text-[15px] font-semibold text-center py-2">{t.notesMoveToFolder}</p>
+            <ul className="max-h-[50dvh] overflow-y-auto">
+              {['', ...folders].map((f) => (
+                <li key={f || '-'}>
+                  <button
+                    onClick={() => {
+                      setFolder(f);
+                      setPickFolder(false);
+                      flush(body, f);
+                    }}
+                    className={`w-full h-11 px-3 rounded-[10px] flex items-center gap-2.5 text-[15.5px] text-left ${isLight ? 'hover:bg-slate-900/5' : 'hover:bg-white/10'}`}
+                    data-pick-folder={f}
+                  >
+                    <Folder size={17} style={{ color: NOTES_YELLOW }} className={f ? '' : 'opacity-40'} />
+                    <span className="flex-1 truncate">{f || t.notesNoFolder}</span>
+                    {folder === f && <Check size={17} style={{ color: NOTES_YELLOW }} />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <form
+              className="flex gap-2 p-1 pt-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget).get('f')?.toString().trim().slice(0, 40);
+                if (!f) return;
+                onNewFolder?.(f);
+                setFolder(f);
+                setPickFolder(false);
+                flush(body, f);
+              }}
+            >
+              <input name="f" maxLength={40} placeholder={t.notesFolderNew} aria-label={t.notesFolderNew} className={`flex-1 min-w-0 h-10 px-3 rounded-[10px] outline-none text-[15px] ${isLight ? 'bg-slate-900/[0.06]' : 'bg-white/[0.1]'}`} data-new-folder-input />
+              <button type="submit" className="h-10 px-4 rounded-[10px] text-[15px] font-semibold text-black" style={{ backgroundColor: NOTES_YELLOW }}>
+                {t.add}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
       {confirmDel && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-3" onClick={() => setConfirmDel(false)}>
           <div onClick={(e) => e.stopPropagation()} className={`animate-sheet w-full max-w-sm rounded-[14px] p-4 space-y-3 ${isLight ? 'bg-white' : 'bg-[#1c1c1e]'}`} style={{ marginBottom: 'var(--safe-bottom)' }}>
@@ -870,4 +1196,3 @@ function NoteEditor({ note, onBack, onCreated, t, lang, isLight }) {
     </>
   );
 }
-

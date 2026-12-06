@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -80,6 +81,7 @@ type Note struct {
 	Body      string `json:"body"`
 	Pinned    bool   `json:"pinned"`
 	Color     string `json:"color"`
+	Folder    string `json:"folder"` // "" = no folder (0.11.0)
 	CreatedAt int64  `json:"createdAt"`
 	UpdatedAt int64  `json:"updatedAt"`
 }
@@ -203,7 +205,31 @@ func migratePIM(conn *sql.DB) error {
 			}
 		}
 	}
+	// 0.11.0: notes can be kept in folders.
+	var n int
+	if err := conn.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('notes') WHERE name = 'folder'`).Scan(&n); err != nil {
+		return err
+	}
+	if n == 0 {
+		if _, err := conn.Exec(`ALTER TABLE notes ADD COLUMN folder TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// CleanFolder trims a note folder name: at most 40 characters, no control characters.
+func CleanFolder(s string) (string, error) {
+	s = strings.TrimSpace(s)
+	if utf8.RuneCountInString(s) > 40 {
+		return "", errors.New("folder name is too long (max 40)")
+	}
+	for _, r := range s {
+		if unicode.IsControl(r) {
+			return "", errors.New("invalid folder name")
+		}
+	}
+	return s, nil
 }
 
 // ListEvents returns every event (a home calendar is small; repeats are
@@ -289,12 +315,12 @@ func DeleteEvent(conn *sql.DB, id string) error {
 
 // ── Notes ──────────────────────────────────────────────────────────────────
 
-const noteCols = `id, body, pinned, color, created_at, updated_at`
+const noteCols = `id, body, pinned, color, created_at, updated_at, folder`
 
 func scanNote(row interface{ Scan(...any) error }) (Note, error) {
 	var n Note
 	var pinned int
-	err := row.Scan(&n.ID, &n.Body, &pinned, &n.Color, &n.CreatedAt, &n.UpdatedAt)
+	err := row.Scan(&n.ID, &n.Body, &pinned, &n.Color, &n.CreatedAt, &n.UpdatedAt, &n.Folder)
 	n.Pinned = pinned == 1
 	return n, err
 }
@@ -336,6 +362,11 @@ func SaveNote(conn *sql.DB, n Note) (*Note, error) {
 	if !reColor.MatchString(n.Color) {
 		return nil, errors.New("invalid colour")
 	}
+	folder, err := CleanFolder(n.Folder)
+	if err != nil {
+		return nil, err
+	}
+	n.Folder = folder
 	now := time.Now().UnixMilli()
 	pinned := 0
 	if n.Pinned {
@@ -351,7 +382,7 @@ func SaveNote(conn *sql.DB, n Note) (*Note, error) {
 		}
 		n.ID = newID("nt_")
 		n.CreatedAt, n.UpdatedAt = now, now
-		_, err := conn.Exec(`INSERT INTO notes (`+noteCols+`) VALUES (?,?,?,?,?,?)`, n.ID, n.Body, pinned, n.Color, n.CreatedAt, n.UpdatedAt)
+		_, err := conn.Exec(`INSERT INTO notes (`+noteCols+`) VALUES (?,?,?,?,?,?,?)`, n.ID, n.Body, pinned, n.Color, n.CreatedAt, n.UpdatedAt, n.Folder)
 		if err != nil {
 			return nil, err
 		}
@@ -364,9 +395,9 @@ func SaveNote(conn *sql.DB, n Note) (*Note, error) {
 	n.CreatedAt = old.CreatedAt
 	n.UpdatedAt = now
 	if old.Body == n.Body {
-		n.UpdatedAt = old.UpdatedAt // pin / colour only: keep its place in "recent"
+		n.UpdatedAt = old.UpdatedAt // pin / colour / folder only: keep its place in "recent"
 	}
-	_, err = conn.Exec(`UPDATE notes SET body=?, pinned=?, color=?, updated_at=? WHERE id=?`, n.Body, pinned, n.Color, n.UpdatedAt, n.ID)
+	_, err = conn.Exec(`UPDATE notes SET body=?, pinned=?, color=?, updated_at=?, folder=? WHERE id=?`, n.Body, pinned, n.Color, n.UpdatedAt, n.Folder, n.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -412,11 +443,16 @@ func replacePIM(tx *sql.Tx, events []Event, notes []Note) error {
 			if n.ID == "" || len(n.Body) > maxNoteBytes || !reColor.MatchString(n.Color) {
 				continue
 			}
+			if f, err := CleanFolder(n.Folder); err == nil {
+				n.Folder = f
+			} else {
+				n.Folder = ""
+			}
 			pinned := 0
 			if n.Pinned {
 				pinned = 1
 			}
-			if _, err := tx.Exec(`INSERT INTO notes (`+noteCols+`) VALUES (?,?,?,?,?,?)`, n.ID, n.Body, pinned, n.Color, n.CreatedAt, n.UpdatedAt); err != nil {
+			if _, err := tx.Exec(`INSERT INTO notes (`+noteCols+`) VALUES (?,?,?,?,?,?,?)`, n.ID, n.Body, pinned, n.Color, n.CreatedAt, n.UpdatedAt, n.Folder); err != nil {
 				return err
 			}
 		}

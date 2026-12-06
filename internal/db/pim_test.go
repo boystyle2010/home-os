@@ -104,3 +104,43 @@ func TestNotesOrderAndBackup(t *testing.T) {
 		t.Fatal("old backup wiped notes")
 	}
 }
+
+func TestNoteFolders(t *testing.T) {
+	conn, err := Init(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	n, err := SaveNote(conn, Note{Body: "Recipe", Folder: "  Nấu ăn "})
+	if err != nil || n.Folder != "Nấu ăn" {
+		t.Fatalf("folder not trimmed: %+v %v", n, err)
+	}
+	if _, err := SaveNote(conn, Note{Body: "x", Folder: "a\nb"}); err == nil {
+		t.Fatal("control characters accepted")
+	}
+	if _, err := SaveNote(conn, Note{Body: "x", Folder: "12345678901234567890123456789012345678901"}); err == nil {
+		t.Fatal("41-character folder accepted")
+	}
+	before := n.UpdatedAt
+	n.Folder = ""
+	moved, err := SaveNote(conn, *n)
+	if err != nil || moved.Folder != "" || moved.UpdatedAt != before {
+		t.Fatalf("moving out of a folder should keep the edit time: %+v %v", moved, err)
+	}
+	payload, _ := ExportBackup(conn, "test")
+	other, _ := Init(t.TempDir())
+	defer other.Close()
+	n.Folder = "Kept"
+	SaveNote(conn, *n)
+	payload, _ = ExportBackup(conn, "test")
+	raw, _ := json.Marshal(payload)
+	var back BackupPayload
+	json.Unmarshal(raw, &back)
+	if err := ImportBackup(other, back); err != nil {
+		t.Fatal(err)
+	}
+	notes, _ := ListNotes(other)
+	if len(notes) != 1 || notes[0].Folder != "Kept" {
+		t.Fatalf("folder lost in backup: %+v", notes)
+	}
+}
