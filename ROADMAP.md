@@ -4,10 +4,15 @@ Ideas agreed for upcoming Home OS releases. Items move to `CHANGELOG.md` when th
 
 Hand-off notes for the next work session (state, release steps, rules, 0.7 plan): [`docs/DEV_NOTES.md`](docs/DEV_NOTES.md).
 
-## Next
+## Next (week from 2026-12-07)
 
-- Week from 2026-12-07: OmniDrive Pro Tailwind v4, split `footer.html`, faster folder opening (OmniDrive `docs/PLAN.md`).
-- Owner's iPhone check of 0.11.0 (touch drag between pages / into the dock, Notes format bar above the keyboard, real radar tiles, Network / container widgets on the real server).
+- OmniDrive Pro: Tailwind v4, faster folder opening (T1–T10), split `footer.html`; then the Go server (OmniDrive `docs/PLAN.md`).
+- Fix bugs in the current versions (Home OS 0.11.1, AppManager 0.32.0, OmniDrive 1.1.19) if any are found on the iPhone.
+- Owner's iPhone check of 0.11.0 + 0.11.1 (update through AppManager from an icon / About, touch drag between pages / into the dock, Notes format bar above the keyboard, real radar tiles, Network / container widgets on the real server).
+
+## Released in 0.11.1
+
+- Every app update goes through AppManager (backup, health check, automatic rollback): blue dot on an icon → Update, a bar inside opened apps, and Update in About of Home OS, OmniDrive and AppManager with a progress bar. Server widget (CPU / RAM / disk rings, network, uptime). Fixes: widget gallery style buttons, blank in-app browser after a web search, Uptime S, Network XS graph.
 
 ## Released in 0.11.0
 
