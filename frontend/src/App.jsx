@@ -61,6 +61,8 @@ function hostOf(url) {
 
 const RECENT_MAX = 8;
 const MAX_PAGES = 6;
+const DOCK_MAX = 5; // app icons in the dock
+const WIDGET_EDGE = 26; // px from the screen edge where a lifted widget turns the page
 
 // v1: older saved layouts used 2 wide cards per row; the home screen is now an icon grid.
 // v2 → v3: the glass got blurrier (iOS Control Center style); the old default
@@ -457,6 +459,8 @@ export default function App() {
   const dockTab = showSettings ? 'settings' : showDiscovery ? 'discover' : showSwitcher ? 'running' : 'home';
   // Navigation bar content: the four tabs (default) or app icons like the iOS dock.
   const appsDock = settings.navContent === 'apps' && settings.navStyle !== 'collapsed';
+  // App ids in the dock (the first four apps until some are chosen).
+  const dockIds = (Array.isArray(settings.dockApps) && settings.dockApps.length ? settings.dockApps.filter((id) => apps.some((a) => a.id === id)) : apps.slice(0, 4).map((a) => a.id)).slice(0, DOCK_MAX);
   const dockRaised = settings.navStyle !== 'collapsed' && !appsDock && dockTab !== 'home';
   const navTo = (key) => {
     const apply = () => {
@@ -528,7 +532,7 @@ export default function App() {
   useEffect(() => {
     const show = (k) => {
       if (k === 'clock') setBuiltin({ kind: 'clock', tab: 'timers' });
-      else if (k === 'calendar') setBuiltin({ kind: 'calendar' });
+      else if (k === 'calendar' || k === 'weather' || k === 'notes') setBuiltin({ kind: k });
     };
     const params = new URLSearchParams(window.location.search);
     const k = params.get('show');
@@ -575,11 +579,37 @@ export default function App() {
   const appsRef = useRef(apps);
   appsRef.current = apps;
 
-  const onTilePointerDown = (e, app) => {
+  // Dragging over the app dock (navigation bar with app icons): where the icon would go.
+  const [dockHover, setDockHover] = useState(null); // { id, index } while over the dock
+  const dockHoverRef = useRef(null);
+  const dockIdsRef = useRef([]);
+  dockIdsRef.current = dockIds;
+  const dockIndexAt = (x, y, id) => {
+    const el = document.querySelector('[data-app-dock]');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    if (x < r.left - 8 || x > r.right + 8 || y < r.top - 16 || y > r.bottom + 16) return null;
+    const centers = [...el.querySelectorAll('[data-dock-id]')]
+      .filter((b) => b.getAttribute('data-dock-id') !== id)
+      .map((b) => {
+        const br = b.getBoundingClientRect();
+        return br.left + br.width / 2;
+      });
+    return centers.filter((c) => c < x).length;
+  };
+  // New dock order with `id` at `index` (at most 5: a full dock drops its last icon).
+  const dockWith = (ids, id, index) => {
+    const rest = ids.filter((x) => x !== id);
+    rest.splice(Math.max(0, Math.min(index, rest.length)), 0, id);
+    return rest.slice(0, DOCK_MAX);
+  };
+
+  const onTilePointerDown = (e, app, fromDock = false) => {
     if (!editMode || search || e.button > 0) return;
     if (e.target.closest('[data-no-drag]')) return;
     const rect = e.currentTarget.getBoundingClientRect();
     dragStart.current = {
+      fromDock,
       id: app.id,
       sx: e.clientX,
       sy: e.clientY,
@@ -602,6 +632,33 @@ export default function App() {
       }
       e.preventDefault();
       setDrag({ id: st.id, x: e.clientX, y: e.clientY, offX: st.offX, offY: st.offY, w: st.w });
+      const di = dockIndexAt(e.clientX, e.clientY, st.id);
+      const hover = di == null ? null : { id: st.id, index: di };
+      if (JSON.stringify(hover) !== JSON.stringify(dockHoverRef.current)) {
+        dockHoverRef.current = hover;
+        setDockHover(hover);
+      }
+      // Held at the left / right screen edge: the icon moves to the page next to it.
+      const edge = hover || st.fromDock ? 0 : e.clientX < WIDGET_EDGE ? -1 : e.clientX > window.innerWidth - WIDGET_EDGE ? 1 : 0;
+      if (edge !== (st.edgeDir || 0)) {
+        clearTimeout(st.edgeTimer);
+        st.edgeDir = edge;
+        const flip = () => {
+          if (dragStart.current !== st || !st.edgeDir) return;
+          const cur = savedSettingsRef.current;
+          const pages = Math.max(1, Math.min(MAX_PAGES, cur.pageCount || 1));
+          const from = Math.min(Math.max(0, (cur.appPage || {})[st.id] || 0), pages - 1);
+          const to = from + st.edgeDir;
+          if (to >= 0 && to < MAX_PAGES) {
+            saveSettings({ ...cur, ...(to >= pages ? { pageCount: to + 1 } : {}), appPage: { ...(cur.appPage || {}), [st.id]: to } });
+            if (navigator.vibrate) navigator.vibrate(10);
+            setTimeout(() => goPage(to), 30);
+          }
+          st.edgeTimer = setTimeout(flip, 1000);
+        };
+        if (edge) st.edgeTimer = setTimeout(flip, 550);
+      }
+      if (hover || st.fromDock) return; // over the dock / an icon of the dock: the grid stays as it is
       const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-app-id]');
       const overId = over?.getAttribute('data-app-id');
       if (!overId || overId === st.id) return;
@@ -618,11 +675,20 @@ export default function App() {
     const up = () => {
       const st = dragStart.current;
       dragStart.current = null;
+      if (st) clearTimeout(st.edgeTimer);
+      const hover = dockHoverRef.current;
+      dockHoverRef.current = null;
+      setDockHover(null);
       if (st?.moved) {
         suppressClick.current = true;
         setTimeout(() => (suppressClick.current = false), 50);
         setDrag(null);
-        persistOrder(appsRef.current);
+        const ids = dockIdsRef.current;
+        let dock = null;
+        if (hover) dock = dockWith(ids, st.id, hover.index); // dropped on the dock: add / move there
+        else if (st.fromDock) dock = ids.filter((x) => x !== st.id); // dragged out of the dock: remove
+        if (dock && dock.join() !== ids.join()) saveSettings({ ...savedSettingsRef.current, dockApps: dock, navContent: 'apps' });
+        if (!st.fromDock) persistOrder(appsRef.current);
       }
     };
     window.addEventListener('pointermove', move, { passive: false });
@@ -734,17 +800,60 @@ export default function App() {
       st.moved = true;
       if (navigator.vibrate) navigator.vibrate(8);
     }
+    // Held at the left / right edge of the screen: go to the page next to it (like iOS),
+    // again every second while the finger stays there.
+    const edge = x < WIDGET_EDGE ? -1 : x > window.innerWidth - WIDGET_EDGE ? 1 : 0;
+    if (edge !== (st.edgeDir || 0)) {
+      clearTimeout(st.edgeTimer);
+      st.edgeDir = edge;
+      const flip = () => {
+        if (wDragRef.current !== st || !st.edgeDir) return;
+        widgetToPage(st, st.edgeDir);
+        st.edgeTimer = setTimeout(flip, 1000);
+      };
+      if (edge) st.edgeTimer = setTimeout(flip, 550);
+    }
+    st.x = x;
+    st.y = y;
     const next = widgetDropOrder(st, x, y);
     if (next) st.list = next;
-    setWDrag({ id: st.id, x, y, offX: st.offX, offY: st.offY, w: st.w, h: st.h, list: st.list });
+    setWDrag({ id: st.id, x, y, offX: st.offX, offY: st.offY, w: st.w, h: st.h, list: st.list, pages: st.pages });
     return true;
+  };
+  // The lifted widget moves to the page left / right of its own (a new last page when
+  // dragged past the last one, up to MAX_PAGES); it goes after that page's widgets.
+  const widgetToPage = (st, dir) => {
+    const moving = st.list.find((it) => it.id === st.id);
+    if (!moving) return;
+    const from = Math.min(moving.page || 0, st.pages - 1);
+    const to = from + dir;
+    if (to < 0 || to >= MAX_PAGES) return;
+    if (to >= st.pages) st.pages = to + 1;
+    const rest = st.list.filter((it) => it.id !== st.id);
+    let at = rest.length;
+    for (let i = rest.length - 1; i >= 0; i--) {
+      if (Math.min(rest[i].page || 0, st.pages - 1) <= to) {
+        at = i + 1;
+        break;
+      }
+      at = i;
+    }
+    rest.splice(at, 0, { ...moving, page: to });
+    st.list = rest;
+    if (navigator.vibrate) navigator.vibrate(10);
+    setWDrag({ id: st.id, x: st.x, y: st.y, offX: st.offX, offY: st.offY, w: st.w, h: st.h, list: st.list, pages: st.pages });
+    setTimeout(() => goPage(to), 30);
   };
   const widgetDragEnd = () => {
     const st = wDragRef.current;
     wDragRef.current = null;
+    if (st) clearTimeout(st.edgeTimer);
     if (st?.moved) {
       setWDrag(null);
-      if (st.list.map((x) => x.id).join() !== st.orig.map((x) => x.id).join()) st.save(st.list);
+      const key = (l) => l.map((x) => `${x.id}@${x.page || 0}`).join();
+      if (key(st.list) !== key(st.orig) || st.pages !== st.pages0) {
+        saveSettings({ ...savedSettingsRef.current, widgets: st.list, ...(st.pages > st.pages0 ? { pageCount: st.pages } : {}) });
+      }
     }
   };
   const startWidgetDrag = (e, w) => {
@@ -756,7 +865,7 @@ export default function App() {
     const rect = el.getBoundingClientRect();
     wDragRef.current = {
       id: w.id, sx: p.clientX, sy: p.clientY, offX: p.clientX - rect.left, offY: p.clientY - rect.top,
-      w: rect.width, h: rect.height, moved: false, list: widgets, orig: widgets, save: setWidgets, touch,
+      w: rect.width, h: rect.height, moved: false, list: widgets, orig: widgets, pages: pageCount, pages0: pageCount, touch,
     };
     if (!touch) return;
     const tm = (ev) => {
@@ -799,8 +908,10 @@ export default function App() {
     document.documentElement.classList.toggle('widget-drag', dragging);
   }, [dragging]);
   const liveWidgets = wDrag ? wDrag.list : widgets;
-  const pageWidgetsOf = (p) => liveWidgets.filter((w) => Math.min(w.page || 0, pageCount - 1) === p);
-  const pageIdxs = search.trim() ? [0] : Array.from({ length: pageCount }, (_, i) => i);
+  // A widget dragged past the last page opens a new page (saved on release).
+  const livePages = Math.max(pageCount, wDrag?.pages || 0);
+  const pageWidgetsOf = (p) => liveWidgets.filter((w) => Math.min(w.page || 0, livePages - 1) === p);
+  const pageIdxs = search.trim() ? [0] : Array.from({ length: livePages }, (_, i) => i);
   const setWidgets = (next) => saveSettings({ ...savedSettings, widgets: next });
   // Move a widget among the widgets of its own page.
   const moveWidget = (id, dir) => {
@@ -1365,7 +1476,7 @@ export default function App() {
               </section>
             );
           })}
-          {editMode && !search.trim() && pageCount < MAX_PAGES && (
+          {editMode && !search.trim() && livePages < MAX_PAGES && (
             <section className="home-page" data-page="new">
               <button
                 onClick={addPage}
@@ -1471,7 +1582,14 @@ export default function App() {
       {appsDock ? (
         !sheetOpen && (
           <AppDock
-            apps={(Array.isArray(settings.dockApps) && settings.dockApps.length ? settings.dockApps.map((id) => apps.find((x) => x.id === id)).filter(Boolean) : apps.slice(0, 4)).slice(0, 5)}
+            apps={(dockHover ? dockWith(dockIds, dockHover.id, dockHover.index) : drag && dragStart.current?.fromDock ? dockIds.filter((x) => x !== drag.id) : dockIds)
+              .map((id) => apps.find((x) => x.id === id))
+              .filter(Boolean)}
+            editMode={editMode}
+            dropping={dockHover?.id}
+            onDragStart={(e, a) => onTilePointerDown(e, a, true)}
+            onRemove={(a) => saveSettings({ ...savedSettingsRef.current, dockApps: dockIds.filter((x) => x !== a.id), navContent: 'apps' })}
+            t={t}
             renderIcon={renderAppIcon}
             appLabel={appLabel}
             badgeOf={(a) => {

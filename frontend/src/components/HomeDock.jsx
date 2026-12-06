@@ -2,7 +2,7 @@
 // into page dots while swiping, the Spotlight-style search screen, and the dock
 // variant that shows app icons instead of the Home / Recent / Discover / Settings tabs.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, Compass, Globe, Layers, LayoutGrid, Search, Settings, X } from 'lucide-react';
+import { CalendarDays, Compass, Globe, Layers, LayoutGrid, Minus, Search, Settings, X } from 'lucide-react';
 import { noteParts, usePim } from '../pim';
 import { NotesGlyph } from './PimWidgets';
 
@@ -314,34 +314,56 @@ export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onO
 }
 
 // Dock with app icons (Settings → Home screen → Navigation bar → App icons).
-export function AppDock({ apps, renderIcon, appLabel, badgeOf, onLaunch, isLight, surfaceStyle, glassClass, label, onLongPress }) {
+export function AppDock({ apps, renderIcon, appLabel, badgeOf, onLaunch, isLight, surfaceStyle, glassClass, label, onLongPress, editMode, dropping, onDragStart, onRemove, t }) {
   const press = useRef(null);
+  // Edit mode: icons jiggle, drag to reorder / out of the dock to take them off, − removes;
+  // an icon dragged from the home screen onto the dock is added where it is dropped.
   return (
     <nav data-bottom-bar aria-label={label} className="fixed bottom-0 inset-x-0 z-30 flex justify-center px-safe pointer-events-none" style={{ paddingBottom: 'var(--nav-bottom)' }}>
       <div
         data-app-dock
-        className={`pointer-events-auto ${glassClass} w-full max-w-sm px-3 py-2.5 flex items-center justify-around gap-2`}
-        style={{ ...surfaceStyle, backgroundColor: isLight ? 'rgba(255,255,255,0.42)' : 'rgba(255,255,255,0.08)', borderRadius: 'calc(var(--radius-nav) * 1)' }}
+        className={`pointer-events-auto ${glassClass} w-full max-w-sm px-3 py-2.5 flex items-center justify-around gap-2 transition-shadow ${dropping ? 'ring-2 ring-sky-400/70' : ''}`}
+        style={{ ...surfaceStyle, backgroundColor: isLight ? 'rgba(255,255,255,0.42)' : 'rgba(255,255,255,0.08)', borderRadius: 'calc(var(--radius-nav) * 1)', minHeight: 72 }}
       >
         {apps.map((a) => (
-          <button
-            key={a.id}
-            onClick={() => (press.current === 'fired' ? (press.current = null) : onLaunch(a))}
-            onPointerDown={() => {
-              clearTimeout(press.current);
-              press.current = setTimeout(() => {
-                press.current = 'fired';
-                onLongPress?.();
-              }, 550);
-            }}
-            onPointerUp={() => press.current !== 'fired' && clearTimeout(press.current)}
-            onPointerLeave={() => press.current !== 'fired' && clearTimeout(press.current)}
-            aria-label={appLabel(a)}
-            className="relative active:scale-[0.92] transition-transform"
-          >
-            {renderIcon(a, 'xl')}
-            {badgeOf(a)}
-          </button>
+          <div key={a.id} className={`relative ${editMode && dropping !== a.id ? 'animate-jiggle' : ''}`} data-dock-id={a.id}>
+            <button
+              onClick={() => {
+                if (editMode) return;
+                if (press.current === 'fired') press.current = null;
+                else onLaunch(a);
+              }}
+              onPointerDown={(e) => {
+                if (editMode) {
+                  onDragStart?.(e, a);
+                  return;
+                }
+                clearTimeout(press.current);
+                press.current = setTimeout(() => {
+                  press.current = 'fired';
+                  onLongPress?.();
+                }, 550);
+              }}
+              onPointerUp={() => press.current !== 'fired' && clearTimeout(press.current)}
+              onPointerLeave={() => press.current !== 'fired' && clearTimeout(press.current)}
+              aria-label={appLabel(a)}
+              className={`relative block active:scale-[0.92] transition-transform ${dropping === a.id ? 'opacity-40' : ''} ${editMode ? 'touch-none' : ''}`}
+            >
+              {renderIcon(a, 'xl')}
+              {!editMode && badgeOf(a)}
+            </button>
+            {editMode && apps.length > 1 && dropping !== a.id && (
+              <button
+                data-no-drag
+                onClick={() => onRemove?.(a)}
+                aria-label={`${t?.removeFromDock || 'Remove from the dock'}: ${appLabel(a)}`}
+                className="absolute -top-2 -left-2 z-10 w-[22px] h-[22px] rounded-full bg-slate-600/95 text-white flex items-center justify-center shadow-md ring-1 ring-white/25 backdrop-blur"
+                data-dock-remove={a.id}
+              >
+                <Minus size={12} strokeWidth={3.2} />
+              </button>
+            )}
+          </div>
         ))}
       </div>
     </nav>

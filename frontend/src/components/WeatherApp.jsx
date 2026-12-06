@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, CloudSun, List, Droplets, Eye, Gauge, Moon, Navigation, Sun, Sunrise, Thermometer, Umbrella, Wind } from 'lucide-react';
 import { canUseGps, locateNow, placeStore, useWeather } from '../weather';
 import WeatherPlaces from './WeatherPlaces';
+import { PrecipCard } from './PrecipMap';
 import { WxFx, WxIcon, sky, summary, wxLabel } from './WeatherWidget';
 
 const T = {
@@ -327,6 +328,9 @@ function WeatherAppInner({ settings, onClose, onFix, onLocate, onPlaces, store, 
                     })}
                   </ul>
                 </Card>
+
+                {/* Precipitation map (rain radar) */}
+                {weather.lat != null && <PrecipCard lat={weather.lat} lon={weather.lon} lang={lang} Card={Card} />}
 
                 {/* Air quality */}
                 {air?.us_aqi != null && (
