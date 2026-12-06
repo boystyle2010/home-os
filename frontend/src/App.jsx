@@ -14,7 +14,7 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
-import { DEFAULT_SETTINGS, LAYOUT_VERSION, UI_STYLES, WALLPAPERS, WIDGET_SPAN, WIDGET_TYPES, appIconUrl, baseColor, photoWallpaper, touchIconUrl, widgetsOf } from './constants';
+import { DEFAULT_SETTINGS, LAYOUT_VERSION, UI_STYLES, WALLPAPERS, WIDGET_SPAN, WIDGET_TYPES, appIconUrl, baseColor, photoWallpaper, touchIconUrl, widgetsOf, searchEngineOf } from './constants';
 import { translations } from './i18n';
 import AppIcon from './components/AppIcon';
 import ClockWidget from './components/ClockWidget';
@@ -1569,6 +1569,7 @@ export default function App() {
       />
       {showSpotlight && (
         <Spotlight
+          engine={searchEngineOf(settings)}
           apps={apps}
           recentIds={recentIds}
           renderIcon={renderAppIcon}

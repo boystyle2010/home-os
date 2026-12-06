@@ -32,7 +32,7 @@ import {
   X,
 } from 'lucide-react';
 import SaveBar from './SaveBar';
-import { ACCENT_PRESETS, APP_ICON_COLORS, APP_ICON_SHAPES, UI_STYLES, WALLPAPERS, appIconUrl } from '../constants';
+import { ACCENT_PRESETS, APP_ICON_COLORS, APP_ICON_SHAPES, SEARCH_ENGINES, UI_STYLES, WALLPAPERS, appIconUrl, validSearchUrl } from '../constants';
 import { translations } from '../i18n';
 import { clearAppCache } from '../appCache';
 import AppIcon from './AppIcon';
@@ -70,7 +70,7 @@ const PAGE_KEYS = {
   widgets: ['widgetBg'],
   navbar: ['navStyle', 'navPosition', 'navContent', 'dockApps'],
   clock: ['clockStyle', 'use24h', 'showSeconds', 'dateFormat', 'weatherEnabled', 'weatherUnit', 'weatherCity', 'clockWeather'],
-  layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode'],
+  layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode', 'searchEngine', 'searchUrl'],
   language: ['lang'],
   network: ['routeOverride'],
 };
@@ -140,6 +140,10 @@ function describe(key, value, t) {
       return [t.groupFoldersLabel, onOff(value === true)];
     case 'motionEnabled':
       return [t.motionLabel, onOff(value !== false)];
+    case 'searchEngine':
+      return [t.searchEngineLabel, value === 'custom' ? t.searchEngineCustom : SEARCH_ENGINES.find((e) => e.id === value)?.name || 'Google'];
+    case 'searchUrl':
+      return [t.searchEngineUrl, value || '—'];
     case 'defaultOpenMode':
       return [t.defaultOpenModeLabel, value === 'direct' ? t.openNewTab : t.openInside];
     case 'customWallpaper':
@@ -799,6 +803,46 @@ export default function SettingsView({
                   accent={accent}
                   isLight={isLight}
                 />
+              </Section>
+
+              <Section title={t.searchEngineLabel} t={t} accent={accent} changed={isChanged('searchEngine') || isChanged('searchUrl')}>
+                <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`} role="radiogroup" aria-label={t.searchEngineLabel} data-search-engines>
+                  {[...SEARCH_ENGINES, { id: 'custom', name: t.searchEngineCustom }].map((e) => {
+                    const on = (draft.searchEngine || 'google') === e.id;
+                    return (
+                      <button
+                        key={e.id}
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => update({ searchEngine: e.id })}
+                        className="w-full flex items-center gap-3 px-4 min-h-[48px] text-left text-[15.5px]"
+                        data-engine={e.id}
+                      >
+                        <span className="flex-1">{e.name}</span>
+                        {on && <Check size={18} style={{ color: accent }} />}
+                      </button>
+                    );
+                  })}
+                </div>
+                {draft.searchEngine === 'custom' && (
+                  <>
+                    <input
+                      type="url"
+                      inputMode="url"
+                      autoCapitalize="off"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      placeholder="https://search.example.com/?q=%s"
+                      value={draft.searchUrl || ''}
+                      onChange={(e) => update({ searchUrl: e.target.value.trim() })}
+                      aria-label={t.searchEngineUrl}
+                      className={`w-full px-3.5 py-3 r-control border outline-none text-[16px] ${field}`}
+                      data-search-url
+                    />
+                    <p className={`text-[13px] px-1 ${draft.searchUrl && !validSearchUrl(draft.searchUrl) ? 'text-rose-400' : muted}`}>{t.searchEngineUrlHelp}</p>
+                  </>
+                )}
+                <p className={`text-[13px] px-1 ${muted}`}>{t.searchEngineHelp}</p>
               </Section>
             </>
           )}

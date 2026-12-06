@@ -235,3 +235,28 @@ export const WIDGET_SPAN = {
   md: 'col-span-2',
   lg: 'col-span-2 md:col-span-4',
 };
+
+// Spotlight web search (Settings → Home screen → Search engine). `%s` = the words searched.
+export const SEARCH_ENGINES = [
+  { id: 'google', name: 'Google', url: 'https://www.google.com/search?q=%s' },
+  { id: 'duckduckgo', name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=%s' },
+  { id: 'bing', name: 'Bing', url: 'https://www.bing.com/search?q=%s' },
+  { id: 'brave', name: 'Brave Search', url: 'https://search.brave.com/search?q=%s' },
+  { id: 'ecosia', name: 'Ecosia', url: 'https://www.ecosia.org/search?q=%s' },
+  { id: 'startpage', name: 'Startpage', url: 'https://www.startpage.com/do/search?query=%s' },
+];
+// A custom engine must be an http(s) address with %s where the words go.
+export const validSearchUrl = (u) => /^https?:\/\/[^\s]+$/i.test(u || '') && (u || '').includes('%s');
+export function searchEngineOf(settings) {
+  if (settings?.searchEngine === 'custom' && validSearchUrl(settings.searchUrl)) {
+    let name = 'Web';
+    try {
+      name = new URL(settings.searchUrl.replace('%s', 'x')).hostname.replace(/^www\./, '');
+    } catch {
+      // keep "Web"
+    }
+    return { id: 'custom', name, url: settings.searchUrl };
+  }
+  return SEARCH_ENGINES.find((e) => e.id === settings?.searchEngine) || SEARCH_ENGINES[0];
+}
+export const searchUrlFor = (engine, q) => engine.url.split('%s').join(encodeURIComponent(q));

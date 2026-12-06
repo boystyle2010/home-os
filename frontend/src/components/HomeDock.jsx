@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, Compass, Globe, Layers, LayoutGrid, Minus, Search, Settings, X } from 'lucide-react';
 import { noteParts, usePim } from '../pim';
+import { SEARCH_ENGINES, searchUrlFor } from '../constants';
 import { NotesGlyph } from './PimWidgets';
 
 // "Search" pill ⇄ page dots, in its own space between the last row and the
@@ -83,7 +84,7 @@ export function SearchPill({ pageCount, page, showDots, onSearch, onPage, isLigh
 
 // Spotlight: apps, notes and events in one search, recent apps when empty, then the web (Google search, or
 // open the typed address). Keyboard: arrows pick a result (the app grid moves by row / column), Enter opens it.
-export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onOpenNote, onOpenCalendar, onClose, isLight, t, lang }) {
+export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onOpenNote, onOpenCalendar, onClose, isLight, t, lang, engine = SEARCH_ENGINES[0] }) {
   const [q, setQ] = useState('');
   const input = useRef(null);
   const notes = usePim('notes');
@@ -133,7 +134,7 @@ export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onO
   const webHits = qt
     ? [
         ...(urlLike ? [{ id: 'url', url: /^https?:\/\//i.test(qt) ? qt : `https://${qt}`, label: qt.replace(/^https?:\/\//i, '') }] : []),
-        { id: 'web', url: `https://www.google.com/search?q=${encodeURIComponent(qt)}`, label: t.spotlightWebSearch.replace('{q}', qt) },
+        { id: 'web', url: searchUrlFor(engine, qt), label: t.spotlightWebSearch.replace('{q}', qt).replace('{engine}', engine.name) },
       ]
     : [];
   // One list for the keyboard, in screen order: apps, notes, events, web.
@@ -270,7 +271,7 @@ export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onO
                     </span>
                     <span className="min-w-0">
                       <span className="block text-[15px] font-semibold truncate">{w.label}</span>
-                      <span className={`block text-[13px] truncate ${muted}`}>{w.id === 'url' ? t.spotlightOpenUrl : 'Google'}</span>
+                      <span className={`block text-[13px] truncate ${muted}`}>{w.id === 'url' ? t.spotlightOpenUrl : engine.name}</span>
                     </span>
                   </button>
                 );
