@@ -37,6 +37,9 @@ services:
       - /DATA/AppData/home-os/data:/data
       # Read-only Docker socket for container discovery and live status.
       - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Optional: the host's /proc (read-only) so the Network widget shows the whole server's
+      # traffic instead of only Home OS's own container network.
+      # - /proc:/host/proc:ro
     labels:
       # Keep Home OS itself out of its own "Discovered containers" list.
       homeos.hidden: "true"

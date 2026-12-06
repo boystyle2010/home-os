@@ -22,6 +22,12 @@ import {
   Hourglass,
   Timer,
   CalendarClock,
+  Bookmark,
+  Boxes,
+  Activity,
+  MemoryStick,
+  Pencil,
+  TimerReset,
   X,
 } from 'lucide-react';
 import { WIDGET_TYPES } from '../constants';
@@ -39,13 +45,17 @@ export const WIDGET_META = {
   updates: { Icon: ArrowUpCircle, color: '#38bdf8' },
   storage: { Icon: HardDrive, color: '#38bdf8' },
   timer: { Icon: Hourglass, color: '#ff9f0a' },
+  containers: { Icon: Boxes, color: '#34d399' },
+  network: { Icon: Activity, color: '#38bdf8' },
+  uptime: { Icon: TimerReset, color: '#a3e635' },
+  bookmarks: { Icon: Bookmark, color: '#fb923c' },
 };
 
 const SIZE_LABEL = { xs: 'XS', sm: 'S', md: 'M', lg: 'L' };
 
 // Wraps a widget on the home screen. In edit mode the widget stops reacting to
 // taps and shows remove / move / resize controls.
-export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onMove, onResize, onVariant, onPage, onConfigure, pageLabel, t, isLight, children, label, onDragStart, lifted }) {
+export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onMove, onResize, onVariant, onPage, onConfigure, configureLabel, pageLabel, t, isLight, children, label, onDragStart, lifted }) {
   const sizes = WIDGET_TYPES[widget.type].sizes;
   const variants = WIDGET_TYPES[widget.type].variants;
   const variant = widget.variant || variants?.[0];
@@ -118,12 +128,12 @@ export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onM
                 title={t.widgetStyle}
                 className={btn}
               >
-                {variant === 'weather' ? <Cloud size={16} /> : variant === 'plain' ? <CloudOff size={16} /> : variant === 'month' ? <CalendarRange size={16} /> : variant === 'week' ? <CalendarDays size={16} /> : variant === 'hourly' ? <Clock size={16} /> : variant === 'timer' ? <Hourglass size={16} /> : variant === 'stopwatch' ? <Timer size={16} /> : variant === 'countdown' ? <CalendarClock size={16} /> : <CalendarDays size={16} />}
+                {variant === 'weather' ? <Cloud size={16} /> : variant === 'plain' ? <CloudOff size={16} /> : variant === 'month' ? <CalendarRange size={16} /> : variant === 'week' ? <CalendarDays size={16} /> : variant === 'hourly' ? <Clock size={16} /> : variant === 'timer' ? <Hourglass size={16} /> : variant === 'stopwatch' ? <Timer size={16} /> : variant === 'countdown' ? <CalendarClock size={16} /> : variant === 'cpu' ? <Cpu size={16} /> : variant === 'mem' ? <MemoryStick size={16} /> : <CalendarDays size={16} />}
               </button>
             )}
             {onConfigure && (
-              <button onClick={onConfigure} aria-label={t.notesPickTitle} title={t.notesPickTitle} className={btn} data-widget-configure>
-                <StickyNote size={16} />
+              <button onClick={onConfigure} aria-label={configureLabel || t.notesPickTitle} title={configureLabel || t.notesPickTitle} className={btn} data-widget-configure>
+                {widget.type === 'notes' ? <StickyNote size={16} /> : <Pencil size={16} />}
               </button>
             )}
             {onPage && (
@@ -141,7 +151,7 @@ export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onM
   );
 }
 
-function Card({ glassClass, surfaceStyle, className = '', children, ...rest }) {
+export function Card({ glassClass, surfaceStyle, className = '', children, ...rest }) {
   return (
     <section className={`${glassClass} h-full p-3.5 ${className}`} style={surfaceStyle} {...rest}>
       {children}
@@ -149,7 +159,7 @@ function Card({ glassClass, surfaceStyle, className = '', children, ...rest }) {
   );
 }
 
-function Title({ type, text }) {
+export function Title({ type, text }) {
   const { Icon, color } = WIDGET_META[type];
   return (
     <div className="flex items-center gap-1.5 text-[12.5px] font-semibold opacity-80">
@@ -349,6 +359,11 @@ export function WidgetGallery({ widgets, onAdd, onAddIcon, iconsAdded = {}, rend
                     {['timer', 'stopwatch', 'countdown'].map((v) => (
                       <span key={v}>{addBtn(t[`widgetVariant_${v}`], () => onAdd('timer', { variant: v }), false, `${t.addWidget}: ${t[`widgetVariant_${v}`]}`)}</span>
                     ))}
+                  </span>
+                ) : type === 'containers' ? (
+                  <span className="flex flex-col gap-1.5 shrink-0">
+                    {addBtn(t.widgetVariant_cpu, () => onAdd('containers', { variant: 'cpu' }), false, `${t.addWidget}: ${t.widget_containers} ${t.widgetVariant_cpu}`)}
+                    {addBtn(t.widgetVariant_mem, () => onAdd('containers', { variant: 'mem' }), false, `${t.addWidget}: ${t.widget_containers} ${t.widgetVariant_mem}`)}
                   </span>
                 ) : type === 'calendar' ? (
                   <span className="flex flex-col gap-1.5 shrink-0">

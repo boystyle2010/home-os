@@ -31,6 +31,7 @@ import SystemBento from './components/SystemBento';
 import QuickNav from './components/QuickNav';
 import HistorySheet from './components/HistorySheet';
 import { StatusWidget, WidgetFrame, WidgetGallery, WolWidget } from './components/Widgets';
+import { BookmarksEditor, BookmarksWidget, ContainersWidget, NetworkWidget, UptimeWidget } from './components/MoreWidgets';
 import { BuiltinAppIcon, CalendarWidget, NotePicker, NotesWidget } from './components/PimWidgets';
 import { CalendarApp, NotesApp } from './components/BuiltinApps';
 import { AppDock, NavMenu, SearchPill, Spotlight } from './components/HomeDock';
@@ -786,6 +787,7 @@ export default function App() {
   const widgets = widgetsOf(settings);
   // ── Drag widgets in edit mode (any direction); the order is saved on release ──
   const [notePick, setNotePick] = useState(null); // id of the Notes widget being configured
+  const [bookmarkEdit, setBookmarkEdit] = useState(null); // id of the Bookmarks widget being edited
   const [wDrag, setWDrag] = useState(null); // { id, x, y, offX, offY, w, h, list }
   const wDragRef = useRef(null);
   // Finger drags use touch events on the widget itself: iOS keeps sending them to the
@@ -996,6 +998,8 @@ export default function App() {
   };
   const problems = apps.map((a) => ({ app: a, ...(problemOf(a) || {}) })).filter((p) => p.text);
 
+  // Home OS app (name / icon) of a container in the stats.
+  const appOfContainer = (c) => apps.find((a) => (a.container && a.container === c.rawName) || (a.containerId && a.containerId === c.id));
   const renderWidget = (w) => {
     // Settings → Widget background: glass (default) or solid black/white like iOS, with a glass rim.
     const solid = settings.widgetBg === 'solid';
@@ -1104,6 +1108,14 @@ export default function App() {
         return <StorageWidget {...common} lang={settings.lang} onOpen={editMode ? undefined : openFiles} />;
       case 'wol':
         return <WolWidget {...common} accent={settings.accent} />;
+      case 'containers':
+        return <ContainersWidget {...common} variant={w.variant || 'cpu'} iconFor={(c) => renderAppIcon(appOfContainer(c) || { id: c.id, name: c.name, icon: 'box' }, 'xs')} nameFor={(c) => appOfContainer(c)?.name} />;
+      case 'network':
+        return <NetworkWidget {...common} />;
+      case 'uptime':
+        return <UptimeWidget {...common} nameFor={(c) => appOfContainer(c)?.name} />;
+      case 'bookmarks':
+        return <BookmarksWidget {...common} widget={w} editMode={editMode} onEdit={() => setBookmarkEdit(w.id)} />;
       case 'notes':
         return (
           <NotesWidget
@@ -1263,7 +1275,8 @@ export default function App() {
                       onPage={pageCount > 1 ? () => setWidgets(widgets.map((x) => (x.id === w.id ? { ...x, page: ((x.page || 0) + 1) % pageCount } : x))) : undefined}
                       onResize={(size) => setWidgets(widgets.map((x) => (x.id === w.id ? { ...x, size } : x)))}
                       onVariant={(variant) => setWidgets(widgets.map((x) => (x.id === w.id ? { ...x, variant } : x)))}
-                      onConfigure={w.type === 'notes' ? () => setNotePick(w.id) : undefined}
+                      onConfigure={w.type === 'notes' ? () => setNotePick(w.id) : w.type === 'bookmarks' ? () => setBookmarkEdit(w.id) : undefined}
+                      configureLabel={w.type === 'bookmarks' ? t.bookmarksEdit : undefined}
                       t={t}
                       isLight={isLight}
                     >
@@ -1957,6 +1970,19 @@ export default function App() {
           use24h={settings.use24h}
           showLunar={settings.calLunar !== false}
           onToggleLunar={() => saveSettings({ ...savedSettingsRef.current, calLunar: settings.calLunar === false })}
+        />
+      )}
+      {bookmarkEdit && widgets.find((x) => x.id === bookmarkEdit) && (
+        <BookmarksEditor
+          widget={widgets.find((x) => x.id === bookmarkEdit)}
+          onSave={(patch) => {
+            setWidgets(widgetsOf(savedSettingsRef.current).map((x) => (x.id === bookmarkEdit ? { ...x, ...patch } : x)));
+            setBookmarkEdit(null);
+          }}
+          onClose={() => setBookmarkEdit(null)}
+          t={t}
+          isLight={isLight}
+          accent={settings.accent}
         />
       )}
       {notePick && widgets.find((x) => x.id === notePick) && (

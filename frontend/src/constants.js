@@ -204,6 +204,11 @@ export const WIDGET_TYPES = {
   updates: { sizes: ['xs', 'sm', 'md', 'lg'], size: 'md', single: true, freeHeight: true },
   storage: { sizes: ['xs', 'sm', 'md', 'lg'], size: 'md', single: true },
   timer: { sizes: ['xs', 'sm', 'md'], size: 'sm', single: false, variants: ['timer', 'stopwatch', 'countdown'], variantSize: ['xs', 'sm', 'md'] },
+  // 0.11.0: CPU / RAM per container (sorted by CPU or by RAM), network, uptime, bookmarks.
+  containers: { sizes: ['xs', 'sm', 'md', 'lg'], size: 'md', single: false, variants: ['cpu', 'mem'], variantSize: ['xs', 'sm', 'md', 'lg'], freeHeight: true },
+  network: { sizes: ['xs', 'sm', 'md'], size: 'sm', single: true },
+  uptime: { sizes: ['xs', 'sm', 'md'], size: 'sm', single: true },
+  bookmarks: { sizes: ['sm', 'md', 'lg'], size: 'md', single: false, freeHeight: true },
 };
 
 // The widget list, built from the older show-clock / health / search switches

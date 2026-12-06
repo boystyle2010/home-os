@@ -100,6 +100,8 @@ func main() {
 	odClient := omnidrive.New()
 	netDetector := network.NewDetector()
 	sysCollector := system.NewCollector()
+	netMeter := system.NewNetMeter()
+	containerStats := docker.NewStatsCollector(dockerClient)
 	proxyHandler := proxy.NewHandler(func(appID string) (string, error) {
 		app, err := db.GetApp(database, appID)
 		if err != nil {
@@ -195,6 +197,27 @@ func main() {
 
 	mux.HandleFunc("GET /api/system", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, sysCollector.Read())
+	}))
+	// Widgets: per-container CPU / RAM, network throughput, uptime.
+	mux.HandleFunc("GET /api/containers/stats", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		if !dockerClient.Available() {
+			writeJSON(w, http.StatusOK, map[string]any{"available": false, "containers": []any{}})
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+		defer cancel()
+		res, err := containerStats.Collect(ctx)
+		if err != nil {
+			writeJSON(w, http.StatusBadGateway, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"available": true, "at": res.At, "containers": res.Containers, "stopped": res.Stopped, "total": res.Total})
+	}))
+	mux.HandleFunc("GET /api/system/network", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, netMeter.Read())
+	}))
+	mux.HandleFunc("GET /api/system/uptime", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, system.ReadUptime())
 	}))
 	// 2b. Server-side configuration (LAN IP, notifications, Wake-on-LAN, AppManager)
 	mux.HandleFunc("GET /api/server/config", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
