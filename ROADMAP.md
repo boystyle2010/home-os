@@ -4,10 +4,14 @@ Ideas agreed for upcoming Home OS releases. Items move to `CHANGELOG.md` when th
 
 Hand-off notes for the next work session (state, release steps, rules, 0.7 plan): [`docs/DEV_NOTES.md`](docs/DEV_NOTES.md).
 
-## Next release (0.11.0, planned 2026-12-06)
+## Next
 
-- To do (all of it, 2026-12-06): the ideas in [`docs/DEV_NOTES.md` → C](docs/DEV_NOTES.md) — precipitation map in Weather, drag a widget to another page, drag apps into the dock, more widgets (per-container CPU / RAM, network, uptime, bookmarks), Calendar week / day / list view + search, Notes rich text / folders, choose the search engine for Spotlight.
-- Week after: OmniDrive Pro Tailwind v4, split `footer.html`, faster folder opening (OmniDrive `docs/PLAN.md`).
+- Week from 2026-12-07: OmniDrive Pro Tailwind v4, split `footer.html`, faster folder opening (OmniDrive `docs/PLAN.md`).
+- Owner's iPhone check of 0.11.0 (touch drag between pages / into the dock, Notes format bar above the keyboard, real radar tiles, Network / container widgets on the real server).
+
+## Released in 0.11.0
+
+- Precipitation map in Weather, drag a widget / icon to another page, drag apps into the dock, widgets for CPU / RAM per container, network, uptime and bookmarks, Calendar day / week / list views + search, Notes formatting + folders, search engine choice for Spotlight.
 
 ## Released in 0.10.1
 

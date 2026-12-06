@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-06
+
+### Added
+- **Precipitation map in Weather:** a radar card under the forecast (RainViewer, last 2 hours in 10-minute steps, CARTO base map). Tap it for a full-screen map: drag to move, zoom, back to your place, play / pause and a time slider, colour legend.
+- **Drag a widget to another page:** in edit mode, hold a widget (or an app icon) at the left / right edge of the screen to move it to the previous / next page; past the last page a new page is made (up to 6).
+- **Drag apps into the dock:** with *Apps* in the bottom bar, drag an app from the home screen onto the dock (up to 5, the others move aside to show where it lands); in edit mode the dock icons jiggle, drag to reorder, drag out or tap − to remove.
+- **New widgets:** *CPU per container* / *RAM per container* (top running containers, tap to open the matching app), *Network* (download / upload speed with a 40-point graph, total since boot), *Uptime* (server, Home OS, load), *Bookmarks* (up to 12 links, edited from the widget menu). API: `GET /api/containers/stats`, `/api/system/network`, `/api/system/uptime`. The Network widget shows the host's traffic when the host's `/proc` is mounted (`- /proc:/host/proc:ro`, optional, see `docker-compose.yml`) or with `network_mode: host`; otherwise the Home OS container's own traffic.
+- **Calendar views and search:** Day, Week, Month and List views (remembered on the device). Day / Week use a time grid with all-day events on top, side-by-side overlapping events and a now line; double-click an empty slot to add an event. Search finds events by title, place or note, with the next dates of repeating events.
+- **Notes formatting and folders:** headings, bold / italic / strikethrough, bullet / numbered lists, checklists you tick in the note, quotes, links; a format bar above the keyboard, Enter continues a list. Folders as chips at the top (new / rename / delete — notes in a deleted folder move out of it), move a note to a folder from the editor. Notes are still stored as plain text (light Markdown), so widgets, search and backups keep working.
+- **Search engine for Spotlight:** Settings → Home screen → *Search engine*: Google, DuckDuckGo, Bing, Brave Search, Ecosia, Startpage or your own address with `%s` (e.g. a SearXNG at home).
+
+### Changed
+- Notifications and links can open Weather and Notes directly (`?show=weather|notes`).
+
 ## [0.10.2] - 2026-12-06
 
 ### Fixed

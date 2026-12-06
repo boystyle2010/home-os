@@ -6,6 +6,8 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 ## Current state
 
 > New session: read "📅 Plan for next week (from 2026-12-07)" below first.
+> 2026-12-06: **0.11.0 released** — all 7 items of section C done (see "0.11.0 — work done 2026-12-06").
+> Ask the owner to check it on the iPhone (list at the end of that section).
 > 2026-12-05 late: the owner checked everything on the iPhone — **all OK** (HA, Files SSO / picker / backups,
 > AppManager in Home OS, 0.8.0 leftovers). Released the same night as **0.10.1**: Web Push, HA scrollbar hidden,
 > Spotlight web search + keyboard. **Tomorrow (2026-12-06): 0.11.0** = ALL the remaining ideas in section C
@@ -15,7 +17,7 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 > Plan item 3 (OmniDrive Tailwind v4 / split footer / folder speed T1–T10) moved to the week after.
 > HA relay limitations (section B) are accepted by the owner as they are.
 
-- Latest release: **0.10.2** (2026-12-06: no scrollbars over apps in Home OS, see the note at the top). Before: **0.10.1** (2026-12-05: Web Push for Clock timers / Calendar reminders (`internal/webpush`, Settings → Notifications), Spotlight web search + keyboard, HA scrollbar hidden). Before: **0.10.0** (2026-12-05: SSO Home OS → Files (OmniDrive 1.1.13+), wallpaper / icon from Files, daily backups into an OmniDrive folder, redesigned unsaved-changes capsule; released together with OmniDrive 1.1.14 and AppManager 0.31.0). Before: **0.9.3** (2026-12-05: remembered Home Assistant sign-ins encrypted with AES-256-GCM, key file `<data>/ha-relay.key`; Settings → Home Assistant lists them with Forget / Forget all). Before: **0.9.2** (2026-12-05: no light flash when the HA frame reloads — Home OS theme → relay cookie `hos_ha_theme`, HA launch screen painted + `selectedTheme` seeded; glass HA back button on the right). Before: **0.9.1** (2026-12-05: Home Assistant sign-in remembered on the Home OS server — relay keeps the refresh token from /auth/token and gives it back via /__homeos/restore.js when the frame storage is empty, switch "Remember the Home Assistant sign-in"; HA icon appears right after saving; Cloudflare relay used whenever Home OS is on https). Before: **0.9.0** (2026-12-04: Home Assistant core app through the Home OS relay on port 8124 — ticket + Cloudflare Access bounce, timer banner above bottom bars, Large widget drag fix, Files back button in OmniDrive's header; see "0.9.0 — work done 2026-12-04"). Before: **0.8.2** (2026-12-03: Weather swipe shows the next place instead of the home screen, page dots only while swiping). Before: **0.8.1** (2026-12-03: core apps survive rename + recreated container, fixed names App Manager / Files, AppManager top gap on iOS, seamless Files viewer). Before: **0.8.0** (2026-12-03) — see "0.9.0 — start here" below. 0.8.0: OmniDrive Pro as the core *Files* app + Storage widget, SSO Home OS → AppManager (needs AppManager 0.29), calendar alerts via Bark (lunar repeats on the server), timer alarm via Bark, Timer & Stopwatch widget, Notes widget note picker, Weather swipe / reorder / locate button / glass look, reorder world clocks, widget drag on iPhone, lower home nav bar, icons redrawn as WebP. Before: 0.7.9 (2026-12-03, the last 0.7.x: Clock app, Weather places, App status XS/S). Before: 0.7.8, 0.7.7, 0.7.6, 0.7.5, 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
+- Latest release: **0.11.0** (2026-12-06: precipitation map, widget / icon drag to another page, drag into the dock, container / network / uptime / bookmarks widgets, Calendar views + search, Notes formatting + folders, Spotlight search engine). Before: **0.10.2** (2026-12-06: no scrollbars over apps in Home OS, see the note at the top). Before: **0.10.1** (2026-12-05: Web Push for Clock timers / Calendar reminders (`internal/webpush`, Settings → Notifications), Spotlight web search + keyboard, HA scrollbar hidden). Before: **0.10.0** (2026-12-05: SSO Home OS → Files (OmniDrive 1.1.13+), wallpaper / icon from Files, daily backups into an OmniDrive folder, redesigned unsaved-changes capsule; released together with OmniDrive 1.1.14 and AppManager 0.31.0). Before: **0.9.3** (2026-12-05: remembered Home Assistant sign-ins encrypted with AES-256-GCM, key file `<data>/ha-relay.key`; Settings → Home Assistant lists them with Forget / Forget all). Before: **0.9.2** (2026-12-05: no light flash when the HA frame reloads — Home OS theme → relay cookie `hos_ha_theme`, HA launch screen painted + `selectedTheme` seeded; glass HA back button on the right). Before: **0.9.1** (2026-12-05: Home Assistant sign-in remembered on the Home OS server — relay keeps the refresh token from /auth/token and gives it back via /__homeos/restore.js when the frame storage is empty, switch "Remember the Home Assistant sign-in"; HA icon appears right after saving; Cloudflare relay used whenever Home OS is on https). Before: **0.9.0** (2026-12-04: Home Assistant core app through the Home OS relay on port 8124 — ticket + Cloudflare Access bounce, timer banner above bottom bars, Large widget drag fix, Files back button in OmniDrive's header; see "0.9.0 — work done 2026-12-04"). Before: **0.8.2** (2026-12-03: Weather swipe shows the next place instead of the home screen, page dots only while swiping). Before: **0.8.1** (2026-12-03: core apps survive rename + recreated container, fixed names App Manager / Files, AppManager top gap on iOS, seamless Files viewer). Before: **0.8.0** (2026-12-03) — see "0.9.0 — start here" below. 0.8.0: OmniDrive Pro as the core *Files* app + Storage widget, SSO Home OS → AppManager (needs AppManager 0.29), calendar alerts via Bark (lunar repeats on the server), timer alarm via Bark, Timer & Stopwatch widget, Notes widget note picker, Weather swipe / reorder / locate button / glass look, reorder world clocks, widget drag on iPhone, lower home nav bar, icons redrawn as WebP. Before: 0.7.9 (2026-12-03, the last 0.7.x: Clock app, Weather places, App status XS/S). Before: 0.7.8, 0.7.7, 0.7.6, 0.7.5, 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0.
 - Previous notes: latest was **0.6.3** (widgets you can edit + gallery, Running → Recent,
   PWA cache fixes). Previous: 0.6.2, 0.6.1, 0.6.0, 0.5.x.
 - `main` is the release branch. Work happens on a feature branch, is pushed,
@@ -207,7 +209,39 @@ as OmniDrive **1.1.13** from its `main`). Home OS side is in `CHANGELOG.md` → 
 - **0.11.0 (owner: do ALL of it tomorrow, 2026-12-06)**, in this order: (1) precipitation map in Weather,
   (2) drag a widget to another page, (3) drag apps into the dock, (4) more widgets — per-container CPU / RAM,
   network, uptime, bookmarks, (5) Calendar week / day / list view + search, (6) Notes rich text / folders,
-  (7) choose the search engine for Spotlight (Settings). Then release 0.11.0.
+  (7) choose the search engine for Spotlight (Settings). Then release 0.11.0. **Done, released 2026-12-06.**
+
+## 0.11.0 — work done 2026-12-06 (released 2026-12-06)
+
+- **Precipitation map:** `components/PrecipMap.jsx` — `useRadar()` (RainViewer `weather-maps.json`, cached
+  5 min), `TileMap` (Web Mercator tiles: CARTO dark base + one layer per radar frame, max zoom 7),
+  `PrecipCard` in `WeatherApp.jsx`; the full-screen map is a portal and stops touch propagation (the Weather
+  page swipe must not fire).
+- **Drag to another page / into the dock:** App.jsx — `WIDGET_EDGE` (26 px) + 550 ms hold at the edge moves
+  the widget (`widgetToPage`) or the app's `appPage`; past the last page a page is created (`MAX_PAGES` 6,
+  `st.pages0` / `livePages`; on release `widgets` + `pageCount` are saved). Dock: `dockHover`,
+  `dockIndexAt`, `dockWith`, `DOCK_MAX` 5, saves `dockApps` + `navContent:'apps'`; `AppDock` (HomeDock.jsx)
+  jiggles in edit mode, `data-dock-id`, − badge, drag out removes. Touch events keep firing on a detached
+  element — the drag relies on that.
+- **Widgets:** `internal/docker/stats.go` (`StatsCollector`, one-shot stats, CPU % from Home OS's previous
+  sample, second sample after 900 ms on the first call, 8 s cache, 6 at a time, memory minus
+  `inactive_file`), `internal/system/net.go` (`NetMeter` on `/proc/net/dev` or `$HOST_PROC/1/net/dev`,
+  virtual interfaces skipped, `ReadUptime`), `components/MoreWidgets.jsx` (`usePoll`, Containers / Network /
+  Uptime / Bookmarks + `BookmarksEditor`). Widget menu label via `configureLabel`.
+- **Calendar:** `components/CalendarViews.jsx` (`TimeGrid` 48 px / hour with overlap columns, `AgendaList`
+  for List + search — at most 3 upcoming dates per repeating event within 2 years), view in localStorage
+  `homeos_cal_view`.
+- **Notes:** `components/NoteRich.jsx` (render with React elements only, never HTML; `inline()` makes its
+  own RegExp per call — a shared global regex looped forever on nested formatting), format bar
+  (`data-fmt`) moved above the iOS keyboard with `visualViewport`, edits applied with `flushSync` then
+  `setSelectionRange` (rAF was too late, characters were lost). DB column `notes.folder` (`CleanFolder`,
+  ≤ 40 chars); `pim.js` `noteParts` strips the markup for titles / widgets.
+- **Spotlight engine:** `constants.js` `SEARCH_ENGINES`, `searchEngineOf(settings)` (`searchEngine`,
+  custom `searchUrl` must be http(s) with `%s`, else Google), Settings → Home screen section.
+- Tested (real Go server + headless Chromium 390×844, external network mocked): every feature above,
+  `go test ./...` (fake Docker socket for stats, `/proc/net/dev` parser, note folders). NOT tested: a real
+  Docker socket, real RainViewer / CARTO tiles (blocked in the sandbox), iPhone touch drag and the format
+  bar above the real keyboard — ask the owner.
 
 ## 0.9.0 — work done 2026-12-04 (released 2026-12-04)
 
