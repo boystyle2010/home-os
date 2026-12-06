@@ -31,7 +31,7 @@ import SystemBento from './components/SystemBento';
 import QuickNav from './components/QuickNav';
 import HistorySheet from './components/HistorySheet';
 import { StatusWidget, WidgetFrame, WidgetGallery, WolWidget } from './components/Widgets';
-import { BookmarksEditor, BookmarksWidget, ContainersWidget, NetworkWidget, UptimeWidget } from './components/MoreWidgets';
+import { BookmarksEditor, BookmarksWidget, ContainersWidget, NetworkWidget, OverviewWidget, UptimeWidget } from './components/MoreWidgets';
 import { BuiltinAppIcon, CalendarWidget, NotePicker, NotesWidget } from './components/PimWidgets';
 import { CalendarApp, NotesApp } from './components/BuiltinApps';
 import { AppDock, NavMenu, SearchPill, Spotlight } from './components/HomeDock';
@@ -1112,6 +1112,8 @@ export default function App() {
         return <ContainersWidget {...common} variant={w.variant || 'cpu'} iconFor={(c) => renderAppIcon(appOfContainer(c) || { id: c.id, name: c.name, icon: 'box' }, 'xs')} nameFor={(c) => appOfContainer(c)?.name} />;
       case 'network':
         return <NetworkWidget {...common} />;
+      case 'overview':
+        return <OverviewWidget {...common} metrics={metrics} runningCount={apps.filter((a) => a.state === 'running').length} onOpen={editMode ? undefined : () => setShowHistory(true)} />;
       case 'uptime':
         return <UptimeWidget {...common} nameFor={(c) => appOfContainer(c)?.name} />;
       case 'bookmarks':

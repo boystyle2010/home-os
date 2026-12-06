@@ -4,8 +4,9 @@
 // widget itself (Settings `widgets[].links`).
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Plus, TimerReset, Trash2, X } from 'lucide-react';
 import { Card, Title } from './Widgets';
+import { openWeb } from './HomeDock';
 
 // GET a JSON endpoint every `ms` while the page is visible (and once on return).
 export function usePoll(url, ms) {
@@ -66,6 +67,35 @@ export function fmtDuration(sec, t, long = false) {
   if (d > 0) return h ? `${part(d, 'd')} ${part(h, 'h')}` : part(d, 'd');
   if (h > 0) return m ? `${part(h, 'h')} ${part(m, 'm')}` : part(h, 'h');
   return part(Math.max(1, m), 'm');
+}
+
+// Duration as big numbers with small units ("12 days 5 h"), on one line.
+function durParts(sec) {
+  if (sec == null || !Number.isFinite(sec)) return [];
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  if (d > 0) return h ? [[d, 'd'], [h, 'h']] : [[d, 'd']];
+  if (h > 0) return m ? [[h, 'h'], [m, 'm']] : [[h, 'h']];
+  return [[Math.max(1, m), 'm']];
+}
+// Largest unit only ("12 days"), for small tiles.
+const shortDur = (sec, t) => durParts(sec).slice(0, 1).map(([n, k]) => `${n}${t[`dur_${k}_short`]}`).join('') || '—';
+
+export function BigDuration({ sec, t, numClass, unitClass = 'font-sans text-[0.5em] font-semibold opacity-70', ...rest }) {
+  const parts = durParts(sec);
+  if (!parts.length) return <span className={numClass} {...rest}>—</span>;
+  return (
+    <span className="whitespace-nowrap" {...rest}>
+      {parts.map(([n, k], i) => (
+        <span key={k}>
+          {i > 0 && ' '}
+          <span className={numClass}>{n}</span>
+          <span className={unitClass}>{t[`dur_${k}_short`]}</span>
+        </span>
+      ))}
+    </span>
+  );
 }
 
 function Bar({ value, color }) {
@@ -247,17 +277,15 @@ export function UptimeWidget({ size, glassClass, surfaceStyle, t, nameFor }) {
       <Title type="uptime" text={title} />
       <div className={`mt-1.5 ${size === 'md' ? 'flex items-end gap-6' : ''}`}>
         <div className="min-w-0">
-          <div className={`font-display font-semibold tabular-nums leading-none ${size === 'xs' ? 'text-[20px]' : 'text-[26px]'}`} data-uptime-host>
-            {data ? fmtDuration(data.hostSeconds, t) : '—'}
+          <div className={`font-display font-semibold tabular-nums leading-none ${size === 'xs' ? 'text-[22px]' : 'text-[28px]'}`} data-uptime-host>
+            {data ? <BigDuration sec={data.hostSeconds} t={t} /> : '—'}
           </div>
-          <div className="mt-1 text-[11.5px] opacity-60">{t.uptimeServer}</div>
+          <div className="mt-1 text-[11.5px] opacity-60 truncate">{t.uptimeServer}</div>
         </div>
         {size !== 'xs' && data && (
-          <div className={`${size === 'md' ? '' : 'mt-auto pt-2'} text-[12px] leading-snug opacity-75 tabular-nums`}>
-            <div>
-              Home OS · {fmtDuration(data.homeOsSeconds, t)}
-            </div>
-            <div>
+          <div className={`${size === 'md' ? '' : 'mt-auto pt-2'} text-[12px] leading-snug opacity-75 tabular-nums min-w-0`}>
+            <div className="truncate">Home OS · {size === 'md' ? fmtDuration(data.homeOsSeconds, t) : shortDur(data.homeOsSeconds, t)}</div>
+            <div className="truncate">
               {t.uptimeLoad} {data.load1?.toFixed(2)}
             </div>
           </div>
@@ -277,6 +305,117 @@ export function UptimeWidget({ size, glassClass, surfaceStyle, t, nameFor }) {
           </ul>
         </div>
       )}
+    </Card>
+  );
+}
+
+// ── Server overview: CPU / RAM / disk rings + network + uptime in one card ──
+const RING = { cpu: '#34d399', ram: '#38bdf8', disk: '#a78bfa' };
+function Rings({ values, px, stroke }) {
+  const keys = ['cpu', 'ram', 'disk'];
+  return (
+    <svg width={px} height={px} viewBox={`0 0 ${px} ${px}`} className="shrink-0 -rotate-90" aria-hidden>
+      {keys.map((k, i) => {
+        const r = px / 2 - stroke / 2 - i * (stroke + 2.5);
+        const c = 2 * Math.PI * r;
+        const v = Math.max(0, Math.min(100, values[k] || 0));
+        return (
+          <g key={k}>
+            <circle cx={px / 2} cy={px / 2} r={r} fill="none" stroke={RING[k]} strokeOpacity="0.18" strokeWidth={stroke} />
+            <circle
+              cx={px / 2}
+              cy={px / 2}
+              r={r}
+              fill="none"
+              stroke={RING[k]}
+              strokeWidth={stroke}
+              strokeLinecap="round"
+              strokeDasharray={`${(v / 100) * c} ${c}`}
+              style={{ transition: 'stroke-dasharray 0.6s ease' }}
+            />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+export function OverviewWidget({ size, glassClass, surfaceStyle, t, metrics, runningCount, onOpen }) {
+  const net = usePoll('/api/system/network', size === 'lg' ? 5000 : 10000).data;
+  const up = usePoll('/api/system/uptime', 60000).data;
+  const m = metrics || {};
+  const vals = { cpu: m.cpuPercent, ram: m.ramPercent, disk: m.diskPercent };
+  const pct = (v) => (v == null ? '—' : `${Math.round(v)}%`);
+  const gb = (u, tot) => (tot ? `${u} / ${tot} GB` : '');
+  const rows = [
+    { k: 'cpu', label: 'CPU', detail: m.tempC > 0 ? `${Math.round(m.tempC)}°C` : '' },
+    { k: 'ram', label: 'RAM', detail: gb(m.ramUsedGb, m.ramTotalGb) },
+    { k: 'disk', label: t.overviewDisk, detail: gb(m.diskUsedGb, m.diskTotalGb) },
+  ];
+  const small = size === 'sm';
+  const footer = (
+    <div className={`flex items-center tabular-nums whitespace-nowrap ${small ? 'gap-2 text-[11.5px]' : 'gap-3.5 text-[12.5px]'}`} data-overview-footer>
+      <span className="flex items-center gap-0.5 min-w-0">
+        <ArrowDown size={small ? 12 : 13} className="text-sky-400 shrink-0" aria-label={t.netDown} />
+        <span className="font-semibold">{net ? fmtRate(net.rxRate) : '—'}</span>
+      </span>
+      {!small && (
+        <span className="flex items-center gap-0.5 min-w-0">
+          <ArrowUp size={13} className="text-pink-400 shrink-0" aria-label={t.netUp} />
+          <span className="font-semibold">{net ? fmtRate(net.txRate) : '—'}</span>
+        </span>
+      )}
+      <span className="ml-auto flex items-center gap-1 opacity-75" title={t.uptimeServer} data-overview-uptime>
+        <TimerReset size={small ? 12 : 13} className="text-lime-400 shrink-0" aria-hidden />
+        {up ? (small ? shortDur(up.hostSeconds, t) : fmtDuration(up.hostSeconds, t)) : '—'}
+      </span>
+    </div>
+  );
+  return (
+    <Card
+      glassClass={glassClass}
+      surfaceStyle={surfaceStyle}
+      className={`flex flex-col ${onOpen ? 'cursor-pointer' : ''}`}
+      data-size={size}
+      data-widget-overview
+      aria-label={t.widget_overview}
+      onClick={onOpen}
+    >
+      <div className="flex items-center gap-2">
+        <div className="flex-1 min-w-0">
+          <Title type="overview" text={t.widget_overview} />
+        </div>
+        {!small && runningCount > 0 && <span className="text-[11.5px] opacity-55 whitespace-nowrap">{t.overviewRunning.replace('{n}', runningCount)}</span>}
+      </div>
+      <div className={`flex items-center ${small ? 'gap-2 mt-1.5 flex-1' : 'gap-4 mt-2.5'}`}>
+        <Rings values={vals} px={small ? 58 : 96} stroke={small ? 6 : 9} />
+        <ul className={`flex-1 min-w-0 ${small ? 'space-y-1' : 'space-y-2'}`}>
+          {rows.map((r) => (
+            <li key={r.k} className="flex items-baseline gap-1.5 min-w-0" data-overview-row={r.k}>
+              {!small && <span className="w-2 h-2 rounded-full shrink-0 self-center" style={{ backgroundColor: RING[r.k] }} />}
+              <span className={`shrink-0 ${small ? 'text-[11px] font-semibold' : 'text-[12.5px] opacity-65'}`} style={small ? { color: RING[r.k] } : undefined}>
+                {r.label}
+              </span>
+              {!small && r.detail && <span className="text-[11.5px] opacity-45 truncate tabular-nums">{r.detail}</span>}
+              <span className={`ml-auto font-semibold tabular-nums ${small ? 'text-[13.5px]' : 'text-[17px]'}`}>{pct(vals[r.k])}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className={`${small ? 'mt-2' : 'mt-3 pt-2.5 border-t border-current/10'}`} style={small ? undefined : { borderColor: 'color-mix(in srgb, currentColor 10%, transparent)' }}>
+        {footer}
+        {size === 'lg' && (
+          <div className="mt-2">
+            <Spark points={net?.history} h={44} />
+            <div className="mt-1.5 flex justify-between text-[11px] opacity-55 tabular-nums">
+              <span>Home OS · {up ? fmtDuration(up.homeOsSeconds, t) : '—'}</span>
+              <span>
+                {t.uptimeLoad} {up?.load1?.toFixed(2) ?? '—'}
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
     </Card>
   );
 }
@@ -325,7 +464,7 @@ export function BookmarksWidget({ size, glassClass, surfaceStyle, t, widget, edi
   const title = widget.title || t.widget_bookmarks;
   const max = size === 'sm' ? 4 : size === 'md' ? 8 : 12;
   const shown = links.slice(0, max);
-  const open = (l) => !editMode && window.open(l.url, '_blank', 'noopener');
+  const open = (l) => !editMode && openWeb(l.url);
   return (
     <Card glassClass={glassClass} surfaceStyle={surfaceStyle} className="flex flex-col" data-size={size} data-widget-bookmarks aria-label={title}>
       <Title type="bookmarks" text={title} />

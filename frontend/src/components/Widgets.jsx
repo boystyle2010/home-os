@@ -28,6 +28,7 @@ import {
   MemoryStick,
   Pencil,
   TimerReset,
+  Gauge,
   X,
 } from 'lucide-react';
 import { WIDGET_TYPES } from '../constants';
@@ -49,6 +50,15 @@ export const WIDGET_META = {
   network: { Icon: Activity, color: '#38bdf8' },
   uptime: { Icon: TimerReset, color: '#a3e635' },
   bookmarks: { Icon: Bookmark, color: '#fb923c' },
+  overview: { Icon: Gauge, color: '#34d399' },
+};
+
+// Widgets added in one of several styles: one button per style, on a row under the text.
+const GALLERY_VARIANTS = {
+  weather: ['hourly', 'week'],
+  calendar: ['date', 'month'],
+  timer: ['timer', 'stopwatch', 'countdown'],
+  containers: ['cpu', 'mem'],
 };
 
 const SIZE_LABEL = { xs: 'XS', sm: 'S', md: 'M', lg: 'L' };
@@ -305,12 +315,13 @@ export function WidgetGallery({ widgets, onAdd, onAddIcon, iconsAdded = {}, rend
   const have = new Set(widgets.map((w) => w.type));
   const muted = isLight ? 'text-slate-500' : 'text-slate-400';
   const row = `flex items-center gap-3 p-3 r-tile border ${isLight ? 'border-slate-900/8 bg-slate-900/[0.02]' : 'border-white/[0.07] bg-white/[0.03]'}`;
-  const addBtn = (label, onClick, added, aria) => (
+  const addBtn = (label, onClick, added, aria, key) => (
     <button
+      key={key}
       onClick={onClick}
       disabled={added}
       aria-label={aria}
-      className={`h-9 px-3.5 rounded-full text-[13px] font-semibold flex items-center gap-1 shrink-0 disabled:opacity-50 ${added ? '' : isLight ? 'glass-pill-light' : 'glass-pill'}`}
+      className={`h-9 rounded-full text-[13px] font-semibold flex items-center gap-1 disabled:opacity-50 ${key ? 'w-full justify-center px-2 min-w-0 whitespace-nowrap' : 'px-3.5 shrink-0'} ${added ? '' : isLight ? 'glass-pill-light' : 'glass-pill'}`}
       style={{ color: added ? undefined : accent }}
     >
       {added ? <Check size={15} /> : <Plus size={15} />}
@@ -340,6 +351,24 @@ export function WidgetGallery({ widgets, onAdd, onAddIcon, iconsAdded = {}, rend
           {Object.keys(WIDGET_TYPES).map((type) => {
             const { Icon, color } = WIDGET_META[type];
             const added = WIDGET_TYPES[type].single && have.has(type);
+            const choices = GALLERY_VARIANTS[type];
+            if (choices) {
+              const name = t[`widget_${type}`];
+              return (
+                <li key={type} className={`${row} flex-wrap`} data-gallery={type}>
+                  <span className="w-11 h-11 rounded-[12px] flex items-center justify-center shrink-0" style={{ backgroundColor: `color-mix(in srgb, ${color} 18%, transparent)`, color }}>
+                    <Icon size={21} />
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-[15px] font-semibold">{name}</span>
+                    <span className={`block text-[12.5px] leading-snug ${muted}`}>{t[`widgetDesc_${type}`]}</span>
+                  </span>
+                  <span className="basis-full grid gap-1.5" style={{ gridTemplateColumns: `repeat(${choices.length}, minmax(0, 1fr))` }} data-gallery-variants>
+                    {choices.map((v) => addBtn(t[`widgetVariant_${v}`], () => onAdd(type, { variant: v }), false, `${t.addWidget}: ${name} ${t[`widgetVariant_${v}`]}`, v))}
+                  </span>
+                </li>
+              );
+            }
             return (
               <li key={type} className={row} data-gallery={type}>
                 <span className="w-11 h-11 rounded-[12px] flex items-center justify-center shrink-0" style={{ backgroundColor: `color-mix(in srgb, ${color} 18%, transparent)`, color }}>
@@ -349,30 +378,7 @@ export function WidgetGallery({ widgets, onAdd, onAddIcon, iconsAdded = {}, rend
                   <span className="block text-[15px] font-semibold">{t[`widget_${type}`]}</span>
                   <span className={`block text-[12.5px] leading-snug ${muted}`}>{t[`widgetDesc_${type}`]}</span>
                 </span>
-                {type === 'weather' ? (
-                  <span className="flex flex-col gap-1.5 shrink-0">
-                    {addBtn(t.widgetVariant_hourly, () => onAdd('weather', { variant: 'hourly' }), false, `${t.addWidget}: ${t.widget_weather} ${t.widgetVariant_hourly}`)}
-                    {addBtn(t.widgetVariant_week, () => onAdd('weather', { variant: 'week' }), false, `${t.addWidget}: ${t.widget_weather} ${t.widgetVariant_week}`)}
-                  </span>
-                ) : type === 'timer' ? (
-                  <span className="flex flex-col gap-1.5 shrink-0">
-                    {['timer', 'stopwatch', 'countdown'].map((v) => (
-                      <span key={v}>{addBtn(t[`widgetVariant_${v}`], () => onAdd('timer', { variant: v }), false, `${t.addWidget}: ${t[`widgetVariant_${v}`]}`)}</span>
-                    ))}
-                  </span>
-                ) : type === 'containers' ? (
-                  <span className="flex flex-col gap-1.5 shrink-0">
-                    {addBtn(t.widgetVariant_cpu, () => onAdd('containers', { variant: 'cpu' }), false, `${t.addWidget}: ${t.widget_containers} ${t.widgetVariant_cpu}`)}
-                    {addBtn(t.widgetVariant_mem, () => onAdd('containers', { variant: 'mem' }), false, `${t.addWidget}: ${t.widget_containers} ${t.widgetVariant_mem}`)}
-                  </span>
-                ) : type === 'calendar' ? (
-                  <span className="flex flex-col gap-1.5 shrink-0">
-                    {addBtn(t.widgetVariant_date, () => onAdd('calendar', { variant: 'date' }), false, `${t.addWidget}: ${t.widget_calendar} ${t.widgetVariant_date}`)}
-                    {addBtn(t.widgetVariant_month, () => onAdd('calendar', { variant: 'month' }), false, `${t.addWidget}: ${t.widget_calendar} ${t.widgetVariant_month}`)}
-                  </span>
-                ) : (
-                  addBtn(added ? t.widgetAdded : t.add, () => onAdd(type), added, `${t.addWidget}: ${t[`widget_${type}`]}`)
-                )}
+                {addBtn(added ? t.widgetAdded : t.add, () => onAdd(type), added, `${t.addWidget}: ${t[`widget_${type}`]}`)}
               </li>
             );
           })}

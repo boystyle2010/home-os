@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Server widget:** CPU, RAM and disk as three rings with the values beside them, download / upload speed and server uptime in one card (S / M / L; L adds the network graph, Home OS uptime and load). Tap it for the history.
+
+### Fixed
+- Widget gallery: the style buttons (Timer / Stopwatch / Countdown, By CPU / By RAM, Hourly / Weekly, Date / Month) sit in one row under the description instead of a narrow column squeezing the text.
+- Search on the web from the iPhone Home Screen app: the in-app browser that stayed behind as a blank white page after iOS handed Google over to the Google / Safari app now closes when you come back to Home OS (bookmarks too).
+- Uptime widget, size S: the time no longer wraps and pushes the other lines out (big numbers with small units, shorter Home OS line).
+
 ## [0.11.0] - 2026-12-06
 
 ### Added

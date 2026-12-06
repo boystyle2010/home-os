@@ -84,6 +84,50 @@ export function SearchPill({ pageCount, page, showDots, onSearch, onPage, isLigh
 
 // Spotlight: apps, notes and events in one search, recent apps when empty, then the web (Google search, or
 // open the typed address). Keyboard: arrows pick a result (the app grid moves by row / column), Enter opens it.
+// Web results. On the iPhone Home Screen app a link opens in an in-app browser sheet; when
+// iOS hands google.com over to the Google / Safari app, that sheet stays behind as a blank
+// white page and is what you find when you come back. So keep a handle on the window and
+// close it as soon as Home OS is shown again after you left for the other app.
+function isStandalone() {
+  return window.navigator.standalone === true || !!window.matchMedia?.('(display-mode: standalone)').matches;
+}
+export function openWeb(url) {
+  if (!isStandalone()) {
+    window.open(url, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  const w = window.open(url, '_blank');
+  if (!w) return;
+  try {
+    w.opener = null;
+  } catch {
+    // ignore
+  }
+  const opened = Date.now();
+  let left = false;
+  const stop = () => {
+    document.removeEventListener('visibilitychange', onVis);
+    window.removeEventListener('pageshow', onVis);
+    clearTimeout(timer);
+  };
+  function onVis() {
+    if (document.hidden) {
+      left = true;
+      return;
+    }
+    if (!left || Date.now() - opened < 800) return;
+    stop();
+    try {
+      if (!w.closed) w.close();
+    } catch {
+      // ignore
+    }
+  }
+  document.addEventListener('visibilitychange', onVis);
+  window.addEventListener('pageshow', onVis);
+  const timer = setTimeout(stop, 10 * 60 * 1000);
+}
+
 export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onOpenNote, onOpenCalendar, onClose, isLight, t, lang, engine = SEARCH_ENGINES[0] }) {
   const [q, setQ] = useState('');
   const input = useRef(null);
@@ -154,7 +198,7 @@ export function Spotlight({ apps, recentIds, renderIcon, appLabel, onLaunch, onO
     if (it.kind === 'app') onLaunch(it.a);
     else if (it.kind === 'note') onOpenNote(it.n.id);
     else if (it.kind === 'event') onOpenCalendar();
-    else window.open(it.w.url, '_blank', 'noopener,noreferrer');
+    else openWeb(it.w.url);
   };
   const nApps = appHits.length;
   const onKey = (e) => {

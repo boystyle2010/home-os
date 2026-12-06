@@ -209,6 +209,8 @@ export const WIDGET_TYPES = {
   network: { sizes: ['xs', 'sm', 'md'], size: 'sm', single: true },
   uptime: { sizes: ['xs', 'sm', 'md'], size: 'sm', single: true },
   bookmarks: { sizes: ['sm', 'md', 'lg'], size: 'md', single: false, freeHeight: true },
+  // Server overview: CPU / RAM / disk rings, network, uptime.
+  overview: { sizes: ['sm', 'md', 'lg'], size: 'md', single: true },
 };
 
 // The widget list, built from the older show-clock / health / search switches
