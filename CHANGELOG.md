@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Update an app without opening AppManager:** tap the blue update dot on an app icon (home screen or dock) for a sheet with the versions and *Update*; an app opened inside Home OS shows a floating *Update available · Update* bar (Files too). Progress and errors are shown in place, the dot spins while it runs, and the app reloads when it is done. Uses the AppManager API token Home OS already has (AppManager Pro 0.28+). Tapping *Update* also updates apps held back by an auto-update rule, like in AppManager.
+- **Network widget, size XS:** a small download / upload graph under the speeds.
 - **Server widget:** CPU, RAM and disk as three rings with the values beside them, download / upload speed and server uptime in one card (S / M / L; L adds the network graph, Home OS uptime and load). Tap it for the history.
 
 ### Fixed

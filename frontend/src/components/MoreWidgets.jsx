@@ -242,9 +242,9 @@ export function NetworkWidget({ size, glassClass, surfaceStyle, t }) {
       ) : (
         <>
           <div className="mt-1.5">{rates}</div>
-          {size !== 'xs' && (
-            <div className="mt-auto pt-2">
-              <Spark points={data?.history} h={size === 'md' ? 52 : 36} />
+          {(
+            <div className={`mt-auto ${size === 'xs' ? 'pt-1.5 -mx-0.5' : 'pt-2'}`} data-net-spark>
+              <Spark points={data?.history} h={size === 'md' ? 52 : size === 'xs' ? 24 : 36} />
               {size === 'md' && (
                 <div className="mt-1 flex justify-between text-[11px] opacity-55 tabular-nums">
                   <span>

@@ -35,7 +35,7 @@ import { BookmarksEditor, BookmarksWidget, ContainersWidget, NetworkWidget, Over
 import { BuiltinAppIcon, CalendarWidget, NotePicker, NotesWidget } from './components/PimWidgets';
 import { CalendarApp, NotesApp } from './components/BuiltinApps';
 import { AppDock, NavMenu, SearchPill, Spotlight } from './components/HomeDock';
-import { UpdatesWidget, amAppOf, loadAppManager as loadAppManagerNow, useAppManager } from './components/AppManagerUI';
+import { AppUpdateBar, AppUpdateSheet, UpdatesWidget, amAppOf, loadAppManager as loadAppManagerNow, useAppManager, useAppUpdate } from './components/AppManagerUI';
 import { StorageWidget } from './components/OmniDriveUI';
 import HomeAssistantViewer from './components/HomeAssistantUI';
 import { ClockToolsWidget } from './components/ClockWidgets';
@@ -174,6 +174,8 @@ export default function App() {
   const [search, setSearch] = useState('');
   const [editMode, setEditMode] = useState(false);
   const [showGallery, setShowGallery] = useState(false);
+  // App whose update sheet is open (tap on the blue update dot).
+  const [updateFor, setUpdateFor] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showDiscovery, setShowDiscovery] = useState(false);
   const [showSwitcher, setShowSwitcher] = useState(false);
@@ -1354,7 +1356,12 @@ export default function App() {
                     const lifted = drag?.id === app.id;
                     const am = amAppOf(amStatus, app);
                     const updateBadge = !problem && am?.hasUpdate && (
-                      <UpdateDot title={`${t.amUpdateAvailable}${am.remoteVersion ? `: ${am.remoteVersion}` : ''}`} isLight={isLight} />
+                      <UpdateDot
+                        title={`${t.amUpdateAvailable}${am.remoteVersion ? `: ${am.remoteVersion}` : ''}`}
+                        isLight={isLight}
+                        name={am.name}
+                        onClick={editMode ? undefined : () => setUpdateFor(app.id)}
+                      />
                     );
 
                     // AppManager is a core app: it can't be removed from the home screen.
@@ -1612,7 +1619,7 @@ export default function App() {
               const pr = problemOf(a);
               if (pr) return <StoppedDot isLight={isLight} title={pr.text} warn={pr.warn} />;
               const am = amAppOf(amStatus, a);
-              return am?.hasUpdate ? <UpdateDot title={t.amUpdateAvailable} isLight={isLight} /> : null;
+              return am?.hasUpdate ? <UpdateDot title={t.amUpdateAvailable} isLight={isLight} name={am.name} onClick={editMode ? undefined : () => setUpdateFor(a.id)} /> : null;
             }}
             onLaunch={(a) => launchApp(a, true)}
             onLongPress={() => setEditMode(true)}
@@ -1832,6 +1839,9 @@ export default function App() {
                     <div className="text-[14px] text-slate-400">{t.loadingApp.replace('{name}', appLabel(app))}</div>
                   </div>
                 )}
+                {!isManager && amStatus?.configured && (
+                  <AppUpdateBar app={app} t={t} accent={settings.accent} isLight={isLight} position="bottom" onUpdated={() => reloadApp(app.id)} />
+                )}
                 {/* OmniDrive, or an older AppManager without embed mode: a way back home. */}
                 {showBack && (
                   <button
@@ -1883,6 +1893,7 @@ export default function App() {
               </div>
             </div>
             <div className="relative flex-1">
+              {amStatus?.configured && <AppUpdateBar app={app} t={t} accent={settings.accent} isLight={false} onUpdated={() => reloadApp(app.id)} />}
               <iframe
                 key={iframeKeys[app.id] || 0}
                 src={`/proxy/${app.id}/`}
@@ -1948,6 +1959,21 @@ export default function App() {
         />
       )}
 
+      {updateFor && apps.find((a) => a.id === updateFor) && (
+        <AppUpdateSheet
+          app={apps.find((a) => a.id === updateFor)}
+          icon={renderAppIcon(apps.find((a) => a.id === updateFor), 'md')}
+          label={appLabel(apps.find((a) => a.id === updateFor))}
+          t={t}
+          accent={settings.accent}
+          isLight={isLight}
+          onClose={() => setUpdateFor(null)}
+          onOpenManager={(o) => {
+            setUpdateFor(null);
+            openAppManager(o);
+          }}
+        />
+      )}
       {showGallery && (
         <WidgetGallery
           widgets={widgets}
@@ -2076,20 +2102,44 @@ function StoppedDot({ isLight, title, warn }) {
   );
 }
 
-function UpdateDot({ title, isLight }) {
+// Blue "update available" dot on an icon. Tapping it opens the update sheet (update without
+// opening AppManager); while an update runs it spins.
+function UpdateDot({ title, isLight, name, onClick }) {
+  const u = useAppUpdate(name);
+  const Tag = onClick ? 'button' : 'span';
   return (
-    <span
-      className="absolute -top-1.5 -right-1.5 w-[20px] h-[20px] rounded-full border-2 flex items-center justify-center text-white"
-      style={{ backgroundColor: '#0a84ff', borderColor: isLight ? '#fff' : 'var(--base)' }}
+    <Tag
+      type={onClick ? 'button' : undefined}
+      className={`absolute -top-1.5 -right-1.5 z-10 w-[20px] h-[20px] rounded-full border-2 flex items-center justify-center text-white ${
+        onClick ? "before:content-[''] before:absolute before:-inset-2.5" : ''
+      }`}
+      style={{ backgroundColor: u.error ? 'var(--bad)' : '#0a84ff', borderColor: isLight ? '#fff' : 'var(--base)' }}
       title={title}
-      role="img"
+      role={onClick ? undefined : 'img'}
       aria-label={title}
       data-update-badge
+      data-no-drag
+      onPointerDown={onClick ? (e) => e.stopPropagation() : undefined}
+      onClick={
+        onClick
+          ? (e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              onClick();
+            }
+          : undefined
+      }
     >
-      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
-        <path d="M5 8.5V1.8M2 4.6 5 1.6l3 3" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </span>
+      {u.busy ? (
+        <svg width="10" height="10" viewBox="0 0 10 10" className="animate-spin" aria-hidden>
+          <path d="M5 1.2A3.8 3.8 0 1 1 1.2 5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+        </svg>
+      ) : (
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+          <path d="M5 8.5V1.8M2 4.6 5 1.6l3 3" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )}
+    </Tag>
   );
 }
 
