@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Loader2, MapPin, Pin, PinOff, Plus, Search, 
 import { lunarOf, lunarYearName } from '../lunar';
 import {
   EVENT_COLORS,
+  addDays,
   cap,
   dayKey,
   deleteEvent,
@@ -21,6 +22,7 @@ import {
   usePim,
 } from '../pim';
 import { CAL_RED, NOTES_YELLOW, monthCells, weekdayHeads } from './PimWidgets';
+import { AgendaList, TimeGrid, weekStartOf } from './CalendarViews';
 
 // Full-screen app frame over the Home OS wallpaper (dimmed for legibility), so
 // the status-bar area and the app share one background — no black band on iPhone.
@@ -103,6 +105,30 @@ export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLun
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [selected, setSelected] = useState(today);
   const [editing, setEditing] = useState(null);
+  // Day / Week / Month / List (remembered on this device) and search.
+  const [view, setViewState] = useState(() => {
+    try {
+      const v = localStorage.getItem('homeos_cal_view');
+      return ['day', 'week', 'month', 'list'].includes(v) ? v : 'month';
+    } catch {
+      return 'month';
+    }
+  });
+  const setView = (v) => {
+    setViewState(v);
+    try {
+      localStorage.setItem('homeos_cal_view', v);
+    } catch {
+      // storage unavailable
+    }
+  };
+  const [query, setQuery] = useState(null); // null = search closed
+  const searching = query !== null;
+  const pick = (d, v = view) => {
+    setSelected(d);
+    setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+    if (v !== view) setView(v);
+  };
   const locale = localeOf(lang);
   const cells = monthCells(month.getFullYear(), month.getMonth(), lang);
   const heads = weekdayHeads(lang, 'narrow');
@@ -114,6 +140,10 @@ export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLun
   for (let i = 0; i < cells.length; i += 7) weeks.push([...cells.slice(i, i + 7), ...Array(Math.max(0, 7 - cells.slice(i, i + 7).length)).fill(null)]);
 
   const go = (n) => {
+    if (view === 'day' || view === 'week' || view === 'list') {
+      pick(addDays(selected, n * (view === 'day' ? 1 : view === 'week' ? 7 : 30)));
+      return;
+    }
     const m = new Date(month.getFullYear(), month.getMonth() + n, 1);
     setMonth(m);
     setSelected(sameDay(m, new Date(today.getFullYear(), today.getMonth(), 1)) ? today : m);
@@ -133,6 +163,39 @@ export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLun
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.clientY - s.y) * 1.5) go(dx < 0 ? 1 : -1);
   };
   const monShort = new Intl.DateTimeFormat(locale, { month: 'short' }).format(month).replace('.', '');
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStartOf(selected, lang), i));
+  const views = [
+    ['day', t.calViewDay],
+    ['week', t.calViewWeek],
+    ['month', t.calViewMonth],
+    ['list', t.calViewList],
+  ];
+  const viewBar = (
+    <div className="px-safe [--gutter:16px] mb-3">
+      <div className={`grid grid-cols-4 p-[3px] rounded-[10px] ${isLight ? 'bg-slate-900/[0.07]' : 'bg-white/[0.1]'}`} role="tablist" aria-label={t.calView}>
+        {views.map(([k, label]) => (
+          <button
+            key={k}
+            role="tab"
+            aria-selected={view === k}
+            onClick={() => setView(k)}
+            className={`h-8 rounded-[8px] text-[13.5px] font-semibold transition-colors ${view === k ? (isLight ? 'bg-white shadow-sm' : 'bg-white/[0.22]') : 'opacity-75'}`}
+            data-cal-view={k}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+  const heading =
+    view === 'day'
+      ? cap(new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(selected))
+      : view === 'list'
+      ? t.calUpcoming
+      : cap(new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(view === 'week' ? weekDays[3] : month));
+  const newAt = (d, h) =>
+    setEditing({ date: dayKey(d), allDay: false, start: `${String(h).padStart(2, '0')}:00`, end: `${String(Math.min(23, h + 1)).padStart(2, '0')}:${h >= 23 ? '59' : '00'}`, repeat: 'none', title: '' });
   const lunarSel = lunarOf(selected);
 
   return (
@@ -147,6 +210,9 @@ export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLun
         }
         right={
           <GlassGroup isLight={isLight}>
+            <button onClick={() => setQuery(searching ? null : '')} aria-pressed={searching} aria-label={t.calSearch} title={t.calSearch} className={`w-10 h-9 rounded-full flex items-center justify-center ${isLight ? 'text-slate-900' : 'text-white'}`} data-cal-search-btn>
+              {searching ? <X size={20} /> : <Search size={19} />}
+            </button>
             <button onClick={onToggleLunar} aria-pressed={showLunar} title={t.calShowLunar} aria-label={t.calShowLunar} className={`h-9 px-3 rounded-full text-[14px] font-semibold ${showLunar ? '' : 'opacity-45'}`} style={{ color: CAL_RED }}>
               {t.calLunarShort}
             </button>
@@ -156,8 +222,76 @@ export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLun
           </GlassGroup>
         }
       />
+      {searching ? (
+        <div className="flex-1 flex flex-col min-h-0" style={topPad}>
+          <div className="max-w-3xl w-full mx-auto px-safe [--gutter:16px] pb-2">
+            <label className={`h-10 px-3 rounded-[12px] flex items-center gap-2 ${isLight ? 'bg-slate-900/[0.07]' : 'bg-white/[0.1]'}`}>
+              <Search size={16} className="opacity-60 shrink-0" />
+              <input
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t.calSearchPlaceholder}
+                aria-label={t.calSearch}
+                className="flex-1 min-w-0 bg-transparent outline-none text-[16px]"
+                data-cal-search
+              />
+              {query && (
+                <button onClick={() => setQuery('')} aria-label={t.clear} className="opacity-60">
+                  <X size={16} />
+                </button>
+              )}
+            </label>
+          </div>
+          <div className="flex-1 overflow-y-auto overscroll-contain">
+            <div className="max-w-3xl mx-auto">
+              {query.trim() ? (
+                <AgendaList events={events} from={today} lang={lang} isLight={isLight} use24h={use24h} t={t} query={query} onEdit={setEditing} onPick={(d) => { setQuery(null); pick(d, 'day'); }} />
+              ) : (
+                <p className={`px-safe [--gutter:16px] pt-8 text-center text-[14.5px] ${muted}`}>{t.calSearchHint}</p>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : view !== 'month' ? (
+        <div className="flex-1 flex flex-col min-h-0" style={topPad}>
+          <div className="max-w-3xl w-full mx-auto flex-1 flex flex-col min-h-0">
+            <div className="px-safe [--gutter:16px] flex items-end justify-between mb-3">
+              <h1 className="text-[28px] font-bold tracking-tight leading-none truncate">{heading}</h1>
+              {showLunar && view === 'day' && (
+                <span className={`text-[13px] font-medium pb-0.5 shrink-0 ${muted}`}>
+                  {t.calLunarShort} {lunarSel.day}/{lunarSel.month}
+                  {lunarSel.leap ? 'n' : ''}
+                </span>
+              )}
+            </div>
+            {viewBar}
+            {view === 'list' ? (
+              <div className="flex-1 overflow-y-auto overscroll-contain">
+                <AgendaList events={events} from={selected} lang={lang} isLight={isLight} use24h={use24h} t={t} onEdit={setEditing} onPick={(d) => pick(d, 'day')} />
+              </div>
+            ) : (
+              <div className="flex-1 flex flex-col min-h-0 touch-pan-y" onPointerDown={onDown} onPointerUp={onUp}>
+                <TimeGrid
+                  days={view === 'day' ? [selected] : weekDays}
+                  events={events}
+                  lang={lang}
+                  isLight={isLight}
+                  use24h={use24h}
+                  t={t}
+                  selected={selected}
+                  onPick={(d) => pick(d, 'day')}
+                  onEdit={setEditing}
+                  onNew={newAt}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
       <div className="flex-1 overflow-y-auto overscroll-contain" style={topPad}>
         <div className="max-w-3xl mx-auto">
+          {viewBar}
           <div className="px-safe [--gutter:16px] flex items-end justify-between">
             <h1 className="text-[34px] font-bold tracking-tight leading-none">{cap(new Intl.DateTimeFormat(locale, { month: 'long' }).format(month))}</h1>
             {showLunar && <span className={`text-[14px] font-medium pb-0.5 ${muted}`}>{lunarYearName(lunarOf(new Date(month.getFullYear(), month.getMonth(), 15)).year)}</span>}
@@ -273,6 +407,7 @@ export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLun
           </div>
         </div>
       </div>
+      )}
 
       {/* Floating bottom controls, like iOS: Today on the left, month arrows on the right */}
       <div data-bottom-bar className="absolute bottom-0 inset-x-0 z-20 flex items-center justify-between px-safe [--gutter:16px] pointer-events-none" style={{ paddingBottom: 'calc(var(--safe-bottom) + 14px)' }}>
@@ -281,10 +416,10 @@ export function CalendarApp({ onClose, t, lang, isLight, accent, use24h, showLun
         </GlassButton>
         <div className="pointer-events-auto">
           <GlassGroup isLight={isLight}>
-            <button onClick={() => go(-1)} aria-label={t.calPrevMonth} className="w-11 h-9 rounded-full flex items-center justify-center" style={{ color: CAL_RED }}>
+            <button onClick={() => go(-1)} aria-label={view === 'day' ? t.calPrevDay : view === 'week' ? t.calPrevWeek : t.calPrevMonth} className="w-11 h-9 rounded-full flex items-center justify-center" style={{ color: CAL_RED }}>
               <ChevronLeft size={22} />
             </button>
-            <button onClick={() => go(1)} aria-label={t.calNextMonth} className="w-11 h-9 rounded-full flex items-center justify-center" style={{ color: CAL_RED }}>
+            <button onClick={() => go(1)} aria-label={view === 'day' ? t.calNextDay : view === 'week' ? t.calNextWeek : t.calNextMonth} className="w-11 h-9 rounded-full flex items-center justify-center" style={{ color: CAL_RED }}>
               <ChevronRight size={22} />
             </button>
           </GlassGroup>
