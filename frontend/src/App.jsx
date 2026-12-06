@@ -35,7 +35,21 @@ import { BookmarksEditor, BookmarksWidget, ContainersWidget, NetworkWidget, Over
 import { BuiltinAppIcon, CalendarWidget, NotePicker, NotesWidget } from './components/PimWidgets';
 import { CalendarApp, NotesApp } from './components/BuiltinApps';
 import { AppDock, NavMenu, SearchPill, Spotlight } from './components/HomeDock';
-import { AppUpdateBar, AppUpdateSheet, UpdatesWidget, amAppOf, loadAppManager as loadAppManagerNow, useAppManager, useAppUpdate } from './components/AppManagerUI';
+import {
+  AppUpdateBar,
+  AppUpdateSheet,
+  UpdatesWidget,
+  amAppOf,
+  getAppManagerStatus,
+  loadAppManager as loadAppManagerNow,
+  stageLabel,
+  startAppUpdate,
+  subscribeUpdates,
+  updateErrorText,
+  updateStateOf,
+  useAppManager,
+  useAppUpdate,
+} from './components/AppManagerUI';
 import { StorageWidget } from './components/OmniDriveUI';
 import HomeAssistantViewer from './components/HomeAssistantUI';
 import { ClockToolsWidget } from './components/ClockWidgets';
@@ -482,6 +496,86 @@ export default function App() {
     }
     apply();
   };
+
+  // ── Update from an app's own About page (OmniDrive, AppManager inside Home OS) ──
+  // The framed app asks with postMessage; Home OS finds the frame's container, asks AppManager
+  // to update it (AppManager does the backup / update / health check / rollback) and sends the
+  // progress back, so the app can show "Updating… 45 %" in its About page.
+  //   app → Home OS: { type: 'homeos:update-info' } | { type: 'homeos:update' }
+  //   Home OS → app: { type: 'homeos:update-info', available, hasUpdate, version, remoteVersion, configured }
+  //                  { type: 'homeos:update-progress', phase: running|done|failed, percent, stage, label, error }
+  const appsForBridge = useRef(apps);
+  appsForBridge.current = apps;
+  const tForBridge = useRef(t);
+  tForBridge.current = t;
+  useEffect(() => {
+    const watchers = new Map(); // window → container name
+    const progressMsg = (name) => {
+      const { state, progress } = updateStateOf(name);
+      const tt = tForBridge.current;
+      const phase = state === 'update' ? 'running' : state === 'ok' ? 'done' : state?.startsWith?.('error:') ? 'failed' : 'idle';
+      const error = phase === 'failed' ? updateErrorText(tt, state.slice(6)) : '';
+      return {
+        type: 'homeos:update-progress',
+        phase,
+        percent: phase === 'done' ? 100 : progress?.percent ?? 0,
+        stage: phase === 'done' ? 'done' : progress?.stage || 'start',
+        label: phase === 'done' ? tt.amUpdateDone : phase === 'failed' ? tt.amUpdateFailed : stageLabel(tt, progress),
+        note: phase === 'running' ? tt.amSafeNote : '',
+        error,
+      };
+    };
+    const post = (win, msg) => {
+      try {
+        win.postMessage(msg, window.location.origin);
+      } catch {
+        // frame gone
+      }
+    };
+    const onMsg = async (e) => {
+      if (e.origin !== window.location.origin || !e.data || typeof e.data !== 'object') return;
+      const { type } = e.data;
+      if (type !== 'homeos:update-info' && type !== 'homeos:update') return;
+      const frame = [...document.querySelectorAll('iframe[data-app-frame]')].find((f) => f.contentWindow === e.source);
+      if (!frame) return;
+      const app = appsForBridge.current.find((a) => a.id === frame.dataset.appFrame);
+      const st = getAppManagerStatus() || (await loadAppManagerNow());
+      const am = amAppOf(st, app);
+      if (type === 'homeos:update-info') {
+        post(e.source, {
+          type: 'homeos:update-info',
+          configured: !!st?.configured,
+          available: !!am?.canUpdate,
+          hasUpdate: !!am?.hasUpdate,
+          version: am?.version || '',
+          remoteVersion: am?.remoteVersion || '',
+        });
+        if (am) {
+          watchers.set(e.source, am.name);
+          if (updateStateOf(am.name).state) post(e.source, progressMsg(am.name));
+        }
+        return;
+      }
+      if (!am?.canUpdate) {
+        post(e.source, { type: 'homeos:update-progress', phase: 'failed', percent: 0, stage: 'failed', label: tForBridge.current.amUpdateFailed, error: tForBridge.current.amUpdateNeedsManager });
+        return;
+      }
+      watchers.set(e.source, am.name);
+      startAppUpdate(am.name);
+      post(e.source, progressMsg(am.name));
+    };
+    window.addEventListener('message', onMsg);
+    const unsub = subscribeUpdates(() => {
+      for (const [win, name] of watchers) {
+        if (win.closed) watchers.delete(win);
+        else if (updateStateOf(name).state) post(win, progressMsg(name));
+      }
+    });
+    return () => {
+      window.removeEventListener('message', onMsg);
+      unsub();
+    };
+  }, []);
 
   // Settings opened straight on one page (e.g. Home Assistant from its how-to screen).
   const [settingsPage, setSettingsPage] = useState('root');
@@ -1811,6 +1905,7 @@ export default function App() {
               <div className="relative flex-1">
                 <iframe
                   key={iframeKeys[app.id] || 0}
+                  data-app-frame={app.id}
                   src={src}
                   title={appLabel(app)}
                   onLoad={(e) => {
@@ -1839,8 +1934,8 @@ export default function App() {
                     <div className="text-[14px] text-slate-400">{t.loadingApp.replace('{name}', appLabel(app))}</div>
                   </div>
                 )}
-                {!isManager && amStatus?.configured && (
-                  <AppUpdateBar app={app} t={t} accent={settings.accent} isLight={isLight} position="bottom" onUpdated={() => reloadApp(app.id)} />
+                {amStatus?.configured && (
+                  <AppUpdateBar app={app} t={t} accent={settings.accent} isLight={isLight} position="bottom" onlyActive={isManager} onUpdated={() => reloadApp(app.id)} />
                 )}
                 {/* OmniDrive, or an older AppManager without embed mode: a way back home. */}
                 {showBack && (
@@ -1896,6 +1991,7 @@ export default function App() {
               {amStatus?.configured && <AppUpdateBar app={app} t={t} accent={settings.accent} isLight={false} onUpdated={() => reloadApp(app.id)} />}
               <iframe
                 key={iframeKeys[app.id] || 0}
+                data-app-frame={app.id}
                 src={`/proxy/${app.id}/`}
                 title={app.name}
                 onLoad={(e) => {

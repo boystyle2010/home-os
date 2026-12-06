@@ -211,6 +211,27 @@ as OmniDrive **1.1.13** from its `main`). Home OS side is in `CHANGELOG.md` → 
   network, uptime, bookmarks, (5) Calendar week / day / list view + search, (6) Notes rich text / folders,
   (7) choose the search engine for Spotlight (Settings). Then release 0.11.0. **Done, released 2026-12-06.**
 
+## After 0.11.0 (2026-12-06, not released yet) — update through AppManager
+
+- Owner's rule: every app (Home OS itself, OmniDrive, AppManager, any container) is updated BY AppManager
+  through its API; Home OS only starts the job and shows "Updating… / progress / Update complete / rolled back".
+  AppManager keeps its safety steps (backup, pull, recreate, health check, auto-rollback, self-update helper).
+- `components/AppManagerUI.jsx`: `startAppUpdate(name)` / `useAppUpdate(name)` (shared state, survives closing
+  sheets), `followUpdate` handles Home OS or AppManager restarting mid-job (fetch errors / job 404 → decide from
+  `/api/appmanager/status`: new version = done, same version = rolled back; AppManager self-update = job success
+  with `result.self_update`, then wait for AppManager to come back). UI: blue dot on icons → `AppUpdateSheet`,
+  `AppUpdateBar` in opened apps (Files; AppManager only while running), Settings → About (`/api/system/self`,
+  `cmd/server/self.go`), reload after its own update.
+- postMessage bridge in App.jsx for framed apps (`iframe[data-app-frame]`, same origin): `homeos:update-info`,
+  `homeos:update` → `homeos:update-progress {phase, percent, stage, label, note, error}` (labels already
+  translated). OmniDrive `odp-settings.js` (About → Update now) and AppManager `app.js` `hosUpd` / `homeosUpdate()`
+  use it. Progress: AppManager 0.32 `jobs.py` `progress`; Home OS `internal/appmanager/progress.go` estimates it
+  from the job log for older AppManager.
+- Tested: Go tests (progress from log), Home OS About + OmniDrive About (real header/footer under a mocked
+  proxy) + AppManager About (real uvicorn without Docker, fake Home OS parent) with mocked AppManager jobs incl.
+  the rollback case; AppManager `t_job_progress.py`. NOT tested: a real update through a real AppManager
+  (Docker in the sandbox), Home OS recreating itself, iPhone.
+
 ## 0.11.0 — work done 2026-12-06 (released 2026-12-06)
 
 - **Precipitation map:** `components/PrecipMap.jsx` — `useRadar()` (RainViewer `weather-maps.json`, cached

@@ -56,6 +56,8 @@ type Client struct {
 	mu     sync.Mutex
 	cached *Status
 	key    string
+
+	progress progressTracker
 }
 
 func New() *Client {
@@ -243,8 +245,19 @@ func (c *Client) Job(ctx context.Context, base, token, id string) (map[string]an
 	out := map[string]any{}
 	err := c.do(ctx, base, token, http.MethodGet, "/api/jobs/"+id, nil, &out)
 	if err == nil {
-		if s, _ := out["status"].(string); s != "running" {
+		status, _ := out["status"].(string)
+		if status != "running" {
 			c.Invalidate()
+		}
+		// Stage + percentage for the progress bar (from the log; a newer AppManager may send its own).
+		if _, ok := out["progress"]; !ok {
+			log, _ := out["log"].(string)
+			now := time.Now()
+			var since time.Time
+			if strings.Contains(log, "Checking the new container") {
+				since = c.progress.healthStart(id, now)
+			}
+			out["progress"] = EstimateProgress(log, status, since, now)
 		}
 		delete(out, "log") // can be long; the AppManager window shows it
 	}

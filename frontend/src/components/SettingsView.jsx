@@ -3,6 +3,7 @@ import {
   Bell,
   Bug,
   Power,
+  ArrowUpCircle,
   Check,
   Code2,
   ExternalLink,
@@ -35,6 +36,7 @@ import SaveBar from './SaveBar';
 import { ACCENT_PRESETS, APP_ICON_COLORS, APP_ICON_SHAPES, SEARCH_ENGINES, UI_STYLES, WALLPAPERS, appIconUrl, validSearchUrl } from '../constants';
 import { translations } from '../i18n';
 import { clearAppCache } from '../appCache';
+import { UpdateProgress, startAppUpdate, stageLabel, updateErrorText, useAppManager, useAppUpdate } from './AppManagerUI';
 import AppIcon from './AppIcon';
 import { NavPreview } from './QuickNav';
 import FilesPicker from './FilesPicker';
@@ -1349,7 +1351,28 @@ function AboutPage({ t, health, isLight, accent, iconSrc, network, cardBg, rowDi
   };
   useEffect(check, []);
 
-  const hasUpdate = isRelease && latest && latest !== 'error' && newerThan(latest.tag, version);
+  // Update Home OS through AppManager: AppManager backs up, updates, checks and rolls back;
+  // Home OS only starts the job and shows its progress.
+  const [selfName, setSelfName] = useState('');
+  useEffect(() => {
+    fetch('/api/system/self')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.container && setSelfName(d.container))
+      .catch(() => {});
+  }, []);
+  const amSt = useAppManager();
+  const am = selfName && amSt?.ok ? amSt.apps.find((a) => a.name === selfName) : null;
+  const u = useAppUpdate(selfName);
+  useEffect(() => {
+    if (!u.ok) return undefined;
+    const tm = setTimeout(() => clearAppCache(), 1800);
+    return () => clearTimeout(tm);
+  }, [u.ok]);
+
+  const ghUpdate = isRelease && latest && latest !== 'error' && newerThan(latest.tag, version);
+  const hasUpdate = ghUpdate || !!am?.hasUpdate;
+  const canAmUpdate = !!am?.canUpdate;
+  const newTag = ghUpdate ? latest.tag.replace(/^v/, '') : am?.remoteVersion?.replace(/^v/, '') || '';
   const standalone =
     typeof window !== 'undefined' &&
     (window.navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches);
@@ -1401,9 +1424,9 @@ function AboutPage({ t, health, isLight, accent, iconSrc, network, cardBg, rowDi
           >
             {isRelease ? `v${version.replace(/^v/, '')}` : version}
           </span>
-          {hasUpdate && (
+          {hasUpdate && newTag && (
             <span className={`px-3 py-1 rounded-lg border text-[14px] text-amber-300 border-amber-400/50 bg-amber-400/10 ${mono}`}>
-              → v{latest.tag.replace(/^v/, '')}
+              → v{newTag}
             </span>
           )}
         </div>
@@ -1413,10 +1436,34 @@ function AboutPage({ t, health, isLight, accent, iconSrc, network, cardBg, rowDi
           {build && ` · build ${build}`}
         </div>
 
+        {u.state && (
+          <div className="mt-5 max-w-sm mx-auto text-left" data-self-update>
+            <div className="flex items-center gap-2 text-[14px] font-semibold" style={{ color: u.error ? 'var(--bad)' : u.ok ? 'var(--ok)' : undefined }}>
+              {u.busy ? <Loader2 size={16} className="animate-spin shrink-0" /> : u.ok ? <Check size={16} className="shrink-0" /> : null}
+              <span className="flex-1">{u.busy ? stageLabel(t, u.progress) : u.ok ? t.amUpdateDone : t.amUpdateFailed}</span>
+              {u.busy && <span className="tabular-nums opacity-70">{u.progress?.percent ?? 0}%</span>}
+            </div>
+            {u.busy && <UpdateProgress progress={u.progress} color={accent} className="mt-2" />}
+            <p className={`mt-2 text-[12.5px] leading-snug ${u.error ? '' : muted}`} style={u.error ? { color: 'var(--bad)' } : undefined}>
+              {u.busy ? t.amSafeNote : u.ok ? t.amReloading : updateErrorText(t, u.error)}
+            </p>
+          </div>
+        )}
+
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-          {hasUpdate ? (
+          {hasUpdate && canAmUpdate && !u.busy && !u.ok ? (
+            <button
+              onClick={() => startAppUpdate(selfName)}
+              className="inline-flex h-12 px-7 rounded-full items-center gap-2 font-semibold text-[16px] text-white shadow-lg"
+              style={{ background: 'linear-gradient(180deg,#f0a640,#d9771f)', boxShadow: '0 10px 24px -10px rgba(217,119,31,.7)' }}
+              data-self-update-go
+            >
+              <ArrowUpCircle size={18} />
+              {u.error ? t.amRetry : t.amUpdate}
+            </button>
+          ) : u.busy || u.ok ? null : hasUpdate ? (
             <a
-              href={latest.url}
+              href={latest?.url || `https://github.com/${REPO}/releases`}
               target="_blank"
               rel="noreferrer"
               className="inline-flex h-12 px-7 rounded-full items-center font-semibold text-[16px] text-white shadow-lg"
@@ -1459,6 +1506,7 @@ function AboutPage({ t, health, isLight, accent, iconSrc, network, cardBg, rowDi
             {clearing ? t.clearingCache : t.clearCache}
           </button>
         </div>
+        {hasUpdate && !canAmUpdate && <p className={`mt-2.5 text-[12.5px] max-w-sm mx-auto ${muted}`}>{t.amUpdateNeedsManager}</p>}
         <p className={`mt-2.5 text-[12.5px] max-w-sm mx-auto ${muted}`}>{t.clearCacheHint}</p>
       </div>
 

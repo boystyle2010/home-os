@@ -216,6 +216,12 @@ func main() {
 	mux.HandleFunc("GET /api/system/network", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, netMeter.Read())
 	}))
+	// Home OS's own container (so Settings → About can ask AppManager to update it).
+	mux.HandleFunc("GET /api/system/self", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+		defer cancel()
+		writeJSON(w, http.StatusOK, map[string]any{"container": selfContainer(ctx, dockerClient)})
+	}))
 	mux.HandleFunc("GET /api/system/uptime", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, system.ReadUptime())
 	}))
