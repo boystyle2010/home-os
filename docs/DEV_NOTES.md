@@ -6,6 +6,14 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 ## Current state
 
 > New session: read "📅 Plan for next week (from 2026-12-07)" below first.
+> **Next steps (status 2026-12-08)** — everything is on `main` and released: Home OS **0.11.1**, AppManager
+> **0.32.0**, OmniDrive **1.1.19**; nothing unreleased. Work queue, in order:
+> 1. OmniDrive: Tailwind v4 + folder-opening speed T1–T10 + split `footer.html` (OmniDrive `docs/PLAN.md`).
+> 2. OmniDrive: Go server on its own branch; switch only once WebDAV litmus tests pass on CI.
+> 3. Bugs the owner reports from the iPhone in 0.11.1 / 0.32.0 / 1.1.19 — still untested on real hardware:
+>    update dot on icons, About → Update in all 3 apps (real update + rollback through AppManager, Home OS
+>    updating itself), blank in-app browser closing after Google, Server widget, Network XS sparkline.
+> Rule: every app update goes through AppManager's API; Home OS only starts it and shows progress.
 > 2026-12-06: **0.11.0 released** — all 7 items of section C done (see "0.11.0 — work done 2026-12-06").
 > Same evening **0.11.1** (with AppManager 0.32.0 + OmniDrive 1.1.19): every update goes through AppManager
 > (icon dot sheet, bar inside apps, About of Home OS / OmniDrive / AppManager with a progress bar), Server
