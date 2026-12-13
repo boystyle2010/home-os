@@ -28,6 +28,14 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 > **Connected apps** (`page 'apps'`, `PARENT_PAGE` sends back from appmanager / omnidrive / homeassistant / ubuntuupdate to the list);
 > new linked apps go into that list, never onto the main Settings page (owner, 2026-12-13). Tested with the UU binary in a
 > `ubuntu:24.04` container + Home OS dev server + Playwright (ticket sign-in, embed, back button); not on the iPhone yet.
+> 2026-12-13 (unreleased, branch `claude/ecstatic-pascal-8dtk92`): **Backup Manager Pro as core app `backup`** — same recipe as
+> Ubuntu Update: `coreOf` (label `homeos.core: backup` or `icons.Builtin` → `hos:backup-manager`, matches `backup-manager` and the
+> old `casaos-backup-manager`), `coreName` "Backup Manager", `serverconf.BackupManagerSSOCode` (+ `backupManagerSsoCodeSet`, PUT
+> `clearBackupManagerSsoCode`), `GET /api/backupmanager/sso?app&next` → `/proxy/<id>/api/auth/homeos?ticket&next` (shared
+> `coreSSO` helper in main.go with Ubuntu Update), Settings → Connected apps → Backup Manager Pro. Backup Manager side: Settings →
+> Account & security → Sign-in from Home OS (`POST/DELETE /api/auth/homeos-link`, `GET /api/auth/homeos`, nonce once, ≤ 120 s).
+> Tested: `go test ./...`, a ticket from `appmanager.SignTicket` accepted by Backup Manager (replay refused); not with both
+> containers behind the real proxy, not on the iPhone.
 > 2026-12-06: **0.11.0 released** — all 7 items of section C done (see "0.11.0 — work done 2026-12-06").
 > Same evening **0.11.1** (with AppManager 0.32.0 + OmniDrive 1.1.19): every update goes through AppManager
 > (icon dot sheet, bar inside apps, About of Home OS / OmniDrive / AppManager with a progress bar), Server

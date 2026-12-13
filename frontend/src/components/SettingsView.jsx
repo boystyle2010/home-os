@@ -33,6 +33,7 @@ import {
   Wifi,
   X,
   Terminal,
+  ArchiveRestore,
 } from 'lucide-react';
 import SaveBar from './SaveBar';
 import { ACCENT_PRESETS, APP_ICON_COLORS, APP_ICON_SHAPES, SEARCH_ENGINES, UI_STYLES, WALLPAPERS, appIconUrl, validSearchUrl } from '../constants';
@@ -43,7 +44,7 @@ import AppIcon from './AppIcon';
 import { NavPreview } from './QuickNav';
 import FilesPicker from './FilesPicker';
 import { useOmniDrive } from './OmniDriveUI';
-import { AppManagerCard, HomeAssistantCard, OmniDriveBackupCard, OmniDriveCard, LanIpCard, NotificationsPage, UbuntuUpdateCard, WakeOnLanPage, useServerConfig } from './ServerSettings';
+import { AppManagerCard, HomeAssistantCard, OmniDriveBackupCard, OmniDriveCard, LanIpCard, NotificationsPage, UbuntuUpdateCard, BackupManagerCard, WakeOnLanPage, useServerConfig } from './ServerSettings';
 import ClockWidget from './ClockWidget';
 import ProBadge from './ProBadge';
 import WeatherSettings from './WeatherSettings';
@@ -80,7 +81,7 @@ const PAGE_KEYS = {
 };
 
 // Sub-pages reached from another sub-page: the back button returns there.
-const PARENT_PAGE = { appmanager: 'apps', omnidrive: 'apps', homeassistant: 'apps', ubuntuupdate: 'apps' };
+const PARENT_PAGE = { appmanager: 'apps', omnidrive: 'apps', homeassistant: 'apps', ubuntuupdate: 'apps', backupmanager: 'apps' };
 
 // Human-readable label + value for the "unsaved changes" list.
 function describe(key, value, t) {
@@ -271,13 +272,14 @@ export default function SettingsView({
     ? 'bg-slate-900/[0.04] border-slate-900/10'
     : 'bg-white/[0.06] border-white/15';
 
-  // Linked apps (AppManager, OmniDrive, Home Assistant, Ubuntu Update…) share one row on the
+  // Linked apps (AppManager, OmniDrive, Home Assistant, Ubuntu Update, Backup Manager…) share one row on the
   // main page; the summary names the ones already connected.
   const linked = [
     server.conf?.appManagerTokenSet && 'AppManager',
     server.conf?.omniDriveTokenSet && 'OmniDrive',
     server.conf?.homeAssistant?.enabled && 'Home Assistant',
     server.conf?.ubuntuUpdateSsoCodeSet && 'Ubuntu Update',
+    server.conf?.backupManagerSsoCodeSet && 'Backup Manager',
   ].filter(Boolean);
   const linkedSummary = linked.length ? linked.join(' · ') : t.linkedAppsNone;
 
@@ -294,6 +296,7 @@ export default function SettingsView({
     omnidrive: 'OmniDrive Pro',
     homeassistant: 'Home Assistant',
     ubuntuupdate: 'Ubuntu Update',
+    backupmanager: 'Backup Manager Pro',
     language: t.language,
     network: t.networkTitle,
     notify: t.notifications,
@@ -1102,10 +1105,19 @@ export default function SettingsView({
                     accent={accent}
                     onClick={() => setPage('ubuntuupdate')}
                   />
+                  <SettingsRow
+                    icon={<ArchiveRestore size={18} />}
+                    iconColor="#10b981"
+                    title="Backup Manager Pro"
+                    subtitle={server.conf?.backupManagerSsoCodeSet ? t.bmSsoOn : t.bmSsoOff}
+                    accent={accent}
+                    onClick={() => setPage('backupmanager')}
+                  />
               </div>
             </>
           )}
           {page === 'ubuntuupdate' && <UbuntuUpdateCard server={server} accent={accent} isLight={isLight} t={t} />}
+          {page === 'backupmanager' && <BackupManagerCard server={server} accent={accent} isLight={isLight} t={t} />}
           {page === 'appmanager' && <AppManagerCard server={server} accent={accent} isLight={isLight} t={t} />}
           {page === 'omnidrive' && <OmniDriveCard server={server} accent={accent} isLight={isLight} t={t} />}
           {page === 'omnidrive' && (

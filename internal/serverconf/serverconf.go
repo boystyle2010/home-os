@@ -64,6 +64,9 @@ type Config struct {
 	// Ubuntu Update "Sign-in from Home OS" code (hos_…): signs the one-time tickets that open
 	// Ubuntu Update (core "system" app) without its own login. Never sent to the browser.
 	UbuntuUpdateSSOCode string `json:"ubuntuUpdateSsoCode,omitempty"`
+	// Backup Manager Pro "Sign-in from Home OS" code (hos_…): signs the one-time tickets that open
+	// Backup Manager (core "backup" app) without its own login. Never sent to the browser.
+	BackupManagerSSOCode string `json:"backupManagerSsoCode,omitempty"`
 	// Home OS settings backups saved into an OmniDrive folder (needs the sign-in code).
 	OmniDriveBackup OmniDriveBackup `json:"omniDriveBackup"`
 	Notify          Notify          `json:"notify"`
@@ -208,6 +211,10 @@ func Normalize(c *Config) error {
 	if c.UbuntuUpdateSSOCode != "" && (!strings.HasPrefix(c.UbuntuUpdateSSOCode, "hos_") || len(c.UbuntuUpdateSSOCode) < 20 || len(c.UbuntuUpdateSSOCode) > 200 || strings.ContainsAny(c.UbuntuUpdateSSOCode, " \r\n\t")) {
 		return errors.New("the Ubuntu Update sign-in code must start with hos_ (create it in Ubuntu Update → Settings → Sign-in from Home OS)")
 	}
+	c.BackupManagerSSOCode = strings.TrimSpace(c.BackupManagerSSOCode)
+	if c.BackupManagerSSOCode != "" && (!strings.HasPrefix(c.BackupManagerSSOCode, "hos_") || len(c.BackupManagerSSOCode) < 20 || len(c.BackupManagerSSOCode) > 200 || strings.ContainsAny(c.BackupManagerSSOCode, " \r\n\t")) {
+		return errors.New("the Backup Manager sign-in code must start with hos_ (create it in Backup Manager → Settings → Account & security → Sign-in from Home OS)")
+	}
 
 	c.HomeAssistant.URL = strings.TrimRight(strings.TrimSpace(c.HomeAssistant.URL), "/")
 	if c.HomeAssistant.URL != "" && !validHTTP(c.HomeAssistant.URL) {
@@ -287,5 +294,7 @@ func (c Config) Public() map[string]any {
 	out["omniDriveSsoCodeSet"] = c.OmniDriveSSOCode != ""
 	delete(out, "ubuntuUpdateSsoCode")
 	out["ubuntuUpdateSsoCodeSet"] = c.UbuntuUpdateSSOCode != ""
+	delete(out, "backupManagerSsoCode")
+	out["backupManagerSsoCodeSet"] = c.BackupManagerSSOCode != ""
 	return out
 }

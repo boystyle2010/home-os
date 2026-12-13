@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Backup Manager Pro as a core Home OS app (found by name / image — `backup-manager` or the old `casaos-backup-manager` — or the label `homeos.core: backup`): opens seamlessly full screen in its embedded mode, signed in with a one-time ticket when its sign-in code is set (`GET /api/backupmanager/sso`, Settings → Connected apps → Backup Manager Pro; needs the Backup Manager version with "Sign-in from Home OS").
+
 ## [0.13.0] - 2026-12-13
 
 ### Added

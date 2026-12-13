@@ -21,6 +21,9 @@ func TestCoreOf(t *testing.T) {
 		{docker.ContainerInfo{RawName: "nginx", Image: "nginx"}, ""},
 		{docker.ContainerInfo{RawName: "ubuntu-update-gui", Image: "ghcr.io/boystyle2010/ubuntu-update:latest"}, "system"},
 		{docker.ContainerInfo{RawName: "host-updates", Image: "x/y", Labels: map[string]string{"homeos.core": "system"}}, "system"},
+		{docker.ContainerInfo{RawName: "backup-manager", Image: "ghcr.io/boystyle2010/backup-manager:latest"}, "backup"},
+		{docker.ContainerInfo{RawName: "casaos-backup-manager", Image: "ghcr.io/boystyle2010/casaos-backup-manager:latest"}, "backup"},
+		{docker.ContainerInfo{RawName: "snapshots", Image: "x/y", Labels: map[string]string{"homeos.core": "backup"}}, "backup"},
 	}
 	for _, tc := range cases {
 		if got := coreOf(tc.c); got != tc.want {
@@ -60,7 +63,7 @@ func TestFindMovedContainer(t *testing.T) {
 	if c := findMovedContainer(uu, db.App{Name: "Updates", Icon: "hos:ubuntu-update"}, none); c == nil || c.ID != "new-uu" {
 		t.Fatalf("ubuntu update by core: %+v", c)
 	}
-	if coreName("apps") != "App Manager" || coreName("files") != "Files" || coreName("system") != "Ubuntu Update" || coreName("") != "" {
+	if coreName("apps") != "App Manager" || coreName("files") != "Files" || coreName("system") != "Ubuntu Update" || coreName("backup") != "Backup Manager" || coreName("") != "" {
 		t.Fatal("coreName")
 	}
 }

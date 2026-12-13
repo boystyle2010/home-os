@@ -114,3 +114,20 @@ func TestUbuntuUpdateSSOCode(t *testing.T) {
 		t.Fatalf("public: %v", pub)
 	}
 }
+
+func TestBackupManagerSSOCode(t *testing.T) {
+	c := Config{BackupManagerSSOCode: " hos_abcdefghijklmnopqrstuvwxyz "}
+	if err := Normalize(&c); err != nil || c.BackupManagerSSOCode != "hos_abcdefghijklmnopqrstuvwxyz" {
+		t.Fatalf("good code: %v %q", err, c.BackupManagerSSOCode)
+	}
+	for _, bad := range []string{"cbm_abcdefghijklmnopqrstuvwxyz", "hos_short", "hos_abc def ghijklmnopqrstuvwxyz"} {
+		c := Config{BackupManagerSSOCode: bad}
+		if err := Normalize(&c); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+	pub := Config{BackupManagerSSOCode: "hos_abcdefghijklmnopqrstuvwxyz"}.Public()
+	if _, leak := pub["backupManagerSsoCode"]; leak || pub["backupManagerSsoCodeSet"] != true {
+		t.Fatalf("public: %v", pub)
+	}
+}

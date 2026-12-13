@@ -430,6 +430,55 @@ export function UbuntuUpdateCard({ server, accent, isLight, t }) {
   );
 }
 
+// Backup Manager Pro (core "backup" app): only the "Sign-in from Home OS" code; Home OS finds
+// the container itself (name / image or label homeos.core: backup) and opens it through
+// the proxy with a one-time signed ticket.
+export function BackupManagerCard({ server, accent, isLight, t }) {
+  const s = useStyles(isLight);
+  const [ssoCode, setSsoCode] = useState('');
+  const [state, run] = useSaver(server, t);
+  if (!server.conf) return null;
+  const set = server.conf.backupManagerSsoCodeSet;
+  return (
+    <div className={s.card} data-bm-card>
+      <div>
+        <div className="text-[15px] font-medium">Backup Manager Pro</div>
+        <p className={`text-[13px] mt-0.5 ${s.muted}`}>{t.bmHelp}</p>
+      </div>
+      <label className="block">
+        <span className={`block text-[13px] mb-1 ${s.muted}`}>{t.bmSsoCode}</span>
+        <input
+          className={s.field}
+          type="password"
+          value={ssoCode}
+          onChange={(e) => setSsoCode(e.target.value)}
+          placeholder={set ? t.amSsoCodeSaved : 'hos_…'}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          autoComplete="off"
+          aria-label={t.bmSsoCode}
+          data-bm-sso
+        />
+        <span className={`block text-[12.5px] mt-1 ${s.muted}`}>{t.bmSsoCodeHelp}</span>
+      </label>
+      <SaveRow
+        state={state}
+        accent={accent}
+        t={t}
+        onSave={() => run({ ...server.conf, backupManagerSsoCode: ssoCode }, () => setSsoCode(''))}
+        extra={
+          set && (
+            <button className={s.ghost} style={{ color: 'var(--bad)' }} onClick={() => run({ ...server.conf, clearBackupManagerSsoCode: true })}>
+              {t.amRemoveSso}
+            </button>
+          )
+        }
+      />
+    </div>
+  );
+}
+
 // Home OS settings backups saved into an OmniDrive folder (signed with the sign-in code; the
 // read-only API token can never write). Folder and the daily switch save at once.
 export function OmniDriveBackupCard({ server, accent, isLight, t, Toggle }) {
