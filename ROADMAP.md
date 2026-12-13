@@ -7,8 +7,12 @@ Hand-off notes for the next work session (state, release steps, rules, 0.7 plan)
 ## Next (week from 2026-12-07)
 
 - OmniDrive Pro: Tailwind v4, faster folder opening (T1–T10), split `footer.html`; then the Go server (OmniDrive `docs/PLAN.md`).
-- Fix bugs in the current versions (Home OS 0.11.1, AppManager 0.32.0, OmniDrive 1.1.19) if any are found on the iPhone.
+- Fix bugs in the current versions (Home OS 0.12.0, AppManager 0.33.0, OmniDrive) if any are found on the iPhone.
 - Owner's iPhone check of 0.11.0 + 0.11.1 (update through AppManager from an icon / About, touch drag between pages / into the dock, Notes format bar above the keyboard, real radar tiles, Network / container widgets on the real server).
+
+## Released in 0.12.0
+
+- Splash screen when Home OS starts (icon drawn piece by piece, circular reveal), switch + Preview in Settings → Behaviour. Released with AppManager 0.33.0 (same splash, compose save with a 2-minute background watch and automatic restore).
 
 ## Released in 0.11.1
 
