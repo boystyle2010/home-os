@@ -362,7 +362,9 @@ export default function App() {
       if (e.origin !== window.location.origin || !e.data || typeof e.data !== 'object') return;
       const frame = [...document.querySelectorAll('[data-core-viewer] iframe')].find((f) => f.contentWindow === e.source);
       if (!frame) return;
-      const id = openAppsRef.current.find((a) => a.core === 'apps')?.id;
+      // AppManager and Ubuntu Update say when their own "‹ Home OS" button is showing.
+      const core = frame.closest('[data-core-viewer]')?.getAttribute('data-core-viewer');
+      const id = core === 'apps' || core === 'system' ? frame.getAttribute('data-app-frame') : null;
       if (e.data.type === 'homeos:ready' && id) setEmbedReady((r) => ({ ...r, [id]: true }));
       if (e.data.type === 'homeos:close') setActiveAppId(null);
       if (e.data.type === 'homeos:changed') loadAppManagerNow();
@@ -1890,10 +1892,13 @@ export default function App() {
             />
           );
         }
-        if (app.core === 'apps' || app.core === 'files') {
-          const isManager = app.core === 'apps';
+        if (app.core === 'apps' || app.core === 'files' || app.core === 'system') {
+          // Ubuntu Update behaves like AppManager: embed mode, own header + safe area.
+          const isManager = app.core === 'apps' || app.core === 'system';
           const q = new URLSearchParams({ embed: 'homeos', theme: isLight ? 'light' : 'dark', accent: settings.accent, lang: settings.lang });
-          const src = isManager
+          const src = app.core === 'system'
+            ? `/api/ubuntuupdate/sso?${new URLSearchParams({ app: app.id, next: `/?${q.toString()}` })}`
+            : isManager
             ? `/api/appmanager/sso?${new URLSearchParams({ app: app.id, next: `/?${q.toString()}${managerQuery ? `&${managerQuery}` : ''}` })}`
             : `/api/omnidrive/sso?${new URLSearchParams({ app: app.id, next: filesPath ? filesPath.split('/').map(encodeURIComponent).join('/') : '/' })}`;
           const showBack = !embedReady[app.id] && (!isManager || !loading);

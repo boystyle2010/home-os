@@ -15,11 +15,11 @@ import (
 )
 
 // coreOf marks the Home OS family apps that are part of Home OS itself:
-// "apps" = AppManager Pro, "files" = OmniDrive Pro (label `homeos.core: apps|files`,
-// or detected by name / image).
+// "apps" = AppManager Pro, "files" = OmniDrive Pro, "system" = Ubuntu Update (label
+// `homeos.core: apps|files|system`, or detected by name / image).
 func coreOf(c docker.ContainerInfo) string {
 	if v := strings.TrimSpace(strings.ToLower(c.Labels["homeos.core"])); v != "" {
-		if v == "apps" || v == "files" {
+		if v == "apps" || v == "files" || v == "system" {
 			return v
 		}
 		return ""
@@ -29,6 +29,8 @@ func coreOf(c docker.ContainerInfo) string {
 		return "apps"
 	case "hos:omnidrive":
 		return "files"
+	case "hos:ubuntu-update":
+		return "system"
 	}
 	return ""
 }
@@ -41,6 +43,8 @@ func coreName(core string) string {
 		return "App Manager"
 	case "files":
 		return "Files"
+	case "system":
+		return "Ubuntu Update"
 	}
 	return ""
 }
@@ -64,6 +68,8 @@ func findMovedContainer(containers []docker.ContainerInfo, app db.App, claimed m
 		core = "apps"
 	case "hos:omnidrive":
 		core = "files"
+	case "hos:ubuntu-update":
+		core = "system"
 	}
 	if core == "" {
 		return nil

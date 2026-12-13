@@ -381,6 +381,55 @@ export function OmniDriveCard({ server, accent, isLight, t }) {
   );
 }
 
+// Ubuntu Update (core "system" app): only the "Sign-in from Home OS" code; Home OS finds
+// the container itself (name / image or label homeos.core: system) and opens it through
+// the proxy with a one-time signed ticket.
+export function UbuntuUpdateCard({ server, accent, isLight, t }) {
+  const s = useStyles(isLight);
+  const [ssoCode, setSsoCode] = useState('');
+  const [state, run] = useSaver(server, t);
+  if (!server.conf) return null;
+  const set = server.conf.ubuntuUpdateSsoCodeSet;
+  return (
+    <div className={s.card} data-uu-card>
+      <div>
+        <div className="text-[15px] font-medium">Ubuntu Update</div>
+        <p className={`text-[13px] mt-0.5 ${s.muted}`}>{t.uuHelp}</p>
+      </div>
+      <label className="block">
+        <span className={`block text-[13px] mb-1 ${s.muted}`}>{t.uuSsoCode}</span>
+        <input
+          className={s.field}
+          type="password"
+          value={ssoCode}
+          onChange={(e) => setSsoCode(e.target.value)}
+          placeholder={set ? t.amSsoCodeSaved : 'hos_…'}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          autoComplete="off"
+          aria-label={t.uuSsoCode}
+          data-uu-sso
+        />
+        <span className={`block text-[12.5px] mt-1 ${s.muted}`}>{t.uuSsoCodeHelp}</span>
+      </label>
+      <SaveRow
+        state={state}
+        accent={accent}
+        t={t}
+        onSave={() => run({ ...server.conf, ubuntuUpdateSsoCode: ssoCode }, () => setSsoCode(''))}
+        extra={
+          set && (
+            <button className={s.ghost} style={{ color: 'var(--bad)' }} onClick={() => run({ ...server.conf, clearUbuntuUpdateSsoCode: true })}>
+              {t.amRemoveSso}
+            </button>
+          )
+        }
+      />
+    </div>
+  );
+}
+
 // Home OS settings backups saved into an OmniDrive folder (signed with the sign-in code; the
 // read-only API token can never write). Folder and the daily switch save at once.
 export function OmniDriveBackupCard({ server, accent, isLight, t, Toggle }) {

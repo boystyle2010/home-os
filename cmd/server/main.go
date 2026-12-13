@@ -239,6 +239,7 @@ func main() {
 			ClearOmniDriveToken  bool `json:"clearOmniDriveToken"`
 			ClearAppManagerSSO   bool `json:"clearAppManagerSsoCode"`
 			ClearOmniDriveSSO    bool `json:"clearOmniDriveSsoCode"`
+			ClearUbuntuUpdateSSO bool `json:"clearUbuntuUpdateSsoCode"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid json")
@@ -260,6 +261,11 @@ func main() {
 			body.OmniDriveSSOCode = ""
 		} else if body.OmniDriveSSOCode == "" {
 			body.OmniDriveSSOCode = serverConf.Get().OmniDriveSSOCode
+		}
+		if in.ClearUbuntuUpdateSSO {
+			body.UbuntuUpdateSSOCode = ""
+		} else if body.UbuntuUpdateSSOCode == "" {
+			body.UbuntuUpdateSSOCode = serverConf.Get().UbuntuUpdateSSOCode
 		}
 		if in.ClearOmniDriveToken {
 			body.OmniDriveToken = ""
@@ -594,6 +600,34 @@ func main() {
 		if code := serverConf.Get().OmniDriveSSOCode; code != "" {
 			q := url.Values{"ticket": {appmanager.SignTicket(code, "homeos", time.Now())}, "next": {next}}
 			target = "/proxy/" + url.PathEscape(id) + "/__wpro_api/homeos_sso?" + q.Encode()
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		http.Redirect(w, r, target, http.StatusFound)
+	}))
+
+	// Opens Ubuntu Update (core "system" app) through the proxy, signed in with a one-time
+	// ticket when the Ubuntu Update sign-in code is set (same ticket format as AppManager);
+	// the ticket only ever goes to the core Ubuntu Update app.
+	mux.HandleFunc("GET /api/ubuntuupdate/sso", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		id := r.URL.Query().Get("app")
+		apps, _ := buildApps(r.Context())
+		found := false
+		for _, a := range apps {
+			if a.ID == id && a.Core == "system" {
+				found = true
+				break
+			}
+		}
+		if !found {
+			writeError(w, http.StatusNotFound, "Ubuntu Update is not on this Home OS")
+			return
+		}
+		next := appmanager.SafeNext(r.URL.Query().Get("next"))
+		target := "/proxy/" + url.PathEscape(id) + next
+		if code := serverConf.Get().UbuntuUpdateSSOCode; code != "" {
+			q := url.Values{"ticket": {appmanager.SignTicket(code, "homeos", time.Now())}, "next": {next}}
+			target = "/proxy/" + url.PathEscape(id) + "/api/auth/homeos?" + q.Encode()
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")

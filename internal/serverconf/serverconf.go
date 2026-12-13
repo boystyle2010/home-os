@@ -61,6 +61,9 @@ type Config struct {
 	// OmniDrive "Sign-in from Home OS" code (hos_…): signs the one-time tickets that open
 	// the Files app without OmniDrive's own login. Never sent to the browser.
 	OmniDriveSSOCode string `json:"omniDriveSsoCode,omitempty"`
+	// Ubuntu Update "Sign-in from Home OS" code (hos_…): signs the one-time tickets that open
+	// Ubuntu Update (core "system" app) without its own login. Never sent to the browser.
+	UbuntuUpdateSSOCode string `json:"ubuntuUpdateSsoCode,omitempty"`
 	// Home OS settings backups saved into an OmniDrive folder (needs the sign-in code).
 	OmniDriveBackup OmniDriveBackup `json:"omniDriveBackup"`
 	Notify          Notify          `json:"notify"`
@@ -201,6 +204,10 @@ func Normalize(c *Config) error {
 	if c.OmniDriveSSOCode != "" && (!strings.HasPrefix(c.OmniDriveSSOCode, "hos_") || len(c.OmniDriveSSOCode) < 20 || len(c.OmniDriveSSOCode) > 200 || strings.ContainsAny(c.OmniDriveSSOCode, " \r\n\t")) {
 		return errors.New("the OmniDrive sign-in code must start with hos_ (create it in OmniDrive → Security → Sign-in from Home OS)")
 	}
+	c.UbuntuUpdateSSOCode = strings.TrimSpace(c.UbuntuUpdateSSOCode)
+	if c.UbuntuUpdateSSOCode != "" && (!strings.HasPrefix(c.UbuntuUpdateSSOCode, "hos_") || len(c.UbuntuUpdateSSOCode) < 20 || len(c.UbuntuUpdateSSOCode) > 200 || strings.ContainsAny(c.UbuntuUpdateSSOCode, " \r\n\t")) {
+		return errors.New("the Ubuntu Update sign-in code must start with hos_ (create it in Ubuntu Update → Settings → Sign-in from Home OS)")
+	}
 
 	c.HomeAssistant.URL = strings.TrimRight(strings.TrimSpace(c.HomeAssistant.URL), "/")
 	if c.HomeAssistant.URL != "" && !validHTTP(c.HomeAssistant.URL) {
@@ -278,5 +285,7 @@ func (c Config) Public() map[string]any {
 	out["omniDriveTokenSet"] = c.OmniDriveToken != ""
 	delete(out, "omniDriveSsoCode")
 	out["omniDriveSsoCodeSet"] = c.OmniDriveSSOCode != ""
+	delete(out, "ubuntuUpdateSsoCode")
+	out["ubuntuUpdateSsoCodeSet"] = c.UbuntuUpdateSSOCode != ""
 	return out
 }

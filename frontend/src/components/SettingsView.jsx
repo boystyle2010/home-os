@@ -21,6 +21,7 @@ import {
   Globe,
   Info,
   LayoutGrid,
+  Link2,
   LayoutDashboard,
   PanelBottom,
   Image as ImageIcon,
@@ -31,6 +32,7 @@ import {
   Upload,
   Wifi,
   X,
+  Terminal,
 } from 'lucide-react';
 import SaveBar from './SaveBar';
 import { ACCENT_PRESETS, APP_ICON_COLORS, APP_ICON_SHAPES, SEARCH_ENGINES, UI_STYLES, WALLPAPERS, appIconUrl, validSearchUrl } from '../constants';
@@ -41,7 +43,7 @@ import AppIcon from './AppIcon';
 import { NavPreview } from './QuickNav';
 import FilesPicker from './FilesPicker';
 import { useOmniDrive } from './OmniDriveUI';
-import { AppManagerCard, HomeAssistantCard, OmniDriveBackupCard, OmniDriveCard, LanIpCard, NotificationsPage, WakeOnLanPage, useServerConfig } from './ServerSettings';
+import { AppManagerCard, HomeAssistantCard, OmniDriveBackupCard, OmniDriveCard, LanIpCard, NotificationsPage, UbuntuUpdateCard, WakeOnLanPage, useServerConfig } from './ServerSettings';
 import ClockWidget from './ClockWidget';
 import ProBadge from './ProBadge';
 import WeatherSettings from './WeatherSettings';
@@ -76,6 +78,9 @@ const PAGE_KEYS = {
   language: ['lang'],
   network: ['routeOverride'],
 };
+
+// Sub-pages reached from another sub-page: the back button returns there.
+const PARENT_PAGE = { appmanager: 'apps', omnidrive: 'apps', homeassistant: 'apps', ubuntuupdate: 'apps' };
 
 // Human-readable label + value for the "unsaved changes" list.
 function describe(key, value, t) {
@@ -266,6 +271,16 @@ export default function SettingsView({
     ? 'bg-slate-900/[0.04] border-slate-900/10'
     : 'bg-white/[0.06] border-white/15';
 
+  // Linked apps (AppManager, OmniDrive, Home Assistant, Ubuntu Update…) share one row on the
+  // main page; the summary names the ones already connected.
+  const linked = [
+    server.conf?.appManagerTokenSet && 'AppManager',
+    server.conf?.omniDriveTokenSet && 'OmniDrive',
+    server.conf?.homeAssistant?.enabled && 'Home Assistant',
+    server.conf?.ubuntuUpdateSsoCodeSet && 'Ubuntu Update',
+  ].filter(Boolean);
+  const linkedSummary = linked.length ? linked.join(' · ') : t.linkedAppsNone;
+
   const titles = {
     root: t.settings,
     appearance: t.appearance,
@@ -274,9 +289,11 @@ export default function SettingsView({
     widgets: t.widgetsPage,
     navbar: t.navBar,
     wallpaper: t.wallpaperIcons,
+    apps: t.linkedApps,
     appmanager: 'AppManager Pro',
     omnidrive: 'OmniDrive Pro',
     homeassistant: 'Home Assistant',
+    ubuntuupdate: 'Ubuntu Update',
     language: t.language,
     network: t.networkTitle,
     notify: t.notifications,
@@ -317,7 +334,7 @@ export default function SettingsView({
           style={{ paddingTop: 'var(--bar-top)' }}
         >
           <div className="max-w-xl mx-auto grid grid-cols-[44px_1fr_44px] items-center gap-2">
-            <RoundButton onClick={() => setPage('root')} label={t.back} isLight={isLight}>
+            <RoundButton onClick={() => setPage(PARENT_PAGE[page] || 'root')} label={t.back} isLight={isLight}>
               <ChevronLeft size={21} />
             </RoundButton>
             <h2 className="text-center text-[19px] font-semibold tracking-tight truncate">{titles[page]}</h2>
@@ -443,28 +460,12 @@ export default function SettingsView({
                     onClick={() => setPage('wol')}
                   />
                   <SettingsRow
-                    icon={<Package size={18} />}
-                    iconColor="#ec4899"
-                    title="AppManager Pro"
-                    subtitle={server.conf?.appManagerTokenSet ? t.amTokenOn : t.amTokenOff}
+                    icon={<Link2 size={18} />}
+                    iconColor="#8b5cf6"
+                    title={t.linkedApps}
+                    subtitle={linkedSummary}
                     accent={accent}
-                    onClick={() => setPage('appmanager')}
-                  />
-                  <SettingsRow
-                    icon={<HardDrive size={18} />}
-                    iconColor="#0ea5e9"
-                    title="OmniDrive Pro"
-                    subtitle={server.conf?.omniDriveTokenSet ? t.odTokenOn : t.odTokenOff}
-                    accent={accent}
-                    onClick={() => setPage('omnidrive')}
-                  />
-                  <SettingsRow
-                    icon={<HousePlug size={18} />}
-                    iconColor="#18bcf2"
-                    title="Home Assistant"
-                    subtitle={server.conf?.homeAssistant?.enabled ? t.haOn : t.haOff}
-                    accent={accent}
-                    onClick={() => setPage('homeassistant')}
+                    onClick={() => setPage('apps')}
                   />
                 </div>
               </Section>
@@ -1065,6 +1066,46 @@ export default function SettingsView({
             </>
           )}
 
+          {page === 'apps' && (
+            <>
+              <p className={`px-1 text-[13px] leading-snug ${muted}`}>{t.linkedAppsHelp}</p>
+              <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`} data-linked-list>
+                  <SettingsRow
+                    icon={<Package size={18} />}
+                    iconColor="#ec4899"
+                    title="AppManager Pro"
+                    subtitle={server.conf?.appManagerTokenSet ? t.amTokenOn : t.amTokenOff}
+                    accent={accent}
+                    onClick={() => setPage('appmanager')}
+                  />
+                  <SettingsRow
+                    icon={<HardDrive size={18} />}
+                    iconColor="#0ea5e9"
+                    title="OmniDrive Pro"
+                    subtitle={server.conf?.omniDriveTokenSet ? t.odTokenOn : t.odTokenOff}
+                    accent={accent}
+                    onClick={() => setPage('omnidrive')}
+                  />
+                  <SettingsRow
+                    icon={<HousePlug size={18} />}
+                    iconColor="#18bcf2"
+                    title="Home Assistant"
+                    subtitle={server.conf?.homeAssistant?.enabled ? t.haOn : t.haOff}
+                    accent={accent}
+                    onClick={() => setPage('homeassistant')}
+                  />
+                  <SettingsRow
+                    icon={<Terminal size={18} />}
+                    iconColor="#f97316"
+                    title="Ubuntu Update"
+                    subtitle={server.conf?.ubuntuUpdateSsoCodeSet ? t.uuSsoOn : t.uuSsoOff}
+                    accent={accent}
+                    onClick={() => setPage('ubuntuupdate')}
+                  />
+              </div>
+            </>
+          )}
+          {page === 'ubuntuupdate' && <UbuntuUpdateCard server={server} accent={accent} isLight={isLight} t={t} />}
           {page === 'appmanager' && <AppManagerCard server={server} accent={accent} isLight={isLight} t={t} />}
           {page === 'omnidrive' && <OmniDriveCard server={server} accent={accent} isLight={isLight} t={t} />}
           {page === 'omnidrive' && (

@@ -19,6 +19,8 @@ func TestCoreOf(t *testing.T) {
 		{docker.ContainerInfo{RawName: "drive", Image: "x/y", Labels: map[string]string{"homeos.core": "files"}}, "files"},
 		{docker.ContainerInfo{RawName: "omnidrive-pro", Image: "x", Labels: map[string]string{"homeos.core": "no"}}, ""},
 		{docker.ContainerInfo{RawName: "nginx", Image: "nginx"}, ""},
+		{docker.ContainerInfo{RawName: "ubuntu-update-gui", Image: "ghcr.io/boystyle2010/ubuntu-update:latest"}, "system"},
+		{docker.ContainerInfo{RawName: "host-updates", Image: "x/y", Labels: map[string]string{"homeos.core": "system"}}, "system"},
 	}
 	for _, tc := range cases {
 		if got := coreOf(tc.c); got != tc.want {
@@ -54,7 +56,11 @@ func TestFindMovedContainer(t *testing.T) {
 	if c := findMovedContainer(cs, db.App{Name: "Web", LocalURL: "http://192.168.1.10:9999"}, none); c != nil {
 		t.Fatalf("unexpected match: %+v", c)
 	}
-	if coreName("apps") != "App Manager" || coreName("files") != "Files" || coreName("") != "" {
+	uu := append(cs, docker.ContainerInfo{ID: "new-uu", RawName: "ubuntu-update-gui", Image: "ghcr.io/boystyle2010/ubuntu-update:latest"})
+	if c := findMovedContainer(uu, db.App{Name: "Updates", Icon: "hos:ubuntu-update"}, none); c == nil || c.ID != "new-uu" {
+		t.Fatalf("ubuntu update by core: %+v", c)
+	}
+	if coreName("apps") != "App Manager" || coreName("files") != "Files" || coreName("system") != "Ubuntu Update" || coreName("") != "" {
 		t.Fatal("coreName")
 	}
 }

@@ -30,6 +30,7 @@ const ICON_MAP = {
 export const HOS_ICONS = [
   { id: 'hos:omnidrive', label: 'OmniDrive Pro' },
   { id: 'hos:appmanager', label: 'AppManager Pro' },
+  { id: 'hos:ubuntu-update', label: 'Ubuntu Update' },
   { id: 'hos:backup-manager', label: 'CasaOS Backup Manager' },
   { id: 'hos:home-assistant', label: 'Home Assistant' },
   { id: 'hos:zwave-js-ui', label: 'Z-Wave JS UI' },

@@ -114,6 +114,7 @@ export default function EditAppSheet({ app, health, appManagerUrl, onOpenManager
         {app.core === 'apps' && <p className={`text-[13px] leading-snug ${muted}`}>{t.amCoreHint}</p>}
         {app.core === 'files' && <p className={`text-[13px] leading-snug ${muted}`}>{t.odCoreHint}</p>}
         {app.core === 'ha' && <p className={`text-[13px] leading-snug ${muted}`} data-ha-core-hint>{t.haCoreHint}</p>}
+        {app.core === 'system' && <p className={`text-[13px] leading-snug ${muted}`} data-uu-core-hint>{t.uuCoreHint}</p>}
         {!builtin && app.core !== 'ha' && (
         <>
 

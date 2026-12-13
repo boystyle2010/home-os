@@ -97,3 +97,20 @@ func TestOmniDriveSSOCode(t *testing.T) {
 		}
 	}
 }
+
+func TestUbuntuUpdateSSOCode(t *testing.T) {
+	c := Config{UbuntuUpdateSSOCode: " hos_abcdefghijklmnopqrstuvwxyz "}
+	if err := Normalize(&c); err != nil || c.UbuntuUpdateSSOCode != "hos_abcdefghijklmnopqrstuvwxyz" {
+		t.Fatalf("good code: %v %q", err, c.UbuntuUpdateSSOCode)
+	}
+	for _, bad := range []string{"uu_abcdefghijklmnopqrstuvwxyz", "hos_short", "hos_abc def ghijklmnopqrstuvwxyz"} {
+		c := Config{UbuntuUpdateSSOCode: bad}
+		if err := Normalize(&c); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+	pub := Config{UbuntuUpdateSSOCode: "hos_abcdefghijklmnopqrstuvwxyz"}.Public()
+	if _, leak := pub["ubuntuUpdateSsoCode"]; leak || pub["ubuntuUpdateSsoCodeSet"] != true {
+		t.Fatalf("public: %v", pub)
+	}
+}

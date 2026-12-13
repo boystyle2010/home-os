@@ -99,6 +99,20 @@ icons['zwave-js-ui'] = icon(
     accent='#ec4899',
 )
 
+# 6. Ubuntu Update — a server window with a terminal prompt and an update arrow
+# (original design, not the Ubuntu logo).
+icons['ubuntu-update'] = icon(
+    '#ff8a3d', '#c2410c',
+    '<rect x="96" y="112" width="320" height="252" rx="40" fill="url(#w)"/>'
+    '<rect x="96" y="112" width="320" height="64" rx="32" fill="#ffffff"/>'
+    '<circle cx="138" cy="144" r="11" fill="#f97316"/><circle cx="172" cy="144" r="11" fill="#fdba74"/><circle cx="206" cy="144" r="11" fill="#fed7aa"/>'
+    '<path d="M138 222 L182 254 L138 286" fill="none" stroke="#c2410c" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>'
+    '<path d="M204 300 H262" stroke="#c2410c" stroke-width="22" stroke-linecap="round"/>'
+    '<circle cx="356" cy="356" r="78" fill="#ffffff"/>'
+    '<path d="M356 312 V392 M322 360 L356 394 L390 360" fill="none" stroke="#ea580c" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>',
+    accent='#facc15',
+)
+
 os.makedirs(OUT, exist_ok=True)
 for k, v in icons.items():
     with open(os.path.join(OUT, f'{k}.svg'), 'w') as f:

@@ -10,6 +10,7 @@ var builtinRules = []struct {
 	id    string
 }{
 	{[]string{"omnidrive"}, "omnidrive"},
+	{[]string{"ubuntuupdate"}, "ubuntu-update"},
 	{[]string{"backupmanager", "casaosbackup"}, "backup-manager"},
 	{[]string{"appmanager"}, "appmanager"},
 	{[]string{"zwavejs"}, "zwave-js-ui"},

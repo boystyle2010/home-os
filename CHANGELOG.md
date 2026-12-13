@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Ubuntu Update as a core Home OS app (found by name / image or the label `homeos.core: system`, own icon): opens seamlessly full screen in its embedded mode, signed in with a one-time ticket when its sign-in code is set (`GET /api/ubuntuupdate/sso`, needs Ubuntu Update 0.6.0).
+
+### Changed
+- Settings: AppManager Pro, OmniDrive Pro, Home Assistant and Ubuntu Update moved into one "Connected apps" row; tap it to see each app's settings (back returns to the list).
+
 ## [0.12.0] - 2026-12-13
 
 ### Added

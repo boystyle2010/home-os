@@ -21,6 +21,13 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 > (the 7 s safety net already running) keeps the old start time and blanks the screen at once. Tested with a
 > Playwright script (11/11, not committed); not tried on the iPhone yet; other icon styles than grid/aurora are not reflected.
 > Rule: every app update goes through AppManager's API; Home OS only starts it and shows progress.
+> 2026-12-13 (not released): **Ubuntu Update as core app `system`** — `coreOf` (label `homeos.core: system` or
+> `icons.Builtin` → `hos:ubuntu-update`), `coreName` "Ubuntu Update", `serverconf.UbuntuUpdateSSOCode` (+ `ubuntuUpdateSsoCodeSet`,
+> PUT `clearUbuntuUpdateSsoCode`), `GET /api/ubuntuupdate/sso?app&next` → `/proxy/<id>/api/auth/homeos?ticket&next`. App.jsx treats
+> it like AppManager (`isManager`: own header / safe area / `homeos:ready` hides our back button). Settings: one row
+> **Connected apps** (`page 'apps'`, `PARENT_PAGE` sends back from appmanager / omnidrive / homeassistant / ubuntuupdate to the list);
+> new linked apps go into that list, never onto the main Settings page (owner, 2026-12-13). Tested with the UU binary in a
+> `ubuntu:24.04` container + Home OS dev server + Playwright (ticket sign-in, embed, back button); not on the iPhone yet.
 > 2026-12-06: **0.11.0 released** — all 7 items of section C done (see "0.11.0 — work done 2026-12-06").
 > Same evening **0.11.1** (with AppManager 0.32.0 + OmniDrive 1.1.19): every update goes through AppManager
 > (icon dot sheet, bar inside apps, About of Home OS / OmniDrive / AppManager with a progress bar), Server
