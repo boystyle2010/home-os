@@ -292,6 +292,8 @@ export default function App() {
     try {
       localStorage.setItem('homeos_theme', settings.themeMode);
       localStorage.setItem('homeos_base', bg);
+      // read by index.html before the app loads (splash screen on / off)
+      localStorage.setItem('homeos_splash', settings.splash === false ? '0' : '1');
     } catch {
       // storage unavailable (private mode)
     }
@@ -348,6 +350,7 @@ export default function App() {
       // Temporary network errors: keep the last known state.
     } finally {
       setAppsLoaded(true);
+      window.HOS_BOOT_DONE?.(); // index.html: close the splash screen
     }
   };
 

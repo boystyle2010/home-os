@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS = {
   iconStyle: 'ios', // 'ios' | 'tinted' | 'solid' | 'mono'
   glassBlur: 40,
   glassOpacity: 10,
+  splash: true, // splash screen at app start (index.html; mirrored to localStorage homeos_splash)
   wallpaper: 'aurora',
   appIcon: 'aurora', // colour
   appIconShape: 'grid', // 'grid' | 'glow' | 'server'

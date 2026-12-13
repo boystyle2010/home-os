@@ -13,6 +13,13 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 > 3. Bugs the owner reports from the iPhone in 0.11.1 / 0.32.0 / 1.1.19 — still untested on real hardware:
 >    update dot on icons, About → Update in all 3 apps (real update + rollback through AppManager, Home OS
 >    updating itself), blank in-app browser closing after Google, Server widget, Network XS sparkline.
+> 2026-12-13: **splash screen** (unreleased, branch `claude/brave-volta-8bsfsm`, with AppManager): inline CSS +
+> script in `frontend/index.html` (`html.hos-splash-on` when not back_forward, not framed,
+> `localStorage.homeos_splash !== '0'` — mirrored from `settings.splash` in App.jsx —, no `sessionStorage.hos_sp`),
+> `HOS_SPLASH_EL` / `HOS_SPLASH_PREVIEW` / `HOS_BOOT_DONE` (called in `loadAll` finally, min 2 s). Settings →
+> Behaviour card `data-splash-settings`. The exit fade needs its OWN keyframe name (`hsp-gone`): reusing `hsp-out`
+> (the 7 s safety net already running) keeps the old start time and blanks the screen at once. Tested with a
+> Playwright script (11/11, not committed); not tried on the iPhone yet; other icon styles than grid/aurora are not reflected.
 > Rule: every app update goes through AppManager's API; Home OS only starts it and shows progress.
 > 2026-12-06: **0.11.0 released** — all 7 items of section C done (see "0.11.0 — work done 2026-12-06").
 > Same evening **0.11.1** (with AppManager 0.32.0 + OmniDrive 1.1.19): every update goes through AppManager

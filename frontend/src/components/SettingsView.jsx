@@ -72,7 +72,7 @@ const PAGE_KEYS = {
   widgets: ['widgetBg'],
   navbar: ['navStyle', 'navPosition', 'navContent', 'dockApps'],
   clock: ['clockStyle', 'use24h', 'showSeconds', 'dateFormat', 'weatherEnabled', 'weatherUnit', 'weatherCity', 'clockWeather'],
-  layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode', 'searchEngine', 'searchUrl'],
+  layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'splash', 'defaultOpenMode', 'searchEngine', 'searchUrl'],
   language: ['lang'],
   network: ['routeOverride'],
 };
@@ -142,6 +142,8 @@ function describe(key, value, t) {
       return [t.groupFoldersLabel, onOff(value === true)];
     case 'motionEnabled':
       return [t.motionLabel, onOff(value !== false)];
+    case 'splash':
+      return [t.splashLabel, onOff(value !== false)];
     case 'searchEngine':
       return [t.searchEngineLabel, value === 'custom' ? t.searchEngineCustom : SEARCH_ENGINES.find((e) => e.id === value)?.name || 'Google'];
     case 'searchUrl':
@@ -788,12 +790,25 @@ export default function SettingsView({
                 <p className={`text-[13px] px-1 ${muted}`}>{t.groupFoldersHelp}</p>
               </Section>
 
-              <Section title={t.behaviour} t={t} accent={accent} changed={isChanged('motionEnabled') || isChanged('defaultOpenMode')}>
+              <Section title={t.behaviour} t={t} accent={accent} changed={isChanged('motionEnabled') || isChanged('splash') || isChanged('defaultOpenMode')}>
                 <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`}>
                   <ToggleRow label={t.motionLabel} checked={draft.motionEnabled !== false} changed={isChanged('motionEnabled')} accent={accent}
                     onToggle={() => update({ motionEnabled: draft.motionEnabled === false })} />
                 </div>
                 <p className={`text-[13px] px-1 ${muted}`}>{t.motionHelp}</p>
+                {/* App start: splash screen (index.html), like AppManager / OmniDrive */}
+                <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`} data-splash-settings>
+                  <ToggleRow label={t.splashLabel} checked={draft.splash !== false} changed={isChanged('splash')} accent={accent}
+                    onToggle={() => update({ splash: draft.splash === false })} />
+                  <button type="button" data-splash-preview onClick={() => window.HOS_SPLASH_PREVIEW?.()}
+                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left">
+                    <span className="text-[15px] font-medium">{t.splashPreview}</span>
+                    <svg className="w-5 h-5 shrink-0" style={{ color: accent }} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 010 1.972l-11.54 6.347a1.125 1.125 0 01-1.667-.986V5.653z" />
+                    </svg>
+                  </button>
+                </div>
+                <p className={`text-[13px] px-1 ${muted}`}>{t.splashHelp}</p>
                 <span className={`block text-[13px] px-1 pt-2 ${muted}`}>{t.defaultOpenModeLabel}</span>
                 <Segmented
                   value={draft.defaultOpenMode || 'proxy'}

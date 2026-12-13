@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Splash screen when Home OS starts:** the Home OS icon is drawn piece by piece (roof, then the four tiles), stays at least 2 seconds and closes when the first data has loaded, with the icon zooming out and the screen opening in a circle onto the home screen. Once per app start (not on reload in the same session, not on back / forward). Settings → Behaviour → *Splash screen* turns it off and *Preview* plays it. Follows light / dark and "reduce motion". AppManager Pro gets the same (Settings → Appearance → App start); it is not shown inside Home OS.
+
 ## [0.11.1] - 2026-12-06
 
 ### Added
