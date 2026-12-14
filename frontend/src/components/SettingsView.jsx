@@ -34,6 +34,8 @@ import {
   X,
   Terminal,
   ArchiveRestore,
+  Sparkles,
+  PlayCircle,
 } from 'lucide-react';
 import SaveBar from './SaveBar';
 import { ACCENT_PRESETS, APP_ICON_COLORS, APP_ICON_SHAPES, SEARCH_ENGINES, UI_STYLES, WALLPAPERS, appIconUrl, validSearchUrl } from '../constants';
@@ -70,12 +72,12 @@ const LANGUAGES = [
 
 // Which settings keys live on which sub-page (used for "changed" markers).
 const PAGE_KEYS = {
-  appearance: ['accent', 'fontScale', 'uiStyle', 'iconStyle', 'glassBlur', 'glassOpacity'],
+  appearance: ['accent', 'fontScale', 'uiStyle', 'iconStyle', 'glassBlur', 'glassOpacity', 'splash'],
   wallpaper: ['wallpaper', 'appIcon', 'appIconShape', 'customWallpaper', 'wallpaperDim'],
   widgets: ['widgetBg'],
   navbar: ['navStyle', 'navPosition', 'navContent', 'dockApps'],
   clock: ['clockStyle', 'use24h', 'showSeconds', 'dateFormat', 'weatherEnabled', 'weatherUnit', 'weatherCity', 'clockWeather'],
-  layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'splash', 'defaultOpenMode', 'searchEngine', 'searchUrl'],
+  layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode', 'searchEngine', 'searchUrl'],
   language: ['lang'],
   network: ['routeOverride'],
 };
@@ -665,6 +667,30 @@ export default function SettingsView({
                   />
                 </div>
               </Section>
+
+              {/* App start: splash screen (index.html) — same rows as OmniDrive / AppManager / Backup Manager */}
+              <Section title={t.appStart} changed={isChanged('splash')} t={t} accent={accent}>
+                <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`} data-splash-settings>
+                  <div className="px-4 py-3.5 flex items-center gap-3.5">
+                    <IconTile color="#0ea5e9" isLight={isLight}><Sparkles size={22} /></IconTile>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[16px] font-semibold">{t.splashLabel}</span>
+                      <span className={`block text-[13.5px] ${muted}`}>{t.splashSub}</span>
+                    </span>
+                    <Switch checked={draft.splash !== false} accent={accent} label={t.splashLabel} onToggle={() => update({ splash: draft.splash === false })} />
+                  </div>
+                  <button type="button" data-splash-preview onClick={() => window.HOS_SPLASH_PREVIEW?.()}
+                    className="w-full px-4 py-3.5 flex items-center gap-3.5 text-left">
+                    <IconTile color="#8b5cf6" isLight={isLight}><PlayCircle size={22} /></IconTile>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[16px] font-semibold">{t.splashPreview}</span>
+                      <span className={`block text-[13.5px] ${muted}`}>{t.splashPreviewSub}</span>
+                    </span>
+                    <ChevronRight size={18} className={muted} />
+                  </button>
+                </div>
+                <p className={`text-[13px] px-1 ${muted}`}>{t.splashHelp}</p>
+              </Section>
             </>
           )}
 
@@ -794,25 +820,12 @@ export default function SettingsView({
                 <p className={`text-[13px] px-1 ${muted}`}>{t.groupFoldersHelp}</p>
               </Section>
 
-              <Section title={t.behaviour} t={t} accent={accent} changed={isChanged('motionEnabled') || isChanged('splash') || isChanged('defaultOpenMode')}>
+              <Section title={t.behaviour} t={t} accent={accent} changed={isChanged('motionEnabled') || isChanged('defaultOpenMode')}>
                 <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`}>
                   <ToggleRow label={t.motionLabel} checked={draft.motionEnabled !== false} changed={isChanged('motionEnabled')} accent={accent}
                     onToggle={() => update({ motionEnabled: draft.motionEnabled === false })} />
                 </div>
                 <p className={`text-[13px] px-1 ${muted}`}>{t.motionHelp}</p>
-                {/* App start: splash screen (index.html), like AppManager / OmniDrive */}
-                <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`} data-splash-settings>
-                  <ToggleRow label={t.splashLabel} checked={draft.splash !== false} changed={isChanged('splash')} accent={accent}
-                    onToggle={() => update({ splash: draft.splash === false })} />
-                  <button type="button" data-splash-preview onClick={() => window.HOS_SPLASH_PREVIEW?.()}
-                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left">
-                    <span className="text-[15px] font-medium">{t.splashPreview}</span>
-                    <svg className="w-5 h-5 shrink-0" style={{ color: accent }} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 010 1.972l-11.54 6.347a1.125 1.125 0 01-1.667-.986V5.653z" />
-                    </svg>
-                  </button>
-                </div>
-                <p className={`text-[13px] px-1 ${muted}`}>{t.splashHelp}</p>
                 <span className={`block text-[13px] px-1 pt-2 ${muted}`}>{t.defaultOpenModeLabel}</span>
                 <Segmented
                   value={draft.defaultOpenMode || 'proxy'}
@@ -1751,6 +1764,33 @@ function SettingsRow({ icon, iconColor, title, subtitle, onClick, changed, accen
         {changed && <span className="w-2 h-2 rounded-full" style={{ backgroundColor: accent }} aria-label="changed" />}
         <ChevronRight size={17} className="opacity-45" />
       </div>
+    </button>
+  );
+}
+
+// Tinted rounded icon (OmniDrive Settings rows): light tint, coloured outline glyph.
+function IconTile({ color, isLight, children }) {
+  return (
+    <span
+      className="w-11 h-11 rounded-[13px] grid place-items-center shrink-0 border"
+      style={{ color, backgroundColor: `${color}${isLight ? '14' : '26'}`, borderColor: `${color}${isLight ? '40' : '55'}` }}
+    >
+      {children}
+    </span>
+  );
+}
+
+function Switch({ checked, accent, onToggle, label }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={onToggle}
+      className="w-[51px] h-[31px] rounded-full p-0.5 transition-colors shrink-0"
+      style={{ backgroundColor: checked ? accent : 'rgba(148,163,184,0.35)' }}
+    >
+      <div className={`w-[27px] h-[27px] rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-5' : 'translate-x-0'}`} />
     </button>
   );
 }
