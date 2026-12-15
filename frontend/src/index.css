@@ -137,10 +137,6 @@ body {
   --dock-space: calc(var(--safe-bottom) + 12px);
 }
 :root.dock-on { --dock-space: calc(var(--nav-bottom) + 74px); }
-/* Home-screen launch on iOS: bottom bars wait until the page has its final height (index.html
-   vp-settling), then fade in where they belong instead of jumping up from below the screen. */
-nav[data-bottom-bar] { transition: opacity .2s ease; }
-html.vp-settling nav[data-bottom-bar] { opacity: 0; transition: none; }
 @media (max-height: 500px) {
   :root.dock-on { --dock-space: calc(var(--nav-bottom) + 64px); }
 }

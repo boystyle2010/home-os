@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.7] - 2026-12-15
+
+### Fixed
+- Opening Home OS: the navigation bar no longer starts lower and then moves up. The zoom-in after the splash screen was applied to the whole page, and a zoomed page also moves its fixed bottom bars; now only the home pages zoom in, the bars stay in place. The 0.14.6 workaround (hiding the bars while iOS sizes the page) is removed.
+
 ## [0.14.6] - 2026-12-15
 
 ### Changed
