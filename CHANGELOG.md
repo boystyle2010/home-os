@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-15
+
 ### Fixed
 - A light Home OS no longer flashes dark at start: until the server's settings arrive, the look of the last session (saved on this device, `homeos_look`) is used instead of the dark defaults, which also overwrote the light splash screen.
 
