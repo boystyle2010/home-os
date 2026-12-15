@@ -27,6 +27,20 @@
           document.querySelector('meta[name="theme-color"]').setAttribute('content', bg);
           if (theme === 'light') document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').setAttribute('content', 'default');
         } catch (e) {}
+        // iOS home-screen launch with the opaque status bar: for a moment the page is as tall
+        // as the whole screen, then iOS shrinks it under the status bar. Bars fixed to the
+        // bottom would show too low and jump up, so they stay hidden until the size settles.
+        if (d.classList.contains('pwa') && window.innerHeight > window.innerWidth && window.innerHeight >= screen.height - 1) {
+          d.classList.add('vp-settling');
+          var done = function () {
+            if (window.innerHeight < screen.height - 1 || done.late) {
+              d.classList.remove('vp-settling');
+              window.removeEventListener('resize', done);
+            }
+          };
+          window.addEventListener('resize', done);
+          setTimeout(function () { done.late = true; done(); }, 1200);
+        }
       })();
     </script>
     <style>

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.6] - 2026-12-15
+
+### Changed
+- Add a widget lists the widgets in groups: Time & weather, Server, Apps, Tools.
+
+### Fixed
+- Opening Home OS from the iPhone home screen: the navigation bar no longer shows too low and then jumps up. While iOS is still sizing the page (it starts as tall as the whole screen, then shrinks under the status bar) the bottom bars stay hidden and fade in at their place.
+
 ## [0.14.5] - 2026-12-15
 
 ### Fixed

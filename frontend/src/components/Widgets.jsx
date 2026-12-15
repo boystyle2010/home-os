@@ -327,6 +327,22 @@ export function WolWidget({ size, glassClass, surfaceStyle, t, accent, isLight }
 
 // Widget gallery: every widget type with a short description, plus the
 // Calendar / Notes app icons that go into the app grid.
+// Add a widget: widgets listed by group (any type missing here goes into the last group).
+const GALLERY_GROUP_DEF = [
+  { id: 'time', types: ['clock', 'weather', 'calendar', 'timer'] },
+  { id: 'server', types: ['overview', 'system', 'containers', 'storage', 'network', 'uptime'] },
+  { id: 'apps', types: ['status', 'updates', 'search'] },
+  { id: 'tools', types: ['notes', 'bookmarks', 'wol'] },
+];
+const GALLERY_GROUPS = (() => {
+  const listed = new Set(GALLERY_GROUP_DEF.flatMap((g) => g.types));
+  const rest = Object.keys(WIDGET_TYPES).filter((k) => !listed.has(k));
+  return GALLERY_GROUP_DEF.map((g, i) => ({
+    ...g,
+    types: [...g.types.filter((k) => WIDGET_TYPES[k]), ...(i === GALLERY_GROUP_DEF.length - 1 ? rest : [])],
+  }));
+})();
+
 export function WidgetGallery({ widgets, onAdd, onAddIcon, iconsAdded = {}, renderIcon, onClose, t, isLight, accent }) {
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
@@ -369,9 +385,11 @@ export function WidgetGallery({ widgets, onAdd, onAddIcon, iconsAdded = {}, rend
           </button>
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-4 pt-1" data-gallery-list>
-        {heading(t.galleryWidgets)}
-        <ul className="mt-2 space-y-2">
-          {Object.keys(WIDGET_TYPES).map((type) => {
+        {GALLERY_GROUPS.map((g) => (
+        <section key={g.id} data-gallery-group={g.id}>
+        {heading(t[`galGrp_${g.id}`])}
+        <ul className="mt-2 mb-3 space-y-2">
+          {g.types.map((type) => {
             const { Icon, color } = WIDGET_META[type];
             const added = WIDGET_TYPES[type].single && have.has(type);
             const choices = GALLERY_VARIANTS[type];
@@ -406,6 +424,8 @@ export function WidgetGallery({ widgets, onAdd, onAddIcon, iconsAdded = {}, rend
             );
           })}
         </ul>
+        </section>
+        ))}
         {onAddIcon && (
           <>
             {heading(t.galleryIcons)}
