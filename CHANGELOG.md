@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.5] - 2026-12-15
+
+### Fixed
+- The Storage widget (OmniDrive) and the Updates widget (AppManager) could stay on an error such as "cannot reach OmniDrive: context canceled" for up to 10 minutes, until the API token was entered again. When the page was closed or reloaded mid-request (iPhone locking, switching apps) the error was cached. The server now finishes the request on its own, retries a failed answer after 15 seconds and keeps showing the last good answer during a short outage.
+
+### Changed
+- Add a widget: the title and close button stay at the top; only the list scrolls.
+
 ## [0.14.4] - 2026-12-15
 
 ### Changed

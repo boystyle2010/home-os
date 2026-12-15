@@ -70,3 +70,53 @@ func TestSafeNext(t *testing.T) {
 		}
 	}
 }
+
+// A browser that drops the request (iPhone locks, page reloads) must not leave
+// "context canceled" cached; a short outage shows the last good answer.
+func TestStatusSurvivesCancelAndOutage(t *testing.T) {
+	down := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if down {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		switch r.URL.Path {
+		case "/__wpro_api/v1/info":
+			_ = json.NewEncoder(w).Encode(map[string]any{"version": "1.1.26"})
+		case "/__wpro_api/v1/storage":
+			_ = json.NewEncoder(w).Encode(map[string]any{"total": 1000, "used": 400, "free": 600})
+		}
+	}))
+	defer srv.Close()
+	c := New()
+
+	// The caller's context is already canceled: the fetch still runs to the end.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if st := c.Status(ctx, srv.URL, "odp_x", time.Minute, false); !st.OK || st.Free != 600 {
+		t.Fatalf("canceled request: %+v", st)
+	}
+
+	// OmniDrive briefly fails: the last good answer is kept, the failure is not cached long.
+	down = true
+	if st := c.Status(context.Background(), srv.URL, "odp_x", 0, false); !st.OK || st.Free != 600 {
+		t.Fatalf("outage did not keep the last good answer: %+v", st)
+	}
+	if st := c.Status(context.Background(), srv.URL, "odp_x", time.Minute, false); !st.OK {
+		t.Fatalf("cached failure shown instead of the last good answer: %+v", st)
+	}
+	c.mu.Lock()
+	c.cached.FetchedAt = time.Now().Add(-errMaxAge - time.Second).UnixMilli()
+	c.mu.Unlock()
+	down = false
+	if st := c.Status(context.Background(), srv.URL, "odp_x", time.Minute, false); !st.OK {
+		t.Fatalf("not refetched after errMaxAge: %+v", st)
+	}
+
+	// After a settings change there is no stale answer to fall back on.
+	c.Invalidate()
+	down = true
+	if st := c.Status(context.Background(), srv.URL, "odp_x", time.Minute, false); st.OK || st.Error == "" {
+		t.Fatalf("expected an error after Invalidate: %+v", st)
+	}
+}

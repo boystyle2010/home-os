@@ -67,6 +67,7 @@ type Client struct {
 	mu     sync.Mutex
 	cached *Status
 	key    string
+	good   *Status // last answer that worked, shown while OmniDrive / AppManager is briefly unreachable
 }
 
 func New() *Client {
@@ -145,12 +146,20 @@ func shortErr(err error) string {
 func (c *Client) Status(ctx context.Context, base, token string, maxAge time.Duration, refresh bool) Status {
 	key := base + "\x00" + token
 	c.mu.Lock()
-	if c.cached != nil && c.key == key && !refresh && time.Since(time.UnixMilli(c.cached.FetchedAt)) < maxAge {
+	if c.cached != nil && c.key == key && (c.cached.OK || time.Since(time.UnixMilli(c.cached.FetchedAt)) < errMaxAge) && !refresh && time.Since(time.UnixMilli(c.cached.FetchedAt)) < maxAge {
 		s := *c.cached
+		if !s.OK && c.good != nil && time.Since(time.UnixMilli(c.good.FetchedAt)) < staleMaxAge {
+			s = *c.good // still in a short outage: the last good answer
+		}
 		c.mu.Unlock()
 		return s
 	}
 	c.mu.Unlock()
+
+	// Not tied to the browser request: when the page is closed or reloaded mid-way (iPhone
+	// locking, switching apps) the answer would be "context canceled" and stay cached.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 45*time.Second)
+	defer cancel()
 
 	st := Status{Configured: base != "" && token != "", TokenSet: token != "", URL: base, Folders: []Folder{}, FetchedAt: time.Now().UnixMilli()}
 	if st.Configured {
@@ -183,10 +192,22 @@ func (c *Client) Status(ctx context.Context, base, token string, maxAge time.Dur
 		}
 	}
 	c.mu.Lock()
+	defer c.mu.Unlock()
+	if st.OK {
+		c.good = &st
+	} else if st.Configured && c.good != nil && c.key == key && time.Since(time.UnixMilli(c.good.FetchedAt)) < staleMaxAge {
+		// A short outage: keep showing the last good answer instead of an error.
+		c.cached = &st
+		return *c.good
+	}
 	c.cached, c.key = &st, key
-	c.mu.Unlock()
 	return st
 }
+
+const (
+	errMaxAge   = 15 * time.Second // a failed answer is retried after this
+	staleMaxAge = time.Hour        // how long the last good answer may stand in for a failed one
+)
 
 // List returns the entries of one folder (path like "/media/Movies").
 func (c *Client) List(ctx context.Context, base, token, path string) (*Listing, error) {
@@ -209,7 +230,7 @@ func (c *Client) List(ctx context.Context, base, token, path string) (*Listing, 
 // Invalidate drops the cached status (after a settings change).
 func (c *Client) Invalidate() {
 	c.mu.Lock()
-	c.cached = nil
+	c.cached, c.good = nil, nil
 	c.mu.Unlock()
 }
 

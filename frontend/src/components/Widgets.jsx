@@ -356,17 +356,19 @@ export function WidgetGallery({ widgets, onAdd, onAddIcon, iconsAdded = {}, rend
         role="dialog"
         aria-label={t.widgetGallery}
         onClick={(e) => e.stopPropagation()}
-        className={`animate-sheet w-full max-w-lg max-h-[85dvh] overflow-y-auto overscroll-contain r-sheet border p-4 shadow-2xl ${
+        className={`animate-sheet w-full max-w-lg max-h-[85dvh] flex flex-col overflow-hidden r-sheet border shadow-2xl ${
           isLight ? 'bg-white text-slate-900 border-slate-900/10' : 'bg-[#151a2a] text-slate-100 border-white/10'
         }`}
         style={{ marginBottom: 'var(--safe-bottom)' }}
       >
-        <div className="flex items-center gap-2">
+        {/* Title stays put; only the list below scrolls */}
+        <div className={`shrink-0 flex items-center gap-2 px-4 pt-4 pb-2 border-b ${isLight ? 'border-slate-900/[0.06]' : 'border-white/[0.06]'}`} data-gallery-head>
           <h2 className="flex-1 pl-1 text-[19px] font-semibold tracking-tight">{t.widgetGallery}</h2>
           <button onClick={onClose} aria-label={t.closeApp} className={`w-9 h-9 rounded-full flex items-center justify-center ${isLight ? 'bg-slate-900/5' : 'bg-white/10'}`}>
             <X size={16} />
           </button>
         </div>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-4 pt-1" data-gallery-list>
         {heading(t.galleryWidgets)}
         <ul className="mt-2 space-y-2">
           {Object.keys(WIDGET_TYPES).map((type) => {
@@ -422,6 +424,7 @@ export function WidgetGallery({ widgets, onAdd, onAddIcon, iconsAdded = {}, rend
             </ul>
           </>
         )}
+        </div>
       </div>
     </div>
   );
