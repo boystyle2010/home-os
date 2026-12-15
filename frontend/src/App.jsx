@@ -170,8 +170,30 @@ function widgetDropOrder(st, x, y) {
   return next.map((it) => it.id).join() === st.list.map((it) => it.id).join() ? null : next;
 }
 
+// The look of the last session (saved on this device), used until /api/settings answers:
+// without it the first frame used the dark default, painted the base colour over the light
+// splash screen and stored "dark" for the next start, so a light Home OS flashed dark first.
+const LOOK_KEYS = ['lang', 'themeMode', 'accent', 'fontScale', 'uiStyle', 'iconStyle', 'glassBlur', 'glassOpacity',
+  'splash', 'wallpaper', 'customWallpaper', 'wallpaperDim', 'motionEnabled', 'navStyle', 'navPosition'];
+const LOOK_CACHE = 'homeos_look';
+function initialSettings() {
+  try {
+    const look = JSON.parse(localStorage.getItem(LOOK_CACHE) || 'null');
+    if (look && typeof look === 'object') {
+      const out = { ...DEFAULT_SETTINGS };
+      for (const k of LOOK_KEYS) if (k in look) out[k] = look[k];
+      return out;
+    }
+    const theme = localStorage.getItem('homeos_theme'); // older versions stored only the theme
+    if (theme === 'light' || theme === 'amoled' || theme === 'dark') return { ...DEFAULT_SETTINGS, themeMode: theme };
+  } catch {
+    // storage unavailable (private mode)
+  }
+  return DEFAULT_SETTINGS;
+}
+
 export default function App() {
-  const [savedSettings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [savedSettings, setSettings] = useState(initialSettings);
   // While Settings is open, the whole UI previews the unsaved draft.
   const [draftSettings, setDraftSettings] = useState(null);
   const settings = draftSettings || savedSettings;
@@ -294,6 +316,7 @@ export default function App() {
       localStorage.setItem('homeos_base', bg);
       // read by index.html before the app loads (splash screen on / off)
       localStorage.setItem('homeos_splash', settings.splash === false ? '0' : '1');
+      localStorage.setItem(LOOK_CACHE, JSON.stringify(Object.fromEntries(LOOK_KEYS.map((k) => [k, savedSettings[k]]))));
     } catch {
       // storage unavailable (private mode)
     }
