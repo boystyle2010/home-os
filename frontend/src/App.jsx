@@ -1422,7 +1422,8 @@ export default function App() {
                 <p className={`mt-8 text-center text-[14px] ${muted}`}>{t.noResults.replace('{q}', search.trim())}</p>
               ) : (
                 <div
-                  className="mt-6 grid gap-x-3 gap-y-6"
+                  // No gap above the icons on a page without widgets: they start where widgets would.
+                  className={`${pageWidgets.length > 0 || editMode ? 'mt-6' : 'mt-0'} grid gap-x-3 gap-y-6`}
                   style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
                 >
                   {pageApps.map((app, index) => {

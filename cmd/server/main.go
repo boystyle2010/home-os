@@ -507,6 +507,35 @@ func main() {
 			writeError(w, http.StatusBadRequest, "invalid json payload")
 			return
 		}
+		// Apps shown automatically (docker label, core apps) are not in the database yet, so
+		// ReorderApps alone would skip them and they would jump back to the end on reload:
+		// save them first, at their new position.
+		if saved, err := db.ListApps(database); err == nil {
+			known := make(map[string]bool, len(saved))
+			for _, a := range saved {
+				known[a.ID] = true
+			}
+			pos := make(map[string]int, len(payload.IDs))
+			missing := false
+			for i, id := range payload.IDs {
+				pos[id] = i
+				if !known[id] {
+					missing = true
+				}
+			}
+			if missing {
+				if built, err := buildApps(r.Context()); err == nil {
+					for _, a := range built {
+						if i, ok := pos[a.ID]; ok && !known[a.ID] {
+							a.SortOrder = i
+							if err := db.UpsertApp(database, a); err != nil {
+								log.Printf("reorder: save app %s: %v", a.ID, err)
+							}
+						}
+					}
+				}
+			}
+		}
 		if err := db.ReorderApps(database, payload.IDs); err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return

@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Settings → Appearance: new **App start** section with *Splash screen* (switch) and *Preview*, as rows with icons like OmniDrive / Backup Manager (moved from Behaviour).
+- Settings → Appearance: the preview's glass sample now has coloured shapes behind it (and the home screen's own glass tint), so blur and opacity are visible in light mode too.
+- Home screen: on a page without widgets the app icons start at the top, level with the widgets of the other pages (no empty gap above them).
+
+### Fixed
+- Moving an app that Home OS shows by itself (core apps such as Ubuntu Update / Backup Manager, or `homeos.enable` label apps) no longer jumps back to its old place after reopening Home OS: the new order is now saved for these apps too.
 
 ## [0.14.0] - 2026-12-13
 

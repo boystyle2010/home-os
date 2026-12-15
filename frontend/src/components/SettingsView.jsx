@@ -533,8 +533,11 @@ export default function SettingsView({
                     LAN
                   </span>
                 </div>
+                {/* Glass sample: coloured shapes behind a glass pill, so blur and opacity show in
+                    light mode too (white glass over a pale wallpaper alone looks empty). */}
                 <div
-                  className="mt-3 h-14 border"
+                  data-glass-preview
+                  className="mt-3 h-[72px] border relative overflow-hidden"
                   style={{
                     background: isLight
                       ? WALLPAPERS.find((w) => w.id === draft.wallpaper)?.light
@@ -543,16 +546,37 @@ export default function SettingsView({
                     borderColor: isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.08)',
                   }}
                 >
+                  <GlassBlobs accent={accent} />
                   <div
-                    className="m-2.5 h-9 border"
+                    className={`absolute inset-x-2.5 top-[14px] h-11 border overflow-hidden ${isLight ? 'liquid-glass-light' : 'liquid-glass'}`}
                     style={{
-                      backdropFilter: `blur(${draft.glassBlur}px)`,
-                      WebkitBackdropFilter: `blur(${draft.glassBlur}px)`,
-                      background: `rgba(255,255,255,${draft.glassOpacity / 100})`,
-                      borderColor: 'rgba(255,255,255,0.15)',
+                      backdropFilter: 'none',
+                      WebkitBackdropFilter: 'none',
+                      borderColor: isLight ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.15)',
                       borderRadius: Math.min(UI_STYLES[draft.uiStyle]?.radius ?? 22, 16),
                     }}
-                  />
+                  >
+                    {/* The shapes again, blurred, at the same place: a nested backdrop-filter is not drawn by
+                        every browser, this always is. */}
+                    <div
+                      aria-hidden
+                      className="absolute -left-2.5 -top-[14px] h-[72px] w-[calc(100%+20px)]"
+                      style={{ background: isLight ? WALLPAPERS.find((w) => w.id === draft.wallpaper)?.light : WALLPAPERS.find((w) => w.id === draft.wallpaper)?.dark }}
+                    />
+                    <div aria-hidden className="absolute -left-2.5 -top-[14px] h-[72px] w-[calc(100%+20px)]" style={{ filter: `blur(${draft.glassBlur / 2}px) saturate(180%)` }}>
+                      <GlassBlobs accent={accent} />
+                    </div>
+                    <div
+                      className={`absolute inset-0 flex items-center justify-center text-[13px] font-semibold ${isLight ? 'text-slate-700' : 'text-white/90'}`}
+                      style={{
+                        backgroundColor: isLight
+                          ? `rgba(255,255,255,${Math.min(0.55, 0.2 + draft.glassOpacity / 100)})` // same as the home screen
+                          : `rgba(255,255,255,${Math.max(0.035, draft.glassOpacity / 100 - 0.02)})`,
+                      }}
+                    >
+                      {draft.glassBlur}px · {draft.glassOpacity}%
+                    </div>
+                  </div>
                 </div>
               </PreviewCard>
 
@@ -1689,6 +1713,17 @@ function Segmented({ value, onChange, options, accent, isLight }) {
         );
       })}
     </div>
+  );
+}
+
+// Coloured shapes behind the glass sample in the Appearance preview.
+function GlassBlobs({ accent }) {
+  return (
+    <>
+      <span aria-hidden className="absolute w-12 h-12 rounded-full" style={{ left: '8%', top: 10, backgroundColor: accent }} />
+      <span aria-hidden className="absolute w-10 h-10 rounded-full" style={{ left: '38%', top: 30, backgroundColor: '#ec4899' }} />
+      <span aria-hidden className="absolute w-14 h-14 rounded-full" style={{ right: '10%', top: 4, backgroundColor: '#f59e0b' }} />
+    </>
   );
 }
 
