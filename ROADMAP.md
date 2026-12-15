@@ -7,8 +7,12 @@ Hand-off notes for the next work session (state, release steps, rules, 0.7 plan)
 ## Next (week from 2026-12-07)
 
 - OmniDrive Pro: Tailwind v4, faster folder opening (T1–T10), split `footer.html`; then the Go server (OmniDrive `docs/PLAN.md`).
-- Fix bugs in the current versions (Home OS 0.14.2, AppManager 0.33.0, OmniDrive, Ubuntu Update 0.6.0, Backup Manager Pro 1.1.7) if any are found on the iPhone.
+- Fix bugs in the current versions (Home OS 0.14.3, AppManager 0.35.4, OmniDrive, Ubuntu Update 0.6.0, Backup Manager Pro 1.1.11) if any are found on the iPhone.
 - Owner's iPhone check of 0.11.0 + 0.11.1 (update through AppManager from an icon / About, touch drag between pages / into the dock, Notes format bar above the keyboard, real radar tiles, Network / container widgets on the real server).
+
+## Released in 0.14.3
+
+- Distinct names for the two server widgets: Resources (CPU / RAM / SSD / running apps) and Server overview (with network and uptime).
 
 ## Released in 0.14.2
 
