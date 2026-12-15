@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-15
+
 ### Changed
 - Settings → Appearance: new **App start** section with *Splash screen* (switch) and *Preview*, as rows with icons like OmniDrive / Backup Manager (moved from Behaviour).
 - Settings → Appearance: the preview's glass sample now has coloured shapes behind it (and the home screen's own glass tint), so blur and opacity are visible in light mode too.
