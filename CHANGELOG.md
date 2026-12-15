@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.4] - 2026-12-15
+
+### Changed
+- Editing the home screen is calmer: widgets only show the remove button; tap a widget to show its controls (move, size, style, page) under it, tap it again or another widget to switch. The selected widget gets a solid accent outline, its controls no longer cover the widget or its neighbours and stay inside the screen, and "Page 1" stays on one line.
+
 ## [0.14.3] - 2026-12-15
 
 ### Changed

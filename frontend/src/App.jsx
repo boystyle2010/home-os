@@ -209,6 +209,9 @@ export default function App() {
 
   const [search, setSearch] = useState('');
   const [editMode, setEditMode] = useState(false);
+  // Edit mode: only the widget the user tapped shows its toolbar (size / style / page / move)
+  const [selWidget, setSelWidget] = useState(null);
+  useEffect(() => { if (!editMode) setSelWidget(null); }, [editMode]);
   const [showGallery, setShowGallery] = useState(false);
   // App whose update sheet is open (tap on the blue update dot).
   const [updateFor, setUpdateFor] = useState(null);
@@ -974,6 +977,8 @@ export default function App() {
     const st = wDragRef.current;
     wDragRef.current = null;
     if (st) clearTimeout(st.edgeTimer);
+    // A tap (no drag) on a widget shows / hides its toolbar
+    if (st && !st.moved) setSelWidget((cur) => (cur === st.id ? null : st.id));
     if (st?.moved) {
       setWDrag(null);
       const key = (l) => l.map((x) => `${x.id}@${x.page || 0}`).join();
@@ -1391,9 +1396,10 @@ export default function App() {
                       label={t[`widget_${w.type}`]}
                       span={WIDGET_SPAN[w.size]}
                       editMode={editMode}
+                      selected={selWidget === w.id}
                       first={i === 0}
                       last={i === pageWidgets.length - 1}
-                      onRemove={() => setWidgets(widgets.filter((x) => x.id !== w.id))}
+                      onRemove={() => { setSelWidget(null); setWidgets(widgets.filter((x) => x.id !== w.id)); }}
                       onMove={(dir) => moveWidget(w.id, dir)}
                       onDragStart={(e) => startWidgetDrag(e, w)}
                       lifted={wDrag?.id === w.id}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowUpCircle,
   CalendarDays,
@@ -65,17 +65,32 @@ const SIZE_LABEL = { xs: 'XS', sm: 'S', md: 'M', lg: 'L' };
 
 // Wraps a widget on the home screen. In edit mode the widget stops reacting to
 // taps and shows remove / move / resize controls.
-export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onMove, onResize, onVariant, onPage, onConfigure, configureLabel, pageLabel, t, isLight, children, label, onDragStart, lifted }) {
+export function WidgetFrame({ widget, editMode, selected, span, first, last, onRemove, onMove, onResize, onVariant, onPage, onConfigure, configureLabel, pageLabel, t, isLight, children, label, onDragStart, lifted }) {
   const sizes = WIDGET_TYPES[widget.type].sizes;
   const variants = WIDGET_TYPES[widget.type].variants;
   const variant = widget.variant || variants?.[0];
   const btn = `w-8 h-8 rounded-full flex items-center justify-center disabled:opacity-30 ${isLight ? 'hover:bg-slate-900/5' : 'hover:bg-white/10'}`;
+  // The toolbar is centred under the widget; under a half-width widget it is wider than the
+  // widget, so shift it back inside the screen (12px margin).
+  const barRef = useRef(null);
+  const [barShift, setBarShift] = useState(0);
+  useLayoutEffect(() => {
+    if (!selected || !barRef.current) return;
+    // Measured from layout sizes, not getBoundingClientRect: the pop-in animation scales it.
+    const el = barRef.current;
+    const pr = el.parentElement.getBoundingClientRect();
+    const left = pr.left + pr.width / 2 - el.offsetWidth / 2;
+    const right = left + el.offsetWidth;
+    const vw = document.documentElement.clientWidth;
+    const shift = left < 12 ? 12 - left : right > vw - 12 ? vw - 12 - right : 0;
+    if (Math.abs(shift - barShift) > 0.5) setBarShift(shift);
+  });
   return (
     // In edit mode the whole widget can be dragged to a new place (left / right / up / down).
     <div
       data-widget={widget.type}
       data-widget-id={widget.id}
-      className={`relative min-w-0 ${span} ${editMode ? 'pb-5 cursor-grab' : ''} ${lifted ? 'opacity-25' : ''} transition-opacity`}
+      className={`relative min-w-0 ${span} ${editMode ? `${selected ? 'pb-[58px]' : 'pb-5'} cursor-grab` : ''} ${lifted ? 'opacity-25' : ''} transition-opacity`}
       style={editMode ? { touchAction: 'none', WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' } : undefined}
       onPointerDown={editMode ? (e) => !e.target.closest('[data-no-drag]') && onDragStart?.(e) : undefined}
       onTouchStart={editMode ? (e) => !e.target.closest('[data-no-drag]') && onDragStart?.(e) : undefined}
@@ -93,8 +108,11 @@ export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onM
       {editMode && (
         <>
           <div
-            className="absolute inset-0 bottom-5 pointer-events-none border-2 border-dashed"
-            style={{ borderRadius: 'var(--radius-card)', borderColor: isLight ? 'rgba(15,23,42,0.18)' : 'rgba(255,255,255,0.22)' }}
+            className={`absolute inset-0 pointer-events-none border-2 ${selected ? 'bottom-[58px] border-solid' : 'bottom-5 border-dashed'}`}
+            style={{
+              borderRadius: 'var(--radius-card)',
+              borderColor: selected ? 'var(--accent, #38bdf8)' : isLight ? 'rgba(15,23,42,0.18)' : 'rgba(255,255,255,0.22)',
+            }}
             aria-hidden
           />
           <button
@@ -105,14 +123,16 @@ export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onM
           >
             <Minus size={14} strokeWidth={3.2} />
           </button>
+          {selected && (
           <div
+            ref={barRef}
             role="toolbar"
             data-no-drag
             aria-label={label}
-            className={`absolute left-1/2 -translate-x-1/2 bottom-0 z-10 flex items-center gap-0.5 p-1 rounded-full border shadow-lg ${
+            className={`absolute left-1/2 -translate-x-1/2 bottom-1.5 z-30 max-w-[calc(100vw-24px)] flex items-center gap-0.5 p-1 rounded-full border shadow-lg animate-toolbar-in ${
               isLight ? 'liquid-glass-light bg-white/80 border-white text-slate-800' : 'liquid-glass bg-[#1c2235]/80 border-white/15 text-slate-100'
             }`}
-            style={{ borderRadius: 9999 }}
+            style={{ borderRadius: 9999, marginLeft: barShift }}
           >
             <button onClick={() => onMove(-1)} disabled={first} aria-label={t.widgetMoveUp} title={t.widgetMoveUp} className={btn}>
               <ChevronLeft size={16} />
@@ -147,7 +167,7 @@ export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onM
               </button>
             )}
             {onPage && (
-              <button onClick={onPage} aria-label={`${t.moveToNextPage} (${pageLabel})`} title={t.moveToNextPage} className={`h-8 px-2.5 rounded-full text-[12px] font-bold ${isLight ? 'hover:bg-slate-900/5' : 'hover:bg-white/10'}`}>
+              <button onClick={onPage} aria-label={`${t.moveToNextPage} (${pageLabel})`} title={t.moveToNextPage} className={`h-8 px-2.5 rounded-full text-[12px] font-bold whitespace-nowrap ${isLight ? 'hover:bg-slate-900/5' : 'hover:bg-white/10'}`}>
                 {pageLabel}
               </button>
             )}
@@ -155,6 +175,7 @@ export function WidgetFrame({ widget, editMode, span, first, last, onRemove, onM
               <ChevronRight size={16} />
             </button>
           </div>
+          )}
         </>
       )}
     </div>
