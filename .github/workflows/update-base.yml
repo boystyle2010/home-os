@@ -21,9 +21,18 @@ jobs:
       - name: Check Upstream Base Digests
         id: check
         run: |
-          NODE_DIGEST=$(docker buildx imagetools inspect node:alpine --format '{{json .Manifest.Digest}}')
-          GO_DIGEST=$(docker buildx imagetools inspect golang:alpine --format '{{json .Manifest.Digest}}')
-          ALPINE_DIGEST=$(docker buildx imagetools inspect alpine:latest --format '{{json .Manifest.Digest}}')
+          # Docker Hub sometimes answers 502/503 for a moment: try each lookup up to 5 times before failing
+          digest() {
+            for i in 1 2 3 4 5; do
+              if d=$(docker buildx imagetools inspect "$1" --format '{{json .Manifest.Digest}}'); then echo "$d"; return 0; fi
+              echo "::warning::Could not read $1 (try $i/5), retrying in $((i * 15))s" >&2
+              sleep $((i * 15))
+            done
+            return 1
+          }
+          NODE_DIGEST=$(digest node:alpine)
+          GO_DIGEST=$(digest golang:alpine)
+          ALPINE_DIGEST=$(digest alpine:latest)
           CURRENT_HASH=$(echo "${NODE_DIGEST}|${GO_DIGEST}|${ALPINE_DIGEST}" | sha256sum | awk '{print $1}')
           echo "hash=$CURRENT_HASH" >> "$GITHUB_OUTPUT"
           if [ "$CURRENT_HASH" != "${{ vars.BASE_IMAGES_HASH }}" ]; then
