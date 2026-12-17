@@ -320,7 +320,7 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
         ))}
         {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => <span key={i} className={`lock-streak lock-streak-${i}`} />)}
         <span className="lock-ground" />
-        <span className="lock-floor" />
+        <span className="lock-floor"><i /></span>
         <span className="lock-pulse" />
         <span className="lock-horizon" />
         {RAYS.map(([l, c, d], i) => (

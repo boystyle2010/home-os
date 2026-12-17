@@ -583,10 +583,11 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
   background: linear-gradient(180deg, #060a1a 0%, #0e1540 42%, #1a1450 70%, #0a0d24 100%);
 }
 .lock-bg { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.lock-blob { position: absolute; border-radius: 50%; filter: blur(80px); animation: lock-drift 16s ease-in-out infinite alternate; }
-.lock-blob-1 { width: 46vmax; height: 46vmax; left: -12vmax; top: 8vh; background: #0ea5e9; opacity: .35; }
-.lock-blob-2 { width: 50vmax; height: 50vmax; right: -14vmax; top: -6vh; background: #7c3aed; opacity: .4; animation-delay: -5s; }
-.lock-blob-3 { width: 40vmax; height: 40vmax; left: 30%; bottom: -10vh; background: #db2777; opacity: .26; animation-delay: -9s; }
+/* soft colour clouds: radial gradients, no blur filter (a big blurred layer moving every frame is slow on iPhone) */
+.lock-blob { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, var(--bc), transparent) !important; animation: lock-drift 16s ease-in-out infinite alternate; will-change: transform; }
+.lock-blob-1 { width: 46vmax; height: 46vmax; left: -12vmax; top: 8vh; --bc: #0ea5e9; opacity: .35; }
+.lock-blob-2 { width: 50vmax; height: 50vmax; right: -14vmax; top: -6vh; --bc: #7c3aed; opacity: .4; animation-delay: -5s; }
+.lock-blob-3 { width: 40vmax; height: 40vmax; left: 30%; bottom: -10vh; --bc: #db2777; opacity: .26; animation-delay: -9s; }
 .lock-arc {
   position: absolute; left: 50%; top: -34vh; width: 160vw; height: 62vh; transform: translateX(-50%); border-radius: 50%;
   border: 3px solid transparent; background: linear-gradient(90deg, #38bdf8, #a78bfa, #f472b6) border-box;
@@ -1023,8 +1024,11 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
   height: 420px;
   pointer-events: none;
   background:
-    radial-gradient(70% 90% at 12% 0%, var(--glow-a), transparent 70%),
-    radial-gradient(60% 80% at 95% 18%, var(--glow-b), transparent 72%);
+    radial-gradient(60% 55% at 14% 45%, var(--glow-a), transparent 70%),
+    radial-gradient(55% 50% at 92% 52%, var(--glow-b), transparent 72%);
+  /* the top edge stays the page colour, so it meets the status bar without a seam */
+  -webkit-mask: linear-gradient(to bottom, transparent 0, #000 160px, #000 70%, transparent);
+  mask: linear-gradient(to bottom, transparent 0, #000 160px, #000 70%, transparent);
 }
 .settings-row { transition: background-color 0.15s; }
 .settings-ui.is-light .settings-row:hover { background-color: rgba(15, 23, 42, 0.025); }
@@ -1205,14 +1209,22 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 /* ───── Lock background: lighter, more "future city at night" ───── */
 /* the floor is now see-through glass with a glowing grid, not a solid slab */
 .lock-ground { background: linear-gradient(180deg, rgba(76, 58, 190, .28) 0%, rgba(30, 24, 90, .35) 30%, rgba(8, 10, 32, .75) 100%) !important; }
-.lock-floor {
+.lock-floor { background: none !important; animation: none !important; overflow: hidden; }
+/* the grid scrolls by moving a layer (no repaint per frame) */
+.lock-floor > i { position: absolute; left: 0; right: 0; top: -64px; bottom: 0; will-change: transform;
   background:
-    linear-gradient(rgba(125, 211, 252, .32) 1px, transparent 1.5px) 0 0 / 64px 64px,
-    linear-gradient(90deg, rgba(196, 181, 253, .34) 1px, transparent 1.5px) 0 0 / 64px 64px !important;
-  filter: drop-shadow(0 0 3px rgba(125, 211, 252, .55));
-}
-.lock-blob { opacity: .24 !important; }
-.lock-blob-2 { opacity: .3 !important; }
+    linear-gradient(rgba(125, 211, 252, .34) 1px, transparent 1.5px) 0 0 / 64px 64px,
+    linear-gradient(90deg, rgba(196, 181, 253, .36) 1px, transparent 1.5px) 0 0 / 64px 64px;
+  animation: lock-grid-move 4s linear infinite; }
+@keyframes lock-grid-move { to { transform: translateY(64px); } }
+.lock-blob { opacity: .4 !important; }
+.lock-blob-2 { opacity: .45 !important; }
+/* no live blur behind the card: it is almost opaque anyway, and blurring under a floating card costs every frame */
+.lock-card { -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  background: linear-gradient(160deg, rgba(32, 43, 92, .9), rgba(15, 23, 42, .93)) !important; }
+/* while the robot climbs out and sets the box down, its glow filters are off: the SVG is redrawn every frame then */
+.m-carry [filter], .m-place [filter] { filter: none; }
+.lock-star, .lock-ray, .lock-orbit, .lock-sweep, .lock-panel::after { will-change: transform; }
 .lock-panel { background: linear-gradient(180deg, rgba(125, 211, 252, .16), rgba(167, 139, 250, .02)) !important; overflow: hidden;
   box-shadow: inset 1px 0 0 rgba(186, 230, 253, .18), inset -1px 0 0 rgba(186, 230, 253, .06), inset 0 2px 0 rgba(224, 242, 254, .35) !important; }
 /* a light runs down each glass panel now and then */
