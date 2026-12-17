@@ -24,7 +24,12 @@ function ServerBox({ x, y, k = 1, className = '' }) {
 const HEART = 'M0 6 C-3 -1 -12 0 -12 7 C-12 13 -4 17 0 22 C4 17 12 13 12 7 C12 0 3 -1 0 6 Z';
 
 // `react`: a short reaction to a tap (love / surprise / giggle / wink / dizzy); only the face and head change.
-export default function RobotMascot({ mood = 'watch', className = '', sit = false, mini = false, box = null, react = null, style, onClick }) {
+// `parts`: 'all' (one SVG), or one layer of three stacked by the lock screen so the robot can rise on its
+// own HTML layer: 'back' (shadow, hole, beam, sparks), 'robot', 'front' (the hole's front rim).
+export default function RobotMascot({ mood = 'watch', className = '', sit = false, mini = false, box = null, react = null, parts = 'all', style, onClick }) {
+  const back = parts === 'all' || parts === 'back';
+  const robot = parts === 'all' || parts === 'robot';
+  const front = parts === 'all' || parts === 'front';
   return (
     <svg className={`hr-robot m-${mood} ${react ? `r-${react}` : ''} ${mini ? 'hr-mini' : ''} ${className}`} style={style} onClick={onClick} viewBox="0 0 300 580" aria-hidden="true" overflow="visible">
       <defs>
@@ -52,6 +57,7 @@ export default function RobotMascot({ mood = 'watch', className = '', sit = fals
         </filter>
       </defs>
 
+      {back && (<>
       <ellipse className="hr-shadow" cx="150" cy="547" rx="78" ry="11" fill="#000" opacity=".45" />
       <g className="hr-portal">
         <ellipse cx="150" cy="548" rx="104" ry="20" fill="url(#hr-hole)" stroke="url(#hr-roof)" strokeWidth="5" filter="url(#hr-glow)" />
@@ -64,8 +70,10 @@ export default function RobotMascot({ mood = 'watch', className = '', sit = fals
           <circle key={x} className="hr-spark" cx={x} cy="540" r={r} style={{ '--d': `${d}s` }} />
         ))}
       </g>
-      <g clipPath="url(#hr-above-hole)">
-      <g className="hr-rise">
+      </>)}
+      {robot && (<>
+      <g clipPath={parts === 'all' ? 'url(#hr-above-hole)' : undefined}>
+      <g className={parts === 'all' ? 'hr-rise' : undefined}>
       <g className="hr-body">
         <g className="hr-hop">
           {sit ? (
@@ -201,8 +209,9 @@ export default function RobotMascot({ mood = 'watch', className = '', sit = fals
           <g className="hr-box-drop"><ServerBox x={26} y={427} k={1.25} /></g>
         </g>
       )}
+      </>)}
       {/* front rim of the hole, over the robot's feet while it climbs out */}
-      <path className="hr-portal hr-portal-rim" d="M46 548 A104 20 0 0 0 254 548" fill="none" stroke="url(#hr-roof)" strokeWidth="5" filter="url(#hr-glow)" />
+      {front && <path className="hr-portal hr-portal-rim" d="M46 548 A104 20 0 0 0 254 548" fill="none" stroke="url(#hr-roof)" strokeWidth="5" filter="url(#hr-glow)"  />}
     </svg>
   );
 }

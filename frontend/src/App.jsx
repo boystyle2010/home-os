@@ -205,7 +205,18 @@ export default function App() {
   const [network, setNetwork] = useState({ mode: 'lan' });
   const [health, setHealth] = useState(null);
   const [metrics, setMetrics] = useState(null);
-  const [authStatus, setAuthStatus] = useState({ pinEnabled: false, authenticated: true });
+  // Until /api/auth/status answers, nothing is drawn: otherwise (splash screen off) the home screen
+  // flashed before the sign-in screen. The last answer is remembered so the page colour is right meanwhile.
+  const [authStatus, setAuthStatus] = useState(() => {
+    let locked = false;
+    try { locked = localStorage.getItem('homeos_locked') === '1'; } catch { /* private mode */ }
+    return { pinEnabled: false, authenticated: !locked };
+  });
+  const [authKnown, setAuthKnown] = useState(false);
+  useEffect(() => {
+    if (!authKnown) return;
+    try { localStorage.setItem('homeos_locked', authStatus.authenticated ? '0' : '1'); } catch { /* private mode */ }
+  }, [authKnown, authStatus.authenticated]);
 
   const [search, setSearch] = useState('');
   const [editMode, setEditMode] = useState(false);
@@ -342,8 +353,10 @@ export default function App() {
       if (authRes.ok) {
         const status = await authRes.json();
         setAuthStatus(status);
+        setAuthKnown(true);
         if (!status.authenticated) return;
       }
+      setAuthKnown(true);
 
       const [hRes, nRes, aRes, sRes, dRes, mRes] = await Promise.all([
         fetch('/api/health'),
@@ -377,6 +390,7 @@ export default function App() {
         }
       }
     } catch {
+      setAuthKnown(true);
       // Temporary network errors: keep the last known state.
     } finally {
       setAppsLoaded(true);
@@ -1282,6 +1296,7 @@ export default function App() {
     borderColor: isLight ? 'rgba(255, 255, 255, 0.7)' : 'rgba(255, 255, 255, 0.1)',
   };
 
+  if (!authKnown) return null;
   if (!authStatus.authenticated) {
     return <LockScreen onUnlock={loadAll} settings={settings} status={authStatus} iconSrc={appIconUrl(settings)} />;
   }

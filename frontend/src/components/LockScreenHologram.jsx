@@ -347,13 +347,24 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
         {/* The hologram card */}
         <section className="lock-stage">
           {mascot && (
-            <RobotMascot
-              mood={mood}
-              box={boxDown ? 'floor' : 'hand'}
-              react={!success && !sad ? react : null}
-              onClick={tapRobot}
-              className="lock-robot"
-            />
+            // Three stacked layers: the hole behind, the robot, the hole's front rim. The robot climbs out by
+            // moving its own HTML layer (clipped at the hole), so iPhone does not redraw the SVG every frame.
+            <div className="lock-bot">
+              <RobotMascot parts="back" className="lock-bot-layer" />
+              <div className={`lock-bot-clip ${entrance === 'rise' && !reduced ? 'is-rising' : ''}`}>
+                <div className="lock-bot-rise">
+                  <RobotMascot
+                    parts="robot"
+                    mood={mood}
+                    box={boxDown ? 'floor' : 'hand'}
+                    react={!success && !sad ? react : null}
+                    onClick={tapRobot}
+                    className="lock-robot"
+                  />
+                </div>
+              </div>
+              <RobotMascot parts="front" className="lock-bot-layer" />
+            </div>
           )}
           <div className="lock-cardcol">
           <span className="lock-spark" aria-hidden="true" />

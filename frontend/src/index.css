@@ -785,13 +785,21 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
    hand on the card's edge; the sign-in form keeps its width and the robot
    peeks out from behind its left edge. */
 .lock-cardcol { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; }
-.lock-robot { position: relative; flex: none; overflow: visible; z-index: 2; }
+.lock-bot { position: relative; flex: none; z-index: 2; pointer-events: none; }
+.lock-bot-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+/* the robot's own layer, clipped at the hole's rim (y 548 of 580) while it climbs out */
+.lock-bot-clip { position: absolute; inset: 0; }
+.lock-bot-clip.is-rising { top: -100%; bottom: 5.5%; left: -100%; right: -100%; overflow: hidden; }
+.lock-bot-rise { position: absolute; inset: 0; will-change: transform; animation: lock-bot-rise 1.9s cubic-bezier(.33, .15, .4, 1) .55s both; }
+.lock-bot-clip.is-rising .lock-bot-rise { inset: auto; left: 33.3333%; width: 33.3333%; top: 51.414%; height: 51.414%; }
+.lock-robot { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: auto; }
+@keyframes lock-bot-rise { 0% { transform: translateY(96.6%); } 72% { transform: translateY(-4.5%); } 86% { transform: translateY(.9%); } 100% { transform: none; } }
 .with-robot .lock-stage { flex-direction: row; align-items: flex-end; }
 
 @media (max-width: 767px) and (orientation: portrait) {
   .with-robot .lock-layout { padding-left: 12px; padding-right: 12px; }
   /* Robot against the left edge; the projector sits by its right foot and beams the card up */
-  .robot-pin .lock-robot { width: 150px; height: 290px; margin: 0 -22px 0 -26px; }
+  .robot-pin .lock-bot { width: 150px; height: 290px; margin: 0 -22px 0 -26px; }
   .robot-pin .lock-stage { align-self: stretch; justify-content: flex-start; }
   .robot-pin .lock-cardcol { padding-bottom: 46px; }
   .robot-pin .lock-projector { position: absolute; left: -22px; bottom: 8px; width: 64px; height: 16px; margin: 0; z-index: 3; }
@@ -803,7 +811,7 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
   .robot-pin .lock-card .grid { gap: 8px; }
   /* Sign-in form: the robot stands in front of the card's left edge and leans in,
      its head and one hand just over the edge (inside the card's padding) */
-  .robot-form .lock-robot { width: 120px; height: 232px; margin: 0 -6px 8px -22px; rotate: 7deg; transform-origin: 45% 96%; }
+  .robot-form .lock-bot { width: 120px; height: 232px; margin: 0 -6px 8px -22px; rotate: 7deg; transform-origin: 45% 96%; }
   .robot-form .lock-card { width: min(320px, calc(100vw - 116px)); padding: 24px 18px 20px; }
   .robot-form .hr-box-floor { transform-origin: 74px 546px; transform: rotate(-7deg); }
 }
@@ -814,7 +822,7 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 }
 @media (min-width: 768px), (orientation: landscape) {
   .with-robot .lock-layout { gap: clamp(32px, 5vw, 96px); }
-  .lock-robot { width: 215px; height: 415px; margin: 0 22px -6px 0; }
+  .lock-bot { width: 215px; height: 415px; margin: 0 22px -6px 0; }
 }
 /* Phone turned sideways: everything has to fit in ~400px of height */
 @media (orientation: landscape) and (max-height: 560px) {
@@ -827,7 +835,7 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
   .lock-card .auth-form { gap: 7px; }
   .lock-card .auth-input { height: 40px; }
   .lock-card .auth-submit { height: 42px; }
-  .lock-robot { height: calc(100dvh - 40px); width: calc((100dvh - 40px) * .517); max-height: 415px; max-width: 215px; }
+  .lock-bot { height: calc(100dvh - 40px); width: calc((100dvh - 40px) * .517); max-height: 415px; max-width: 215px; }
 }
 
 /* The server box: carried in out of the hole, set down by its left foot */
