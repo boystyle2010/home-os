@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-17
+
+### Fixed
+- Settings: the colour glow no longer tints the top edge of the page, so it meets the status bar without a seam.
+- Lock screen runs smoother on iPhone: no live blur behind the floating card, the floor grid moves as a layer instead of being redrawn, the background clouds use gradients instead of a blur filter, and the robot's glow is off while it climbs out and sets the box down.
+
 ## [0.17.0] - 2026-12-17
 
 ### Added
