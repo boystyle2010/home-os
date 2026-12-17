@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.4] - 2026-12-17
+
 ### Changed
 - Status bar back to how it was before 0.16.3 (opaque, in the theme's colour); no server call before the app starts.
 - Settings: back and close buttons are smaller (the size of the iPhone's own back button).
