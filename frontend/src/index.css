@@ -1111,3 +1111,11 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 @keyframes hr-drop { 0% { opacity: 0; transform: translateY(-380px); } 25% { opacity: 1; } 100% { opacity: 1; transform: none; } }
 @keyframes hr-swing { from { transform: rotate(-14deg); } to { transform: rotate(12deg); } }
 @media (max-width: 379px) { .lock-sitter-wrap { --w: 74px; right: 36px; } }
+/* The little robot's front arm stays inside the 300-wide view box: iPhone Safari cuts off
+   whatever an SVG draws outside its box (overflow: visible is ignored there). */
+.hr-mini.m-watch { --fS: -20deg; --fE: -125deg; --tilt: 3deg; --gx: 8px; }
+.hr-mini.m-poke { --fS: -16deg; --fE: -128deg; --tilt: 6deg; --gx: 12px; --gy: 4px; }
+.hr-mini.m-point { --fS: -24deg; --fE: -118deg; }
+.hr-mini.m-wave { --fS: -165deg; }
+.hr-mini.m-wave .hr-foreF { animation-name: hr-wave-mini; }
+@keyframes hr-wave-mini { from { transform: rotate(-40deg); } to { transform: rotate(22deg); } }

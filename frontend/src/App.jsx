@@ -312,8 +312,12 @@ export default function App() {
 
     const bg = baseColor(settings);
     root.style.setProperty('--base', bg);
-    document.body.style.background = bg;
-    document.documentElement.style.background = bg;
+    // The Hologram / Robot lock screens are dark: while one is shown, the page behind it and the
+    // status-bar colour (theme-color) follow it instead of a light theme's background.
+    const lockDark = !authStatus.authenticated && settings.lockStyle !== 'classic';
+    const pageBg = lockDark ? '#060a1a' : bg;
+    document.body.style.background = pageBg;
+    document.documentElement.style.background = pageBg;
     try {
       localStorage.setItem('homeos_theme', settings.themeMode);
       localStorage.setItem('homeos_base', bg);
@@ -324,13 +328,13 @@ export default function App() {
       // storage unavailable (private mode)
     }
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', bg);
+    if (meta) meta.setAttribute('content', pageBg);
     // "Add to Home Screen" on iOS uses this PNG; follow the chosen Home OS icon.
     const touch = document.querySelector('link[rel="apple-touch-icon"]');
     if (touch) {
       touch.setAttribute('href', touchIconUrl(settings));
     }
-  }, [settings, isLight]);
+  }, [settings, isLight, authStatus.authenticated]);
 
   const loadAll = async () => {
     try {
