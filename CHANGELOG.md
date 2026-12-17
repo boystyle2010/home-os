@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-17
+
+### Changed
+- Settings redesigned in the style of AppManager and OmniDrive: cards with a white rim, white at the top fading to pale blue-grey at the bottom and a soft blue shadow, uppercase section titles, a Home OS card at the top that opens About, a soft colour glow behind the title. Icons are unchanged.
+- New buttons in Settings: lit accent buttons with a soft glow, light outlined secondary buttons, red-tinted danger buttons. Back and close buttons are tinted discs in a white ring.
+- Backup & restore and User accounts pages tidied: buttons inside a card, the explanation under the list.
+
+### Added
+- About page with more detail: update status, what's new in the running version (from its release notes), Software (version, build, build date, image, Go runtime), Server (host name, platform, kernel, CPU, Docker, LAN IP, uptimes), This device (account, address, PWA or browser, screen, language), Copy info button. New endpoint `GET /api/system/about`.
+
 ## [0.15.1] - 2026-12-17
 
 ### Fixed
