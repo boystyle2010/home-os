@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Status bar back to how it was before 0.16.3 (opaque, in the theme's colour); no server call before the app starts.
+- Settings: back and close buttons are smaller (the size of the iPhone's own back button).
+
+### Fixed
+- Hologram style: the little robot's drop onto the card no longer stutters on iPhone (the drop moves its HTML layer instead of redrawing the SVG every frame).
+
 ## [0.16.3] - 2026-12-17
 
 ### Changed

@@ -307,7 +307,8 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
             {!mascot && (
               <div
                 ref={sitterRef}
-                className={`lock-sitter-wrap ${trick && !success ? `trick-${trick}` : ''}`}
+                className={`lock-sitter-wrap ${trick && !success ? `trick-${trick}` : entrance !== 'done' ? 'sit-enter' : ''}`}
+                style={{ '--sit-at': `${SIT_AT_MS}ms` }}
                 onClick={() => { if (entrance === 'done') startTrick(); }}
                 aria-hidden="true"
               >
@@ -316,7 +317,6 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
                   sit={!standing || success}
                   mood={success ? 'happy' : trick === 'play-dance' ? 'wave' : trick ? 'happy' : mood}
                   className="lock-sitter"
-                  style={{ '--sit-at': `${SIT_AT_MS}ms` }}
                 />
               </div>
             )}

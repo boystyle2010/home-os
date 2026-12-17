@@ -348,7 +348,7 @@ export default function SettingsView({
               <p className={`mt-2 text-[15.5px] ${muted}`}>{t.settingsSubtitle}</p>
             </div>
             <RoundButton onClick={requestClose} label={t.closeSettings} isLight={isLight}>
-              <X size={20} strokeWidth={2.3} />
+              <X size={18} strokeWidth={2.3} />
             </RoundButton>
           </div>
         </div>
@@ -357,13 +357,13 @@ export default function SettingsView({
           className={`px-4 pb-3 border-b ${isLight ? 'border-slate-900/8' : 'border-white/[0.07]'}`}
           style={{ paddingTop: 'var(--bar-top)' }}
         >
-          <div className="max-w-xl mx-auto grid grid-cols-[48px_1fr_48px] items-center gap-2">
+          <div className="max-w-xl mx-auto grid grid-cols-[40px_1fr_40px] items-center gap-2">
             <RoundButton onClick={() => setPage(PARENT_PAGE[page] || 'root')} label={t.back} isLight={isLight}>
-              <ChevronLeft size={22} strokeWidth={2.3} />
+              <ChevronLeft size={20} strokeWidth={2.3} />
             </RoundButton>
             <h2 className="text-center text-[19px] font-semibold tracking-tight truncate">{titles[page]}</h2>
             <RoundButton onClick={requestClose} label={t.closeSettings} isLight={isLight}>
-              <X size={20} strokeWidth={2.3} />
+              <X size={18} strokeWidth={2.3} />
             </RoundButton>
           </div>
         </div>
@@ -1462,7 +1462,7 @@ function RoundButton({ onClick, label, isLight, children }) {
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="hos-round-btn w-12 h-12 shrink-0 rounded-full flex items-center justify-center"
+      className="hos-round-btn w-10 h-10 shrink-0 rounded-full flex items-center justify-center"
     >
       {children}
     </button>

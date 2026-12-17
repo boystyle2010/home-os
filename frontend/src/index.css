@@ -1047,7 +1047,7 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 /* Back / close buttons in Settings (AppManager / OmniDrive): a soft tinted disc
    inside a white ring, with a low shadow. */
 .hos-round-btn {
-  border: 2.5px solid #fff;
+  border: 2px solid #fff;
   background: linear-gradient(180deg, color-mix(in srgb, var(--btn, #3b82f6) 7%, #f4f6fb), color-mix(in srgb, var(--btn, #3b82f6) 12%, #e3e8f2));
   color: #0f172a;
   box-shadow:
@@ -1110,7 +1110,16 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
   100% { transform: rotate(360deg); }
 }
 .hr-mini .hr-shadow, .hr-mini .hr-portal, .hr-mini .hr-flash, .hr-mini .hr-sparks { display: none; }
-.hr-mini .hr-rise { animation: hr-drop .85s cubic-bezier(.3, 1.35, .5, 1) var(--sit-at, 1.3s) both; }
+/* Its drop onto the card runs on the HTML wrapper (a GPU layer), not inside the SVG: moving an SVG
+   group makes iPhone Safari repaint the whole robot with its glow filters on every frame. */
+.hr-mini .hr-rise { animation: none; }
+.sit-enter { animation: sit-enter .85s var(--sit-at, 1.3s) both; }
+@keyframes sit-enter {
+  0% { opacity: 0; transform: translateY(-240px); animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  20% { opacity: 1; }
+  70% { transform: translateY(6px) scaleY(.94); animation-timing-function: cubic-bezier(.2, .8, .4, 1); }
+  100% { opacity: 1; transform: none; }
+}
 .hr-shin { transform-origin: 123px 418px; animation: hr-swing 1.5s ease-in-out infinite alternate; }
 .hr-shinR { transform-origin: 177px 418px; animation-delay: -.75s; }
 @keyframes hr-drop { 0% { opacity: 0; transform: translateY(-380px); } 25% { opacity: 1; } 100% { opacity: 1; transform: none; } }
@@ -1126,10 +1135,3 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 @keyframes hr-wave-mini { from { transform: rotate(-40deg); } to { transform: rotate(22deg); } }
 
 
-/* Light theme launched on the lock screen with a translucent status bar (index.html adds
-   html.sb-shade): after unlocking, a soft shade under the white status-bar text keeps it readable. */
-html.sb-shade body::before {
-  content: ''; position: fixed; z-index: 2147482000; left: 0; right: 0; top: 0; pointer-events: none;
-  height: calc(var(--safe-top) + 18px);
-  background: linear-gradient(180deg, rgba(15, 23, 42, .5), rgba(15, 23, 42, .22) 60%, rgba(15, 23, 42, 0));
-}
