@@ -5,7 +5,9 @@ import AuthForm, { authError } from './AuthForm';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'];
 const INTRO_MS = 1500; // spark → hologram → glass; keypad is usable before it ends
-const ROBOT_LEAD_MS = 400; // Robot style: the robot walks in and points before the spark
+const ROBOT_LEAD_MS = 700; // Robot style: the robot climbs out of its hole before the spark
+const RISE_MS = 950; // then waves once
+const WAVE_MS = 1300;
 const UNLOCK_MS = 750;
 
 // Deterministic jagged "lightning" paths around the card (viewBox 0..100).
@@ -31,6 +33,24 @@ function makeBolts() {
 }
 const BOLTS = makeBolts();
 
+// The splash screen (index.html) covers the page at app start. The entrance
+// waits until it starts to open (html.hos-splash-out), so it is not played unseen.
+const splashCovering = () => {
+  const c = typeof document !== 'undefined' ? document.documentElement.classList : null;
+  return !!c && c.contains('hos-splash-on') && !c.contains('hos-splash-out');
+};
+function useSplashGone() {
+  const [gone, setGone] = useState(() => !splashCovering());
+  useEffect(() => {
+    if (gone) return undefined;
+    const mo = new MutationObserver(() => { if (!splashCovering()) { setGone(true); mo.disconnect(); } });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    const fallback = setTimeout(() => setGone(true), 8000); // the splash removes itself by 7 s
+    return () => { mo.disconnect(); clearTimeout(fallback); };
+  }, [gone]);
+  return gone;
+}
+
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -44,16 +64,27 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
   const [activeKey, setActiveKey] = useState(null);
   const [now, setNow] = useState(() => new Date());
   const [poking, setPoking] = useState(false);
+  const [entrance, setEntrance] = useState('rise'); // rise | wave | done
   const [sad, setSad] = useState(false);
   const pokeTimer = useRef(null);
   const reduced = useMemo(prefersReducedMotion, []);
+  const started = useSplashGone();
   const pinRef = useRef(pin);
   pinRef.current = pin;
 
   useEffect(() => {
+    if (!started) return undefined;
     const id = setTimeout(() => setPhase((p) => (p === 'intro' ? 'ready' : p)), reduced ? 0 : INTRO_MS + (mascot ? ROBOT_LEAD_MS : 0));
     return () => clearTimeout(id);
-  }, [reduced, mascot]);
+  }, [reduced, mascot, started]);
+
+  useEffect(() => {
+    if (!mascot || reduced) { setEntrance('done'); return undefined; }
+    if (!started) return undefined;
+    const a = setTimeout(() => setEntrance('wave'), RISE_MS);
+    const b = setTimeout(() => setEntrance('done'), RISE_MS + WAVE_MS);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [mascot, reduced, started]);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 10_000);
@@ -150,12 +181,12 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
   const time = now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false });
   const date = now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
   const success = phase === 'success';
-  const mood = success ? 'happy' : sad ? 'sad' : poking ? 'poke' : phase === 'intro' ? 'point' : 'watch';
+  const mood = success ? 'happy' : sad ? 'sad' : poking ? 'poke' : entrance === 'rise' ? 'rise' : entrance === 'wave' ? 'wave' : 'watch';
   const boltLead = mascot ? ROBOT_LEAD_MS : 0;
 
   return (
     <div
-      className={`lock-root ${reduced ? 'lock-reduced' : ''} ${success ? 'is-success' : ''} ${mascot ? `with-robot ${pinMode ? 'robot-pin' : 'robot-form'}` : ''}`}
+      className={`lock-root ${reduced ? 'lock-reduced' : ''} ${success ? 'is-success' : ''} ${started ? '' : 'lock-waiting'} ${mascot ? `with-robot ${pinMode ? 'robot-pin' : 'robot-form'}` : ''}`}
       style={{ '--lock-accent': accent }}
     >
       {/* Background: aurora, neon arc, light streaks, reflective grid floor */}

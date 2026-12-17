@@ -745,6 +745,9 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 @keyframes lock-pop-in { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes lock-shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-8px); } 40%, 60% { transform: translateX(8px); } }
 
+/* Under the splash screen: hold every intro animation at its first frame */
+.lock-waiting, .lock-waiting * { animation-play-state: paused !important; }
+
 /* Reduced motion: no intro effects, no ambient motion */
 .lock-reduced .lock-spark, .lock-reduced .lock-ring, .lock-reduced .lock-bolts, .lock-reduced .lock-holo { display: none; }
 .lock-reduced, .lock-reduced * { animation: none !important; }
@@ -800,8 +803,17 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
   .lock-robot { height: calc(100dvh - 40px); width: calc((100dvh - 40px) * .517); max-height: 415px; max-width: 215px; }
 }
 
-.hr-robot { --fS: 4deg; --fE: -4deg; --bS: 6deg; --bE: -4deg; --tilt: 0deg; --gx: 0px; --gy: 0px;
-  animation: hr-enter-left .5s cubic-bezier(.2, 1.2, .4, 1) both; }
+.hr-robot { --fS: 4deg; --fE: -4deg; --bS: 6deg; --bE: -4deg; --tilt: 0deg; --gx: 0px; --gy: 0px; }
+/* Entrance: a hole opens at its feet, the robot climbs out, the hole closes */
+.hr-rise { animation: hr-rise .8s cubic-bezier(.25, 1.2, .45, 1) .2s both; }
+.hr-portal { transform-box: fill-box; transform-origin: 50% 50%; opacity: 0; animation: hr-portal 1.7s ease both; }
+.hr-portal-rim { animation-name: hr-portal-rim; }
+.hr-beam { transform-box: fill-box; transform-origin: 50% 100%; animation: hr-beam .9s ease .15s both; }
+/* Wave once (all layouts): the arm on the free side swings back and forth */
+.m-wave { --fS: -150deg; --fE: -10deg; --gx: 6px; --gy: -4px; }
+.m-wave .hr-foreF { animation: hr-wave .3s ease-in-out 4 alternate; }
+.m-wave .hr-happy, .m-wave .hr-grin { opacity: 1; }
+.m-wave .hr-eyes, .m-wave .hr-mouth { opacity: 0; }
 .hr-robot g, .hr-robot rect, .hr-robot path, .hr-robot circle { transform-box: view-box; }
 .hr-armF, .hr-foreF, .hr-armB, .hr-foreB, .hr-head { transition: transform .35s cubic-bezier(.3, 1.35, .5, 1); }
 .hr-armF { transform-origin: 222px 262px; transform: rotate(var(--fS)); }
@@ -831,26 +843,26 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 .m-happy .hr-hop { animation: hr-hop .5s cubic-bezier(.3, 0, .5, 1) .05s; }
 /* Phone upright, PIN pad: wave hello, then rest a hand on the card's edge */
 @media (max-width: 767px) and (orientation: portrait) {
-  .robot-pin .lock-robot.m-point { --fS: -150deg; --fE: -10deg; --gx: 10px; --gy: -4px; }
-  .robot-pin .lock-robot.m-point .hr-foreF { animation: hr-wave .55s ease-in-out .5s 3 alternate; }
   .robot-pin .lock-robot.m-watch { --fS: -58deg; --fE: -30deg; --tilt: 5deg; --gx: 11px; --gy: 4px; }
   .robot-pin .lock-robot.m-poke { --fS: -70deg; --fE: -12deg; --tilt: 8deg; --gx: 12px; --gy: 6px; }
   /* Sign-in form: peeking from behind the card, waving with the free arm */
-  .robot-form .lock-robot.m-point { --bS: 150deg; --bE: 10deg; --fS: -34deg; --fE: -48deg; --tilt: 4deg; --gx: 8px; }
-  .robot-form .lock-robot.m-point .hr-foreB { animation: hr-wave-b .55s ease-in-out .5s 3 alternate; }
+  /* the front hand is on the card, so it waves with the other arm */
+  .robot-form .lock-robot.m-wave { --bS: 150deg; --bE: 10deg; --fS: -34deg; --fE: -48deg; --tilt: 4deg; --gx: 8px; }
+  .robot-form .lock-robot.m-wave .hr-foreF { animation: none; }
+  .robot-form .lock-robot.m-wave .hr-foreB { animation: hr-wave-b .3s ease-in-out 4 alternate; }
   .robot-form .lock-robot.m-watch { --bS: 10deg; --bE: -6deg; --fS: -34deg; --fE: -48deg; --tilt: 10deg; --gx: 12px; --gy: 2px; }
   .robot-form .lock-robot.m-poke { --bS: 14deg; --bE: -8deg; --fS: -40deg; --fE: -44deg; --tilt: 14deg; --gx: 13px; --gy: 5px; }
 }
 @keyframes hr-wave { from { transform: rotate(-26deg); } to { transform: rotate(22deg); } }
 @keyframes hr-wave-b { from { transform: rotate(26deg); } to { transform: rotate(-22deg); } }
 
-/* The robot walks in and points first; the spark and card follow */
-.with-robot .lock-spark { animation-delay: .4s; }
-.with-robot .lock-ring { animation-delay: .65s; }
-.with-robot .lock-card, .with-robot .lock-holo { animation-delay: .65s; }
-.with-robot .lock-scan { animation-delay: 1.25s; }
-.with-robot:not(.is-success) .lock-content { animation-delay: 1s; }
-.with-robot .lock-projector::after { animation-delay: .6s; }
+/* The robot climbs out first; the spark and card follow */
+.with-robot .lock-spark { animation-delay: .7s; }
+.with-robot .lock-ring { animation-delay: .95s; }
+.with-robot .lock-card, .with-robot .lock-holo { animation-delay: .95s; }
+.with-robot .lock-scan { animation-delay: 1.55s; }
+.with-robot:not(.is-success) .lock-content { animation-delay: 1.3s; }
+.with-robot .lock-projector::after { animation-delay: .9s; }
 
 /* Settings thumbnail: a tiny robot head next to the card */
 .lock-thumb-bot { position: absolute; left: 12px; bottom: 12px; width: 20px; height: 16px; border-radius: 7px;
@@ -859,8 +871,10 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 .lock-thumb-bot::before { content: ''; position: absolute; left: 4px; top: -5px; width: 12px; height: 12px; transform: rotate(45deg);
   border-top: 2.5px solid #a78bfa; border-left: 2.5px solid #38bdf8; border-top-left-radius: 2px; z-index: -1; }
 
-@keyframes hr-enter-left { from { opacity: 0; transform: translateX(-70px); } to { opacity: 1; transform: none; } }
-@keyframes hr-enter-down { from { opacity: 0; transform: translateY(-26px); } to { opacity: 1; transform: none; } }
+@keyframes hr-rise { from { transform: translateY(560px); } to { transform: none; } }
+@keyframes hr-portal { 0% { opacity: 0; transform: scale(.1, .3); } 14% { opacity: 1; transform: none; } 62% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(.2, .4); } }
+@keyframes hr-portal-rim { 0% { opacity: 0; transform: scale(.1, .3); } 14% { opacity: 1; transform: none; } 55% { opacity: 1; transform: none; } 70%, 100% { opacity: 0; transform: scale(.6); } }
+@keyframes hr-beam { 0% { opacity: 0; transform: scaleY(0); } 40% { opacity: .35; transform: none; } 100% { opacity: 0; transform: scaleY(1.2); } }
 @keyframes hr-breathe { to { transform: translateY(-3px); } }
 @keyframes hr-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 @keyframes hr-antenna { from { opacity: .55; } to { opacity: 1; } }

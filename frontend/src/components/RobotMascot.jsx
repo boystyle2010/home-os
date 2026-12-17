@@ -1,5 +1,6 @@
 // Home OS mascot robot for the "Robot" lock screen. Pure SVG; its pose comes from
-// the `mood` class (enter / point / watch / poke / sad / happy) and CSS in index.css.
+// the `mood` class (rise / wave / point / watch / poke / sad / happy) and CSS in index.css.
+// It enters by rising out of a glowing hole at its feet (clipped at the hole's rim).
 export default function RobotMascot({ mood = 'watch', className = '' }) {
   return (
     <svg className={`hr-robot m-${mood} ${className}`} viewBox="0 0 300 580" aria-hidden="true" overflow="visible">
@@ -16,12 +17,22 @@ export default function RobotMascot({ mood = 'watch', className = '' }) {
           <stop offset="0" stopColor="#38bdf8" /><stop offset=".5" stopColor="#a78bfa" /><stop offset="1" stopColor="#f472b6" />
         </linearGradient>
         <linearGradient id="hr-shoe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#4338ca" /><stop offset="1" stopColor="#1e1b4b" /></linearGradient>
+        <clipPath id="hr-above-hole"><rect x="-400" y="-500" width="1100" height="1048" /></clipPath>
+        <radialGradient id="hr-hole" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stopColor="#020617" /><stop offset=".7" stopColor="#0b1024" /><stop offset="1" stopColor="#312e81" />
+        </radialGradient>
         <filter id="hr-glow" x="-80%" y="-80%" width="260%" height="260%">
           <feGaussianBlur stdDeviation="3" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
         </filter>
       </defs>
 
       <ellipse className="hr-shadow" cx="150" cy="547" rx="78" ry="11" fill="#000" opacity=".45" />
+      <g className="hr-portal">
+        <ellipse cx="150" cy="548" rx="104" ry="20" fill="url(#hr-hole)" stroke="url(#hr-roof)" strokeWidth="5" filter="url(#hr-glow)" />
+        <path className="hr-beam" d="M58 548 L242 548 L210 300 L90 300 Z" fill="url(#hr-roof)" opacity=".22" />
+      </g>
+      <g clipPath="url(#hr-above-hole)">
+      <g className="hr-rise">
       <g className="hr-body">
         <g className="hr-hop">
           {/* legs */}
@@ -103,6 +114,10 @@ export default function RobotMascot({ mood = 'watch', className = '' }) {
           </g>
         </g>
       </g>
+      </g>
+      </g>
+      {/* front rim of the hole, over the robot's feet while it climbs out */}
+      <path className="hr-portal hr-portal-rim" d="M46 548 A104 20 0 0 0 254 548" fill="none" stroke="url(#hr-roof)" strokeWidth="5" filter="url(#hr-glow)" />
     </svg>
   );
 }
