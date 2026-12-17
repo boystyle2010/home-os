@@ -29,7 +29,14 @@ export default function RobotMascot({ mood = 'watch', className = '' }) {
       <ellipse className="hr-shadow" cx="150" cy="547" rx="78" ry="11" fill="#000" opacity=".45" />
       <g className="hr-portal">
         <ellipse cx="150" cy="548" rx="104" ry="20" fill="url(#hr-hole)" stroke="url(#hr-roof)" strokeWidth="5" filter="url(#hr-glow)" />
-        <path className="hr-beam" d="M58 548 L242 548 L210 300 L90 300 Z" fill="url(#hr-roof)" opacity=".22" />
+        <path className="hr-beam" d="M58 548 L242 548 L210 220 L90 220 Z" fill="url(#hr-roof)" opacity=".3" />
+      </g>
+      {/* burst of light when the hole opens, then sparks rising out of it */}
+      <ellipse className="hr-flash" cx="150" cy="540" rx="120" ry="40" fill="#c4b5fd" filter="url(#hr-glow)" />
+      <g className="hr-sparks" fill="#e0e7ff" filter="url(#hr-glow)">
+        {[[78, 0.45, 4], [112, 0.7, 3], [150, 0.5, 5], [186, 0.85, 3], [222, 0.6, 4], [132, 1.05, 3], [170, 1.2, 4]].map(([x, d, r]) => (
+          <circle key={x} className="hr-spark" cx={x} cy="540" r={r} style={{ '--d': `${d}s` }} />
+        ))}
       </g>
       <g clipPath="url(#hr-above-hole)">
       <g className="hr-rise">

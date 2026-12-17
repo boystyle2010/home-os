@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The sign-in / lock screen now covers the whole screen: no light strip at the top (status bar) or at the bottom on iPhone.
+
+### Changed
+- Robot style: the robot climbs out of its hole more slowly and clearly — a flash when the hole opens, a taller light beam, sparks rising out, a small hop as it lands.
+- "Keep me signed in for 30 days" is a switch on the right instead of a checkbox.
+
 ## [0.16.0] - 2026-12-17
 
 ### Changed

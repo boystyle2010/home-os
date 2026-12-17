@@ -253,8 +253,15 @@ export default function AuthForm({ t, status, iconSrc, onSuccess, onFail, onType
           )}
           {tab === 'signin' && (
             <label className="auth-check">
-              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
               <span>{t.remember30}</span>
+              <input
+                type="checkbox"
+                role="switch"
+                className="auth-switch"
+                checked={remember}
+                aria-checked={remember}
+                onChange={(e) => setRemember(e.target.checked)}
+              />
             </label>
           )}
           <div className="auth-error" role="alert">{error}</div>

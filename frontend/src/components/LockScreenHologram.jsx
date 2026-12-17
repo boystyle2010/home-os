@@ -5,8 +5,8 @@ import AuthForm, { authError } from './AuthForm';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'];
 const INTRO_MS = 1500; // spark → hologram → glass; keypad is usable before it ends
-const ROBOT_LEAD_MS = 700; // Robot style: the robot climbs out of its hole before the spark
-const RISE_MS = 950; // then waves once
+const ROBOT_LEAD_MS = 1700; // Robot style: the robot climbs out of its hole before the spark
+const RISE_MS = 2550; // then waves once
 const WAVE_MS = 1300;
 const UNLOCK_MS = 750;
 
@@ -85,6 +85,22 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
     const b = setTimeout(() => setEntrance('done'), RISE_MS + WAVE_MS);
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [mascot, reduced, started]);
+
+  // Paint the page behind the lock screen in its own dark colour, so the iOS status bar and
+  // the home-indicator strip match it instead of the (possibly light) Home OS background.
+  useEffect(() => {
+    const html = document.documentElement;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    const prev = { html: html.style.background, body: document.body.style.background, meta: meta?.getAttribute('content') };
+    html.style.background = '#060a1a';
+    document.body.style.background = '#060a1a';
+    meta?.setAttribute('content', '#060a1a');
+    return () => {
+      html.style.background = prev.html;
+      document.body.style.background = prev.body;
+      if (meta && prev.meta) meta.setAttribute('content', prev.meta);
+    };
+  }, []);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 10_000);
