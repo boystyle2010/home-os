@@ -9,6 +9,7 @@ func TestParseLockLook(t *testing.T) {
 	}{
 		{`{"lockStyle":"hologram","lang":"en","accent":"#ec4899","other":1}`, LockLook{"hologram", "en", "#ec4899"}},
 		{`{"lockStyle":"classic","lang":"vi"}`, LockLook{LockStyle: "classic", Lang: "vi"}},
+		{`{"lockStyle":"robot"}`, LockLook{LockStyle: "robot"}},
 		{`{"lockStyle":"<script>","lang":"fr","accent":"red; x"}`, LockLook{}},
 		{`{}`, LockLook{}},
 		{`not json`, LockLook{}},

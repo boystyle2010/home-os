@@ -33,7 +33,7 @@ func parseLockLook(raw string) LockLook {
 		return LockLook{}
 	}
 	out := LockLook{}
-	if s.LockStyle == "classic" || s.LockStyle == "hologram" {
+	if s.LockStyle == "classic" || s.LockStyle == "hologram" || s.LockStyle == "robot" {
 		out.LockStyle = s.LockStyle
 	}
 	if s.Lang == "vi" || s.Lang == "en" {

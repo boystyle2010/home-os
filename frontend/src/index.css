@@ -714,12 +714,12 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 
 /* Settings thumbnails */
 .lock-thumb { position: relative; display: flex; align-items: center; justify-content: center; height: 92px; border-radius: 12px; overflow: hidden; }
-.lock-thumb-hologram { background: radial-gradient(70% 60% at 20% 20%, rgba(14, 165, 233, .5), transparent),
+.lock-thumb-hologram, .lock-thumb-robot { background: radial-gradient(70% 60% at 20% 20%, rgba(14, 165, 233, .5), transparent),
   radial-gradient(70% 60% at 90% 30%, rgba(124, 58, 237, .55), transparent), linear-gradient(180deg, #0e1540, #1a1450); }
 .lock-thumb-classic { background: linear-gradient(135deg, #020617, rgba(49, 46, 129, .7), #020617); }
 .lock-thumb-card { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 46px; padding: 7px 0; border-radius: 9px;
   background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18); }
-.lock-thumb-hologram .lock-thumb-card { border-color: rgba(186, 230, 253, .9);
+.lock-thumb-hologram .lock-thumb-card, .lock-thumb-robot .lock-thumb-card { border-color: rgba(186, 230, 253, .9);
   box-shadow: 0 0 12px rgba(125, 211, 252, .6), 0 0 0 1px color-mix(in srgb, var(--lock-accent) 40%, transparent); }
 .lock-thumb-logo { width: 12px; height: 12px; border-radius: 4px; background: linear-gradient(135deg, #38bdf8, #a78bfa, #f472b6); }
 .lock-thumb-dots { width: 26px; height: 3px; border-radius: 2px; background: var(--lock-accent); opacity: .8; }
@@ -748,3 +748,73 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 /* Reduced motion: no intro effects, no ambient motion */
 .lock-reduced .lock-spark, .lock-reduced .lock-ring, .lock-reduced .lock-bolts, .lock-reduced .lock-holo { display: none; }
 .lock-reduced, .lock-reduced * { animation: none !important; }
+
+/* ───────────── Lock screen: Robot style (Hologram + mascot) ───────────── */
+.lock-cardcol { position: relative; display: flex; flex-direction: column; align-items: center; }
+.with-robot .lock-stage { padding-top: 142px; }
+.lock-robot { position: absolute; left: 18px; top: 0; width: 82px; height: 158px; overflow: visible; z-index: 4; }
+@media (min-width: 1024px) {
+  .with-robot .lock-layout { gap: clamp(32px, 5vw, 96px); }
+  .with-robot .lock-stage { flex-direction: row; align-items: flex-end; padding-top: 0; }
+  .lock-robot { position: relative; left: auto; top: auto; width: 215px; height: 415px; margin: 0 -18px -6px 0; flex: none; }
+}
+
+.hr-robot { --fS: 4deg; --fE: -4deg; --bS: 6deg; --bE: -4deg; --tilt: 0deg; --gx: 0px; --gy: 0px;
+  animation: hr-enter-down .5s cubic-bezier(.2, 1.2, .4, 1) both; }
+@media (min-width: 1024px) { .hr-robot { animation-name: hr-enter-left; } }
+.hr-robot g, .hr-robot rect, .hr-robot path, .hr-robot circle { transform-box: view-box; }
+.hr-armF, .hr-foreF, .hr-armB, .hr-foreB, .hr-head { transition: transform .35s cubic-bezier(.3, 1.35, .5, 1); }
+.hr-armF { transform-origin: 222px 262px; transform: rotate(var(--fS)); }
+.hr-foreF { transform-origin: 222px 322px; transform: rotate(var(--fE)); }
+.hr-armB { transform-origin: 78px 262px; transform: rotate(var(--bS)); }
+.hr-foreB { transform-origin: 78px 322px; transform: rotate(var(--bE)); }
+.hr-head { transform-origin: 150px 232px; transform: rotate(var(--tilt)); }
+.hr-face { transform: translate(var(--gx), var(--gy)); transition: transform .3s ease; }
+.hr-body { animation: hr-breathe 2.6s ease-in-out infinite alternate; }
+.hr-eye { transform-box: fill-box; transform-origin: center; animation: hr-blink 4.6s infinite; }
+.hr-antenna { animation: hr-antenna 1.4s ease-in-out infinite alternate; }
+.hr-thumb, .hr-happy, .hr-frown, .hr-grin { opacity: 0; transition: opacity .2s; }
+.hr-eyes, .hr-mouth { transition: opacity .2s; }
+
+.m-point { --fS: -112deg; --fE: 12deg; --gx: 10px; }
+.m-watch { --fS: -60deg; --fE: -42deg; --tilt: 4deg; --gx: 12px; }
+.m-poke { --fS: -98deg; --fE: 6deg; --gx: 12px; }
+.m-point .hr-thumb, .m-poke .hr-thumb { opacity: 1; }
+.m-sad { --fS: 10deg; --fE: 0deg; --bS: -2deg; --tilt: -5deg; --gy: 5px; }
+.m-sad .hr-head { animation: hr-no .6s ease; }
+.m-sad .hr-eye { animation: none; transform: scaleY(.5); }
+.m-sad .hr-mouth { opacity: 0; }
+.m-sad .hr-frown { opacity: 1; }
+.m-happy { --fS: -46deg; --fE: -120deg; --bS: 34deg; --bE: -78deg; }
+.m-happy .hr-eyes, .m-happy .hr-mouth { opacity: 0; }
+.m-happy .hr-happy, .m-happy .hr-grin, .m-happy .hr-thumb { opacity: 1; }
+.m-happy .hr-hop { animation: hr-hop .5s cubic-bezier(.3, 0, .5, 1) .05s; }
+/* Phone: the robot stands on the card's top edge, so it points down at the keypad */
+@media (max-width: 1023px) {
+  .lock-robot.m-point { --fS: -42deg; --fE: -8deg; --gx: 8px; --gy: 8px; }
+  .lock-robot.m-watch { --fS: -28deg; --fE: -36deg; --tilt: 3deg; --gx: 8px; --gy: 9px; }
+  .lock-robot.m-poke { --fS: -50deg; --fE: 4deg; --gx: 8px; --gy: 9px; }
+}
+
+/* The robot walks in and points first; the spark and card follow */
+.with-robot .lock-spark { animation-delay: .4s; }
+.with-robot .lock-ring { animation-delay: .65s; }
+.with-robot .lock-card, .with-robot .lock-holo { animation-delay: .65s; }
+.with-robot .lock-scan { animation-delay: 1.25s; }
+.with-robot:not(.is-success) .lock-content { animation-delay: 1s; }
+.with-robot .lock-projector::after { animation-delay: .6s; }
+
+/* Settings thumbnail: a tiny robot head next to the card */
+.lock-thumb-bot { position: absolute; left: 12px; bottom: 12px; width: 20px; height: 16px; border-radius: 7px;
+  background: radial-gradient(circle at 34% 55%, #67e8f9 0 1.6px, transparent 2.2px), radial-gradient(circle at 66% 55%, #67e8f9 0 1.6px, transparent 2.2px),
+    linear-gradient(#0b1024, #0b1024) center / 14px 9px no-repeat, #e2e8f0; }
+.lock-thumb-bot::before { content: ''; position: absolute; left: 4px; top: -5px; width: 12px; height: 12px; transform: rotate(45deg);
+  border-top: 2.5px solid #a78bfa; border-left: 2.5px solid #38bdf8; border-top-left-radius: 2px; z-index: -1; }
+
+@keyframes hr-enter-left { from { opacity: 0; transform: translateX(-70px); } to { opacity: 1; transform: none; } }
+@keyframes hr-enter-down { from { opacity: 0; transform: translateY(-26px); } to { opacity: 1; transform: none; } }
+@keyframes hr-breathe { to { transform: translateY(-3px); } }
+@keyframes hr-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes hr-antenna { from { opacity: .55; } to { opacity: 1; } }
+@keyframes hr-no { 0%, 100% { transform: rotate(var(--tilt)); } 20% { transform: rotate(-12deg); } 45% { transform: rotate(10deg); } 70% { transform: rotate(-7deg); } }
+@keyframes hr-hop { 0%, 100% { transform: none; } 40% { transform: translateY(-26px); } 70% { transform: translateY(2px); } }

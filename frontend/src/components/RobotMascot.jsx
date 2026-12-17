@@ -1,0 +1,108 @@
+// Home OS mascot robot for the "Robot" lock screen. Pure SVG; its pose comes from
+// the `mood` class (enter / point / watch / poke / sad / happy) and CSS in index.css.
+export default function RobotMascot({ mood = 'watch', className = '' }) {
+  return (
+    <svg className={`hr-robot m-${mood} ${className}`} viewBox="0 0 300 580" aria-hidden="true" overflow="visible">
+      <defs>
+        <radialGradient id="hr-shell" cx=".35" cy=".3" r=".85">
+          <stop offset="0" stopColor="#ffffff" /><stop offset=".55" stopColor="#e2e8f0" /><stop offset="1" stopColor="#94a3b8" />
+        </radialGradient>
+        <linearGradient id="hr-limb" x1="0" x2="1">
+          <stop offset="0" stopColor="#f8fafc" /><stop offset=".6" stopColor="#cbd5e1" /><stop offset="1" stopColor="#94a3b8" />
+        </linearGradient>
+        <linearGradient id="hr-joint" x1="0" x2="1"><stop offset="0" stopColor="#475569" /><stop offset="1" stopColor="#1e293b" /></linearGradient>
+        <linearGradient id="hr-visor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1e1b4b" /><stop offset="1" stopColor="#070a1c" /></linearGradient>
+        <linearGradient id="hr-roof" x1="0" x2="1">
+          <stop offset="0" stopColor="#38bdf8" /><stop offset=".5" stopColor="#a78bfa" /><stop offset="1" stopColor="#f472b6" />
+        </linearGradient>
+        <linearGradient id="hr-shoe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#4338ca" /><stop offset="1" stopColor="#1e1b4b" /></linearGradient>
+        <filter id="hr-glow" x="-80%" y="-80%" width="260%" height="260%">
+          <feGaussianBlur stdDeviation="3" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+      </defs>
+
+      <ellipse className="hr-shadow" cx="150" cy="547" rx="78" ry="11" fill="#000" opacity=".45" />
+      <g className="hr-body">
+        <g className="hr-hop">
+          {/* legs */}
+          <rect x="106" y="386" width="32" height="82" rx="16" fill="url(#hr-limb)" />
+          <rect x="108" y="458" width="28" height="74" rx="14" fill="url(#hr-limb)" />
+          <circle cx="122" cy="462" r="11" fill="url(#hr-joint)" />
+          <rect x="100" y="516" width="50" height="30" rx="15" fill="url(#hr-shoe)" />
+          <rect x="100" y="538" width="50" height="6" rx="3" fill="#f472b6" />
+          <rect x="162" y="386" width="32" height="82" rx="16" fill="url(#hr-limb)" />
+          <rect x="164" y="458" width="28" height="74" rx="14" fill="url(#hr-limb)" />
+          <circle cx="178" cy="462" r="11" fill="url(#hr-joint)" />
+          <rect x="156" y="516" width="50" height="30" rx="15" fill="url(#hr-shoe)" />
+          <rect x="156" y="538" width="50" height="6" rx="3" fill="#f472b6" />
+
+          {/* back arm */}
+          <g className="hr-armB">
+            <rect x="64" y="252" width="28" height="76" rx="14" fill="url(#hr-limb)" />
+            <g className="hr-foreB">
+              <rect x="65" y="316" width="26" height="66" rx="13" fill="url(#hr-limb)" />
+              <circle cx="78" cy="322" r="10" fill="url(#hr-joint)" />
+              <circle cx="78" cy="388" r="19" fill="url(#hr-shell)" />
+            </g>
+            <circle cx="78" cy="262" r="15" fill="url(#hr-joint)" />
+          </g>
+
+          {/* torso */}
+          <rect x="92" y="378" width="116" height="30" rx="15" fill="url(#hr-joint)" />
+          <rect x="76" y="236" width="148" height="156" rx="58" fill="url(#hr-shell)" />
+          <rect x="104" y="278" width="92" height="62" rx="18" fill="#0b1024" />
+          <g transform="translate(150 309) scale(.115) translate(-256 -275)">
+            <path d="M104 236 L256 112 L408 236" fill="none" stroke="url(#hr-roof)" strokeWidth="40" strokeLinecap="round" strokeLinejoin="round" />
+            <rect x="150" y="226" width="96" height="96" rx="26" fill="#38bdf8" />
+            <rect x="266" y="226" width="96" height="96" rx="26" fill="#a78bfa" />
+            <rect x="150" y="342" width="96" height="96" rx="26" fill="#f472b6" />
+            <rect x="266" y="342" width="96" height="96" rx="26" fill="#fbbf24" />
+          </g>
+          <rect x="114" y="352" width="72" height="5" rx="2.5" fill="url(#hr-roof)" opacity=".8" />
+          <rect x="134" y="216" width="32" height="28" rx="9" fill="url(#hr-joint)" />
+
+          {/* head */}
+          <g className="hr-head">
+            <circle cx="50" cy="158" r="19" fill="url(#hr-joint)" />
+            <circle cx="50" cy="158" r="9" fill="#38bdf8" filter="url(#hr-glow)" />
+            <circle cx="250" cy="158" r="19" fill="url(#hr-joint)" />
+            <circle cx="250" cy="158" r="9" fill="#f472b6" filter="url(#hr-glow)" />
+            <rect x="52" y="82" width="196" height="148" rx="62" fill="url(#hr-shell)" />
+            <path d="M62 100 L150 32 L238 100" fill="none" stroke="url(#hr-roof)" strokeWidth="17" strokeLinecap="round" strokeLinejoin="round" />
+            <circle className="hr-antenna" cx="150" cy="24" r="8" fill="#fde68a" filter="url(#hr-glow)" />
+            <rect x="72" y="110" width="156" height="98" rx="42" fill="url(#hr-visor)" />
+            <path d="M92 124 Q150 108 208 124" stroke="#fff" strokeOpacity=".18" strokeWidth="5" fill="none" strokeLinecap="round" />
+            <g className="hr-face">
+              <ellipse cx="96" cy="182" rx="11" ry="6" fill="#f472b6" opacity=".45" />
+              <ellipse cx="204" cy="182" rx="11" ry="6" fill="#f472b6" opacity=".45" />
+              <g filter="url(#hr-glow)">
+                <g className="hr-eyes">
+                  <rect className="hr-eye" x="104" y="134" width="22" height="34" rx="11" fill="#67e8f9" />
+                  <rect className="hr-eye" x="174" y="134" width="22" height="34" rx="11" fill="#67e8f9" />
+                </g>
+                <g className="hr-happy" fill="none" stroke="#67e8f9" strokeWidth="6" strokeLinecap="round">
+                  <path d="M103 158 Q115 140 127 158" /><path d="M173 158 Q185 140 197 158" />
+                </g>
+                <path className="hr-mouth" d="M139 186 Q150 194 161 186" stroke="#67e8f9" strokeWidth="4" fill="none" strokeLinecap="round" />
+                <path className="hr-frown" d="M139 192 Q150 184 161 192" stroke="#67e8f9" strokeWidth="4" fill="none" strokeLinecap="round" />
+                <path className="hr-grin" d="M134 182 Q150 202 166 182 Z" fill="#67e8f9" />
+              </g>
+            </g>
+          </g>
+
+          {/* front arm (points at the card, pokes keys, thumbs up) */}
+          <g className="hr-armF">
+            <rect x="208" y="252" width="28" height="76" rx="14" fill="url(#hr-limb)" />
+            <g className="hr-foreF">
+              <rect x="209" y="316" width="26" height="66" rx="13" fill="url(#hr-limb)" />
+              <circle cx="222" cy="322" r="10" fill="url(#hr-joint)" />
+              <rect className="hr-thumb" x="215" y="390" width="14" height="28" rx="7" fill="url(#hr-limb)" />
+              <circle cx="222" cy="388" r="19" fill="url(#hr-shell)" />
+            </g>
+            <circle cx="222" cy="262" r="15" fill="url(#hr-joint)" />
+          </g>
+        </g>
+      </g>
+    </svg>
+  );
+}

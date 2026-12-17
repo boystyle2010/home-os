@@ -1238,8 +1238,8 @@ export default function SettingsView({
               </div>
 
               <Section title={t.lockStyle} changed={isChanged('lockStyle')} t={t} accent={accent}>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {['hologram', 'classic'].map((id) => (
+                <div className="grid grid-cols-3 gap-2.5">
+                  {['hologram', 'robot', 'classic'].map((id) => (
                     <button
                       key={id}
                       onClick={() => update({ lockStyle: id })}
@@ -1253,6 +1253,7 @@ export default function SettingsView({
                           <span className="lock-thumb-dots" />
                           <span className="lock-thumb-pad" />
                         </span>
+                        {id === 'robot' && <span className="lock-thumb-bot" />}
                       </span>
                       <span className="block mt-2 text-[14px] font-semibold">{t[`lockStyle_${id}`]}</span>
                       <span className={`block text-[12px] leading-snug ${muted}`}>{t[`lockStyleDesc_${id}`]}</span>

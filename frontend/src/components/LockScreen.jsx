@@ -2,7 +2,7 @@ import { translations } from '../i18n';
 import LockScreenClassic from './LockScreenClassic';
 import LockScreenHologram from './LockScreenHologram';
 
-export const LOCK_STYLES = ['hologram', 'classic'];
+export const LOCK_STYLES = ['hologram', 'robot', 'classic'];
 
 // The lock screen follows the system language: the language set in Home OS
 // (served by /api/auth/status, so it is right even on a new device) → the cached
@@ -15,7 +15,7 @@ function systemLang(serverLang, cachedLang) {
   return 'vi';
 }
 
-// Picks the lock screen the owner chose in Settings (Hologram or Classic).
+// Picks the lock screen the owner chose in Settings (Hologram, Robot or Classic).
 export default function LockScreen({ onUnlock, settings, look, iconSrc }) {
   const lang = systemLang(look?.lang, settings.lang);
   const t = translations[lang] || translations.vi;
@@ -23,5 +23,5 @@ export default function LockScreen({ onUnlock, settings, look, iconSrc }) {
     : LOCK_STYLES.includes(settings.lockStyle) ? settings.lockStyle : 'hologram';
   const accent = look?.accent || settings.accent;
   const Screen = style === 'classic' ? LockScreenClassic : LockScreenHologram;
-  return <Screen onUnlock={onUnlock} accent={accent} iconSrc={iconSrc} t={t} lang={lang} />;
+  return <Screen onUnlock={onUnlock} accent={accent} iconSrc={iconSrc} t={t} lang={lang} mascot={style === 'robot'} />;
 }

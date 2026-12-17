@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Delete, Lock } from 'lucide-react';
+import RobotMascot from './RobotMascot';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'];
 const INTRO_MS = 1500; // spark → hologram → glass; keypad is usable before it ends
+const ROBOT_LEAD_MS = 400; // Robot style: the robot walks in and points before the spark
 const UNLOCK_MS = 750;
 
 // Deterministic jagged "lightning" paths around the card (viewBox 0..100).
@@ -31,7 +33,7 @@ const BOLTS = makeBolts();
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconSrc = '/icons/homeos-grid-aurora.svg', t, lang = 'vi' }) {
+export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconSrc = '/icons/homeos-grid-aurora.svg', t, lang = 'vi', mascot = false }) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -39,14 +41,17 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
   const [shaking, setShaking] = useState(false);
   const [activeKey, setActiveKey] = useState(null);
   const [now, setNow] = useState(() => new Date());
+  const [poking, setPoking] = useState(false);
+  const [sad, setSad] = useState(false);
+  const pokeTimer = useRef(null);
   const reduced = useMemo(prefersReducedMotion, []);
   const pinRef = useRef(pin);
   pinRef.current = pin;
 
   useEffect(() => {
-    const id = setTimeout(() => setPhase((p) => (p === 'intro' ? 'ready' : p)), reduced ? 0 : INTRO_MS);
+    const id = setTimeout(() => setPhase((p) => (p === 'intro' ? 'ready' : p)), reduced ? 0 : INTRO_MS + (mascot ? ROBOT_LEAD_MS : 0));
     return () => clearTimeout(id);
-  }, [reduced]);
+  }, [reduced, mascot]);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 10_000);
@@ -80,6 +85,8 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
     setPin('');
     setShaking(true);
     setTimeout(() => setShaking(false), 500);
+    setSad(true);
+    setTimeout(() => setSad(false), 1300);
     setBusy(false);
   }, [busy, onUnlock, reduced, t]);
 
@@ -90,6 +97,11 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
   }, [busy]);
 
   const pressKey = useCallback((k) => {
+    if (k !== 'ok') {
+      setPoking(true);
+      clearTimeout(pokeTimer.current);
+      pokeTimer.current = setTimeout(() => setPoking(false), 200);
+    }
     if (k === 'del') setPin((p) => p.slice(0, -1));
     else if (k === 'ok') submitPin(pinRef.current);
     else pressDigit(k);
@@ -117,10 +129,12 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
   const time = now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false });
   const date = now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
   const success = phase === 'success';
+  const mood = success ? 'happy' : sad ? 'sad' : poking ? 'poke' : phase === 'intro' ? 'point' : 'watch';
+  const boltLead = mascot ? ROBOT_LEAD_MS : 0;
 
   return (
     <div
-      className={`lock-root ${reduced ? 'lock-reduced' : ''} ${success ? 'is-success' : ''}`}
+      className={`lock-root ${reduced ? 'lock-reduced' : ''} ${success ? 'is-success' : ''} ${mascot ? 'with-robot' : ''}`}
       style={{ '--lock-accent': accent }}
     >
       {/* Background: aurora, neon arc, light streaks, reflective grid floor */}
@@ -148,11 +162,13 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
 
         {/* The hologram card */}
         <section className="lock-stage">
+          {mascot && <RobotMascot mood={mood} className="lock-robot" />}
+          <div className="lock-cardcol">
           <span className="lock-spark" aria-hidden="true" />
           <span className="lock-ring" aria-hidden="true" />
           <svg className="lock-bolts" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             {BOLTS.map((d, i) => (
-              <path key={i} d={d} style={{ animationDelay: `${300 + (i % 4) * 90}ms` }} />
+              <path key={i} d={d} style={{ animationDelay: `${boltLead + 300 + (i % 4) * 90}ms` }} />
             ))}
           </svg>
 
@@ -205,6 +221,7 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
           </div>
 
           <span className="lock-projector" aria-hidden="true" />
+          </div>
         </section>
       </div>
     </div>

@@ -3,7 +3,7 @@ export const LAYOUT_VERSION = 3;
 export const DEFAULT_SETTINGS = {
   layoutVersion: LAYOUT_VERSION,
   lang: 'vi',
-  lockStyle: 'hologram', // 'hologram' | 'classic' — the PIN lock screen
+  lockStyle: 'hologram', // 'hologram' | 'robot' | 'classic' — the PIN lock screen
   themeMode: 'dark', // 'dark' | 'light' | 'amoled'
   accent: '#ec4899',
   fontScale: 1,
