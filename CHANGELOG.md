@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-17
+
+### Added
+- Robot lock screen: the robot climbs out of its hole carrying the Home OS server box, sets it down by its foot (blinking LEDs), then waves and touches the card.
+- Robot lock screen: tap the robot for a reaction — heart eyes, giggle, surprise, wink or dizzy, a different one each tap.
+
+### Changed
+- Hologram / Robot lock screen look, after the promo video: glass light panels, stars, more light streaks, see-through glowing grid floor, slow HUD rings, honeycomb sky, scan sweep and light rays; lighter than before.
+- The sign-in / PIN card is the promo's smoked glass card with a sheen, and floats gently.
+
 ## [0.16.4] - 2026-12-17
 
 ### Changed
