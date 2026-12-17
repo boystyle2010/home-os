@@ -149,9 +149,10 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
     // It stands fully under the card: its head (y 24) just below the card's bottom edge, its feet (y 546)
     // on the floor. Seated, y 418 is on the card's top edge. Shrinks a little if the floor is short.
     const tall = 522 * s;
-    const sc = Math.min(1, Math.max(0.55, (room - 22) / tall));
-    const canGoDown = room > 0.55 * tall + 22;
-    const feet = card.height + 8 + tall * sc; // feet below the card's top edge
+    const GAP = 28; // space between the card's bottom edge and its head, so it never covers a field
+    const sc = Math.min(1, Math.max(0.55, (room - GAP - 14) / tall));
+    const canGoDown = room > 0.55 * tall + GAP + 14;
+    const feet = card.height + GAP + tall * sc; // feet below the card's top edge
     box.style.setProperty('--sc', sc.toFixed(3));
     box.style.setProperty('--dx', canGoDown ? `${Math.round(Math.min(26, card.width * 0.08))}px` : '0px');
     box.style.setProperty('--dy', canGoDown ? `${Math.round(feet - 128 * s)}px` : '0px');
