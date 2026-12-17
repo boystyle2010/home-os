@@ -105,11 +105,8 @@ func newManager(t *testing.T, cf *CFAccess) *Manager {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = conn.Close() })
-	m, err := NewManager(conn, cf)
+	m, err := NewManager(conn, cf, t.TempDir())
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := m.SetPIN("1234"); err != nil {
 		t.Fatal(err)
 	}
 	return m
@@ -121,7 +118,7 @@ func TestSpoofedEmailHeaderDoesNotBypassPIN(t *testing.T) {
 		r := httptest.NewRequest(http.MethodGet, "/api/apps", nil)
 		r.Header.Set("Cf-Access-Authenticated-User-Email", "attacker@example.com")
 		if mgr.Status(r).Authenticated {
-			t.Fatal("forged Cf-Access-Authenticated-User-Email header bypassed the PIN")
+			t.Fatal("forged Cf-Access-Authenticated-User-Email header bypassed sign-in")
 		}
 	}
 

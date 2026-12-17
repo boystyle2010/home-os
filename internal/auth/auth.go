@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -17,17 +18,33 @@ import (
 )
 
 const (
-	pinHashKey       = "auth_pin_hash"
+	legacyPinHashKey = "auth_pin_hash" // the single PIN of Home OS ≤ 0.14 (pre-accounts)
 	sessionSecretKey = "auth_session_secret"
-	cookieName       = "homeos_session"
-	sessionTTL       = 30 * 24 * time.Hour
+	sessionCookie    = "homeos_session"
+	unlockCookie     = "homeos_unlock"
+	rememberTTL      = 30 * 24 * time.Hour // "keep me signed in for 30 days"
+	sessionTTL       = 24 * time.Hour      // without "remember": a browser-session cookie, at most a day
+	unlockTTL        = 12 * time.Hour      // after the PIN: until the browser closes, at most 12 h
+	maxPinFailures   = 5                   // then the password is needed again
 )
 
+// Status is what /api/auth/status returns (and what Protect decides on).
 type Status struct {
-	PinEnabled    bool   `json:"pinEnabled"`
-	Authenticated bool   `json:"authenticated"`
-	SSOEmail      string `json:"ssoEmail,omitempty"`
-	// SSOTeam is the Cloudflare Access team domain Home OS trusts ("" = SSO off).
+	// Setup: no account exists yet; the first one created is the administrator.
+	Setup bool `json:"setup"`
+	// SetupNeedsPin: an older Home OS had a PIN; it must be entered to create the first account.
+	SetupNeedsPin bool `json:"setupNeedsPin,omitempty"`
+	// SignedIn: a valid password (or SSO) session exists on this device.
+	SignedIn bool `json:"signedIn"`
+	// Locked: signed in, but the account uses a PIN and this browser has not entered it.
+	Locked bool `json:"locked"`
+	// Authenticated: the API is open to this request (signed in and unlocked, or Cloudflare Access).
+	Authenticated bool  `json:"authenticated"`
+	User          *User `json:"user,omitempty"`
+	// PinEnabled mirrors User.PinEnabled for older UI code.
+	PinEnabled bool   `json:"pinEnabled"`
+	SSOEmail   string `json:"ssoEmail,omitempty"`
+	// SSOTeam is the Cloudflare Access team domain Home OS trusts ("" = off).
 	SSOTeam string `json:"ssoTeam,omitempty"`
 }
 
@@ -35,10 +52,15 @@ type Manager struct {
 	conn   *sql.DB
 	secret []byte
 	cf     *CFAccess // nil when Cloudflare Access sign-in is not configured
+	st     *store
+	seal   *sealer
+	lim    *limiter
+	oidc   *oidcManager
 }
 
 // NewManager creates the auth manager. cf may be nil to disable Cloudflare Access.
-func NewManager(conn *sql.DB, cf *CFAccess) (*Manager, error) {
+// dataDir holds auth.key, the key that encrypts TOTP and SSO secrets.
+func NewManager(conn *sql.DB, cf *CFAccess, dataDir string) (*Manager, error) {
 	hexSecret, err := db.GetKV(conn, sessionSecretKey)
 	if err != nil {
 		return nil, err
@@ -57,12 +79,17 @@ func NewManager(conn *sql.DB, cf *CFAccess) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Manager{conn: conn, secret: secretBytes, cf: cf}, nil
-}
-
-func (m *Manager) PinEnabled() bool {
-	h, err := db.GetKV(m.conn, pinHashKey)
-	return err == nil && h != ""
+	st := &store{db: conn}
+	if err := st.init(); err != nil {
+		return nil, fmt.Errorf("accounts schema: %w", err)
+	}
+	seal, err := newSealer(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	m := &Manager{conn: conn, secret: secretBytes, cf: cf, st: st, seal: seal, lim: newLimiter()}
+	m.oidc = newOIDCManager(m)
+	return m, nil
 }
 
 // ssoIdentity returns the identity from a valid, signed Cloudflare Access token.
@@ -82,121 +109,163 @@ func (m *Manager) ssoIdentity(r *http.Request) string {
 	return id
 }
 
-func (m *Manager) Status(r *http.Request) Status {
-	team := ""
-	if m.cf != nil {
-		team = m.cf.TeamDomain()
-	}
-	ssoEmail := m.ssoIdentity(r)
-	enabled := m.PinEnabled()
-	if !enabled || ssoEmail != "" {
-		return Status{
-			PinEnabled:    enabled,
-			Authenticated: true,
-			SSOEmail:      ssoEmail,
-			SSOTeam:       team,
-		}
-	}
-	return Status{
-		PinEnabled:    true,
-		Authenticated: m.validSessionCookie(r),
-		SSOTeam:       team,
-	}
+func (m *Manager) legacyPinHash() string {
+	h, _ := db.GetKV(m.conn, legacyPinHashKey)
+	return h
 }
 
-func (m *Manager) VerifyPIN(pin string) bool {
-	stored, err := db.GetKV(m.conn, pinHashKey)
-	if err != nil || stored == "" {
-		return false
-	}
-	parts := strings.SplitN(stored, ":", 2)
+// checkLegacyPIN verifies the pre-accounts PIN (salt:sha256 format).
+func (m *Manager) checkLegacyPIN(pin string) bool {
+	parts := strings.SplitN(m.legacyPinHash(), ":", 2)
 	if len(parts) != 2 {
 		return false
 	}
-	computed := hashWithSalt(parts[0], pin)
-	return subtle.ConstantTimeCompare([]byte(computed), []byte(parts[1])) == 1
+	sum := sha256.Sum256([]byte(parts[0] + ":" + pin))
+	return subtle.ConstantTimeCompare([]byte(hex.EncodeToString(sum[:])), []byte(parts[1])) == 1
 }
 
-func (m *Manager) SetPIN(newPIN string) error {
-	trimmed := strings.TrimSpace(newPIN)
-	if trimmed == "" {
-		return db.SetKV(m.conn, pinHashKey, "")
+// current resolves the session and user of a request (nil when signed out).
+func (m *Manager) current(r *http.Request) (*session, *User) {
+	c, err := r.Cookie(sessionCookie)
+	if err != nil {
+		return nil, nil
 	}
-	saltBytes := make([]byte, 16)
-	if _, err := rand.Read(saltBytes); err != nil {
-		return err
+	sess, err := m.st.sessionByToken(c.Value)
+	if err != nil {
+		return nil, nil
 	}
-	salt := hex.EncodeToString(saltBytes)
-	digest := hashWithSalt(salt, trimmed)
-	return db.SetKV(m.conn, pinHashKey, salt+":"+digest)
+	u, err := m.st.userByID(sess.UserID)
+	if err != nil || u.Disabled {
+		return nil, nil
+	}
+	return sess, u
 }
 
-func (m *Manager) IssueSessionCookie(w http.ResponseWriter, r *http.Request) {
-	exp := time.Now().Add(sessionTTL).Unix()
-	payload := strconv.FormatInt(exp, 10)
-	sig := m.sign(payload)
-
-	isHTTPS := r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
-	http.SetCookie(w, &http.Cookie{
-		Name:     cookieName,
-		Value:    payload + "." + sig,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   isHTTPS,
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   int(sessionTTL.Seconds()),
-	})
+func (m *Manager) Status(r *http.Request) Status {
+	st := Status{}
+	if m.cf != nil {
+		st.SSOTeam = m.cf.TeamDomain()
+	}
+	n, _ := m.st.countUsers()
+	st.Setup = n == 0
+	if st.Setup {
+		st.SetupNeedsPin = m.legacyPinHash() != ""
+	}
+	st.SSOEmail = m.ssoIdentity(r)
+	sess, u := m.current(r)
+	if u != nil {
+		st.User = u
+		st.PinEnabled = u.PinEnabled
+		st.Locked = u.PinEnabled && !m.unlocked(r, sess.ID)
+	}
+	st.SignedIn = u != nil || st.SSOEmail != ""
+	st.Authenticated = (u != nil && !st.Locked) || st.SSOEmail != ""
+	return st
 }
 
-func (m *Manager) ClearSessionCookie(w http.ResponseWriter) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     cookieName,
-		Value:    "",
-		Path:     "/",
-		HttpOnly: true,
-		MaxAge:   -1,
-	})
+// ---- request context ----
+
+type ctxKey struct{}
+
+type identity struct {
+	user *User    // nil for a Cloudflare Access identity without an account
+	sess *session // nil for Cloudflare Access
 }
 
+func identityFrom(r *http.Request) identity {
+	id, _ := r.Context().Value(ctxKey{}).(identity)
+	return id
+}
+
+// Protect lets a request through when it is signed in and unlocked (or carries
+// a valid Cloudflare Access token).
 func (m *Manager) Protect(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !m.Status(r).Authenticated {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusUnauthorized)
-			_, _ = w.Write([]byte(`{"error":"authentication required"}`))
+		sess, u := m.current(r)
+		ok := u != nil && (!u.PinEnabled || m.unlocked(r, sess.ID))
+		if !ok && m.ssoIdentity(r) == "" {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "authentication required"})
+			return
+		}
+		if !ok {
+			sess, u = nil, nil
+		} else {
+			m.st.touchSession(sess.ID)
+		}
+		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, identity{user: u, sess: sess})))
+	}
+}
+
+// Admin is Protect for administrator-only endpoints. A Cloudflare Access
+// identity counts as an administrator, as it always had full access.
+func (m *Manager) Admin(next http.HandlerFunc) http.HandlerFunc {
+	return m.Protect(func(w http.ResponseWriter, r *http.Request) {
+		if u := identityFrom(r).user; u != nil && u.Role != RoleAdmin {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "administrator only"})
 			return
 		}
 		next(w, r)
-	}
+	})
 }
 
-func (m *Manager) validSessionCookie(r *http.Request) bool {
-	c, err := r.Cookie(cookieName)
-	if err != nil || c.Value == "" {
-		return false
+// ---- cookies ----
+
+func isHTTPS(r *http.Request) bool {
+	return r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+}
+
+func (m *Manager) setCookie(w http.ResponseWriter, r *http.Request, name, value string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{
+		Name: name, Value: value, Path: "/", HttpOnly: true, Secure: isHTTPS(r),
+		SameSite: http.SameSiteLaxMode, MaxAge: maxAge,
+	})
+}
+
+func (m *Manager) clearCookies(w http.ResponseWriter, r *http.Request) {
+	m.setCookie(w, r, sessionCookie, "", -1)
+	m.setCookie(w, r, unlockCookie, "", -1)
+}
+
+// startSession signs the user in on this browser. The PIN is not asked right
+// after a password or SSO sign-in.
+func (m *Manager) startSession(w http.ResponseWriter, r *http.Request, u *User, remember bool) error {
+	ttl, maxAge := sessionTTL, 0 // 0 = browser-session cookie
+	if remember {
+		ttl, maxAge = rememberTTL, int(rememberTTL.Seconds())
 	}
-	parts := strings.SplitN(c.Value, ".", 2)
-	if len(parts) != 2 {
-		return false
-	}
-	expected := m.sign(parts[0])
-	if subtle.ConstantTimeCompare([]byte(parts[1]), []byte(expected)) != 1 {
-		return false
-	}
-	exp, err := strconv.ParseInt(parts[0], 10, 64)
+	tok, sess, err := m.st.createSession(u.ID, remember, ttl, r.UserAgent(), strings.TrimPrefix(clientIP(r), "ip:"))
 	if err != nil {
-		return false
+		return err
 	}
-	return time.Now().Unix() < exp
+	_ = m.st.set(u.ID, "last_login", time.Now().Unix())
+	m.setCookie(w, r, sessionCookie, tok, maxAge)
+	m.setUnlock(w, r, sess.ID)
+	return nil
 }
 
-func (m *Manager) sign(payload string) string {
+func (m *Manager) unlockSig(sessID string, exp int64) string {
 	mac := hmac.New(sha256.New, m.secret)
-	_, _ = mac.Write([]byte(payload))
+	fmt.Fprintf(mac, "unlock|%s|%d", sessID, exp)
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
-func hashWithSalt(salt, pin string) string {
-	sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%s", salt, pin)))
-	return hex.EncodeToString(sum[:])
+func (m *Manager) setUnlock(w http.ResponseWriter, r *http.Request, sessID string) {
+	exp := time.Now().Add(unlockTTL).Unix()
+	m.setCookie(w, r, unlockCookie, strconv.FormatInt(exp, 10)+"."+m.unlockSig(sessID, exp), 0)
+}
+
+func (m *Manager) unlocked(r *http.Request, sessID string) bool {
+	c, err := r.Cookie(unlockCookie)
+	if err != nil {
+		return false
+	}
+	expStr, sig, ok := strings.Cut(c.Value, ".")
+	if !ok {
+		return false
+	}
+	exp, err := strconv.ParseInt(expStr, 10, 64)
+	if err != nil || time.Now().Unix() >= exp {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(sig), []byte(m.unlockSig(sessID, exp))) == 1
 }

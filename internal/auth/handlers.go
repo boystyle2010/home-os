@@ -1,0 +1,661 @@
+package auth
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"math"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/boystyle2010/home-os/internal/db"
+)
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func readJSON(r *http.Request, v any) error {
+	return json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(v)
+}
+
+// fail answers with a machine-readable error code the UI translates.
+func fail(w http.ResponseWriter, code int, errCode string) {
+	writeJSON(w, code, map[string]string{"error": errCode})
+}
+
+func tooMany(w http.ResponseWriter, wait time.Duration) {
+	secs := int(math.Ceil(wait.Seconds()))
+	w.Header().Set("Retry-After", strconv.Itoa(secs))
+	writeJSON(w, http.StatusTooManyRequests, map[string]any{"error": "too_many_attempts", "retryAfter": secs})
+}
+
+// statusPayload is /api/auth/status: auth state, the public SSO button and the
+// lock screen look, so a device that never signed in draws the right screen.
+func (m *Manager) statusPayload(r *http.Request) any {
+	return struct {
+		Status
+		OIDC oidcPublic  `json:"oidc"`
+		Look db.LockLook `json:"look"`
+	}{m.Status(r), m.oidc.public(), db.GetLockLook(m.conn)}
+}
+
+// Register mounts the sign-in, account and user-management API.
+func (m *Manager) Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/auth/status", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, m.statusPayload(r))
+	})
+	mux.HandleFunc("POST /api/auth/setup", m.handleSetup)
+	mux.HandleFunc("POST /api/auth/login", m.handleLogin)
+	mux.HandleFunc("POST /api/auth/pin", m.handlePin)
+	mux.HandleFunc("POST /api/auth/logout", func(w http.ResponseWriter, r *http.Request) {
+		if sess, _ := m.current(r); sess != nil {
+			_ = m.st.deleteSession(sess.ID)
+		}
+		m.clearCookies(w, r)
+		writeJSON(w, http.StatusOK, m.statusPayload(r))
+	})
+	// Lock: forget the PIN unlock on this browser (the password session stays).
+	mux.HandleFunc("POST /api/auth/lock", func(w http.ResponseWriter, r *http.Request) {
+		m.setCookie(w, r, unlockCookie, "", -1)
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+
+	// Your own account
+	mux.HandleFunc("GET /api/account", m.Protect(m.handleAccount))
+	mux.HandleFunc("PUT /api/account/password", m.Protect(m.handleChangePassword))
+	mux.HandleFunc("PUT /api/account/pin", m.Protect(m.handleSetPin))
+	mux.HandleFunc("POST /api/account/totp/setup", m.Protect(m.handleTOTPSetup))
+	mux.HandleFunc("POST /api/account/totp/enable", m.Protect(m.handleTOTPEnable))
+	mux.HandleFunc("POST /api/account/totp/disable", m.Protect(m.handleTOTPDisable))
+	mux.HandleFunc("POST /api/account/totp/backup-codes", m.Protect(m.handleBackupCodes))
+	mux.HandleFunc("POST /api/account/signout-others", m.Protect(func(w http.ResponseWriter, r *http.Request) {
+		id := identityFrom(r)
+		if id.user == nil {
+			fail(w, http.StatusBadRequest, "no_account")
+			return
+		}
+		_ = m.st.deleteUserSessions(id.user.ID, id.sess.ID)
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	}))
+
+	// Administrators: accounts
+	mux.HandleFunc("GET /api/users", m.Admin(m.handleListUsers))
+	mux.HandleFunc("POST /api/users", m.Admin(m.handleCreateUser))
+	mux.HandleFunc("PUT /api/users/{id}", m.Admin(m.handleUpdateUser))
+	mux.HandleFunc("DELETE /api/users/{id}", m.Admin(m.handleDeleteUser))
+
+	m.oidc.register(mux)
+}
+
+// ---- first account ----
+
+func (m *Manager) handleSetup(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+		Confirm  string `json:"confirm"`
+		Pin      string `json:"pin"` // the old Home OS PIN, when one was set
+	}
+	if err := readJSON(r, &body); err != nil {
+		fail(w, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	if n, _ := m.st.countUsers(); n > 0 {
+		fail(w, http.StatusConflict, "already_set_up")
+		return
+	}
+	ip := clientIP(r)
+	if wait := m.lim.wait(ip); wait > 0 {
+		tooMany(w, wait)
+		return
+	}
+	legacy := m.legacyPinHash() != ""
+	if legacy && !m.checkLegacyPIN(body.Pin) {
+		m.lim.fail(ip)
+		fail(w, http.StatusUnauthorized, "wrong_old_pin")
+		return
+	}
+	name := strings.TrimSpace(body.Username)
+	switch {
+	case !validUsername(name):
+		fail(w, http.StatusBadRequest, "invalid_username")
+		return
+	case !validPassword(body.Password):
+		fail(w, http.StatusBadRequest, "weak_password")
+		return
+	case body.Password != body.Confirm:
+		fail(w, http.StatusBadRequest, "password_mismatch")
+		return
+	}
+	hash, err := hashSecret(body.Password)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "server_error")
+		return
+	}
+	u, err := m.st.createUser(name, hash, RoleAdmin, "", "")
+	if err != nil {
+		if n, _ := m.st.countUsers(); n > 0 {
+			fail(w, http.StatusConflict, "already_set_up")
+			return
+		}
+		fail(w, http.StatusInternalServerError, "server_error")
+		return
+	}
+	// The old PIN becomes the administrator's quick-unlock PIN, now hashed with PBKDF2.
+	if legacy {
+		if h, err := hashSecret(body.Pin); err == nil {
+			_ = m.st.set(u.ID, "pin_hash", h)
+		}
+		_ = db.SetKV(m.conn, legacyPinHashKey, "")
+	}
+	m.lim.reset(ip)
+	if err := m.startSession(w, r, u, true); err != nil {
+		fail(w, http.StatusInternalServerError, "server_error")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// ---- sign in ----
+
+func (m *Manager) handleLogin(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+		Remember bool   `json:"remember"`
+		OTP      string `json:"otp"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		fail(w, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	if n, _ := m.st.countUsers(); n == 0 {
+		fail(w, http.StatusConflict, "no_account_yet")
+		return
+	}
+	ip, uk := clientIP(r), userKey(body.Username)
+	if wait := m.lim.wait(ip, uk); wait > 0 {
+		tooMany(w, wait)
+		return
+	}
+	u, err := m.st.userByName(body.Username)
+	stored := ""
+	if err == nil {
+		stored = u.passwordHash
+	}
+	// Always one hash (dummy for unknown users or SSO-only accounts): same timing.
+	if !checkSecret(stored, body.Password) || u == nil {
+		m.lim.fail(ip, uk)
+		fail(w, http.StatusUnauthorized, "invalid_credentials")
+		return
+	}
+	if u.Disabled {
+		fail(w, http.StatusForbidden, "account_disabled")
+		return
+	}
+	if u.TOTPEnabled {
+		if strings.TrimSpace(body.OTP) == "" {
+			writeJSON(w, http.StatusOK, map[string]bool{"otpRequired": true})
+			return
+		}
+		if !m.checkSecondFactor(u, body.OTP) {
+			m.lim.fail(ip, uk)
+			fail(w, http.StatusUnauthorized, "invalid_otp")
+			return
+		}
+	}
+	m.lim.reset(ip, uk)
+	if err := m.startSession(w, r, u, body.Remember); err != nil {
+		fail(w, http.StatusInternalServerError, "server_error")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// checkSecondFactor accepts a TOTP code (not reused) or a one-time backup code.
+func (m *Manager) checkSecondFactor(u *User, code string) bool {
+	secret, err := m.seal.open(u.totpSecret)
+	if err == nil && secret != "" {
+		if counter, ok := verifyTOTP(secret, code, u.totpLast, time.Now()); ok {
+			_ = m.st.set(u.ID, "totp_last", counter)
+			return true
+		}
+	}
+	if rest, ok := useBackupCode(u.backupCodes, code); ok {
+		_ = m.st.set(u.ID, "backup_codes", rest)
+		return true
+	}
+	return false
+}
+
+// ---- PIN unlock ----
+
+func (m *Manager) handlePin(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Pin string `json:"pin"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		fail(w, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	sess, u := m.current(r)
+	if u == nil {
+		fail(w, http.StatusUnauthorized, "signed_out")
+		return
+	}
+	if !u.PinEnabled {
+		m.setUnlock(w, r, sess.ID)
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		return
+	}
+	key := "pin:" + sess.ID
+	if wait := m.lim.wait(key); wait > 0 {
+		tooMany(w, wait)
+		return
+	}
+	if !checkSecret(u.pinHash, body.Pin) {
+		n := sess.PinFailures + 1
+		if n >= maxPinFailures {
+			// Too many wrong PINs: this device must sign in with the password again.
+			_ = m.st.deleteSession(sess.ID)
+			m.clearCookies(w, r)
+			fail(w, http.StatusUnauthorized, "pin_locked_out")
+			return
+		}
+		_ = m.st.setPinFailures(sess.ID, n)
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "wrong_pin", "attemptsLeft": maxPinFailures - n})
+		return
+	}
+	_ = m.st.setPinFailures(sess.ID, 0)
+	m.lim.reset(key)
+	m.setUnlock(w, r, sess.ID)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// ---- your account ----
+
+// me returns the signed-in account, or answers 400 for a Cloudflare Access
+// identity without one.
+func (m *Manager) me(w http.ResponseWriter, r *http.Request) (*User, *session) {
+	id := identityFrom(r)
+	if id.user == nil {
+		fail(w, http.StatusBadRequest, "no_account")
+		return nil, nil
+	}
+	u, err := m.st.userByID(id.user.ID) // fresh copy
+	if err != nil {
+		fail(w, http.StatusNotFound, "not_found")
+		return nil, nil
+	}
+	return u, id.sess
+}
+
+// confirmPassword checks the current password before a security change. Accounts
+// made by SSO without a password are trusted by their fresh SSO session.
+func (m *Manager) confirmPassword(w http.ResponseWriter, r *http.Request, u *User, password string) bool {
+	if !u.HasPassword {
+		return true
+	}
+	key := "confirm:" + strconv.FormatInt(u.ID, 10)
+	if wait := m.lim.wait(key); wait > 0 {
+		tooMany(w, wait)
+		return false
+	}
+	if !checkSecret(u.passwordHash, password) {
+		m.lim.fail(key)
+		fail(w, http.StatusUnauthorized, "wrong_password")
+		return false
+	}
+	m.lim.reset(key)
+	return true
+}
+
+func (m *Manager) handleAccount(w http.ResponseWriter, r *http.Request) {
+	u, _ := m.me(w, r)
+	if u == nil {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"user": u, "backupCodesLeft": backupCount(u.backupCodes)})
+}
+
+func (m *Manager) handleChangePassword(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Current string `json:"current"`
+		New     string `json:"new"`
+		Confirm string `json:"confirm"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		fail(w, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	u, sess := m.me(w, r)
+	if u == nil {
+		return
+	}
+	if !validPassword(body.New) {
+		fail(w, http.StatusBadRequest, "weak_password")
+		return
+	}
+	if body.New != body.Confirm {
+		fail(w, http.StatusBadRequest, "password_mismatch")
+		return
+	}
+	if !m.confirmPassword(w, r, u, body.Current) {
+		return
+	}
+	hash, err := hashSecret(body.New)
+	if err != nil || m.st.set(u.ID, "password_hash", hash) != nil {
+		fail(w, http.StatusInternalServerError, "server_error")
+		return
+	}
+	_ = m.st.deleteUserSessions(u.ID, sess.ID) // sign out your other devices
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (m *Manager) handleSetPin(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Password string `json:"password"`
+		Pin      string `json:"pin"` // "" turns the PIN off
+	}
+	if err := readJSON(r, &body); err != nil {
+		fail(w, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	u, sess := m.me(w, r)
+	if u == nil {
+		return
+	}
+	if body.Pin != "" && !validPIN(body.Pin) {
+		fail(w, http.StatusBadRequest, "invalid_pin")
+		return
+	}
+	if !m.confirmPassword(w, r, u, body.Password) {
+		return
+	}
+	hash := ""
+	if body.Pin != "" {
+		var err error
+		if hash, err = hashSecret(body.Pin); err != nil {
+			fail(w, http.StatusInternalServerError, "server_error")
+			return
+		}
+	}
+	if err := m.st.set(u.ID, "pin_hash", hash); err != nil {
+		fail(w, http.StatusInternalServerError, "server_error")
+		return
+	}
+	m.setUnlock(w, r, sess.ID) // you just proved who you are: stay unlocked here
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true, "pinEnabled": hash != ""})
+}
+
+func (m *Manager) handleTOTPSetup(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Password string `json:"password"`
+	}
+	_ = readJSON(r, &body)
+	u, _ := m.me(w, r)
+	if u == nil || !m.confirmPassword(w, r, u, body.Password) {
+		return
+	}
+	secret, err := newTOTPSecret()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "server_error")
+		return
+	}
+	sealed, err := m.seal.seal(secret)
+	if err != nil || m.st.set(u.ID, "totp_pending", sealed) != nil {
+		fail(w, http.StatusInternalServerError, "server_error")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"secret": secret, "uri": totpURI(secret, u.Username)})
+}
+
+func (m *Manager) handleTOTPEnable(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Code string `json:"code"`
+	}
+	_ = readJSON(r, &body)
+	u, _ := m.me(w, r)
+	if u == nil {
+		return
+	}
+	secret, err := m.seal.open(u.totpPending)
+	if err != nil || secret == "" {
+		fail(w, http.StatusBadRequest, "setup_first")
+		return
+	}
+	key := "totp:" + strconv.FormatInt(u.ID, 10)
+	if wait := m.lim.wait(key); wait > 0 {
+		tooMany(w, wait)
+		return
+	}
+	counter, ok := verifyTOTP(secret, body.Code, 0, time.Now())
+	if !ok {
+		m.lim.fail(key)
+		fail(w, http.StatusUnauthorized, "invalid_otp")
+		return
+	}
+	codes, stored, err := newBackupCodes()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "server_error")
+		return
+	}
+	for col, v := range map[string]any{"totp_secret": u.totpPending, "totp_pending": "", "totp_enabled": 1, "totp_last": counter, "backup_codes": stored} {
+		if m.st.set(u.ID, col, v) != nil {
+			fail(w, http.StatusInternalServerError, "server_error")
+			return
+		}
+	}
+	m.lim.reset(key)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "backupCodes": codes})
+}
+
+func (m *Manager) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Password string `json:"password"`
+		Code     string `json:"code"`
+	}
+	_ = readJSON(r, &body)
+	u, _ := m.me(w, r)
+	if u == nil || !m.confirmPassword(w, r, u, body.Password) {
+		return
+	}
+	if u.TOTPEnabled && !m.checkSecondFactor(u, body.Code) {
+		fail(w, http.StatusUnauthorized, "invalid_otp")
+		return
+	}
+	for col, v := range map[string]any{"totp_secret": "", "totp_pending": "", "totp_enabled": 0, "totp_last": 0, "backup_codes": ""} {
+		_ = m.st.set(u.ID, col, v)
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (m *Manager) handleBackupCodes(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Password string `json:"password"`
+	}
+	_ = readJSON(r, &body)
+	u, _ := m.me(w, r)
+	if u == nil || !m.confirmPassword(w, r, u, body.Password) {
+		return
+	}
+	if !u.TOTPEnabled {
+		fail(w, http.StatusBadRequest, "totp_off")
+		return
+	}
+	codes, stored, err := newBackupCodes()
+	if err != nil || m.st.set(u.ID, "backup_codes", stored) != nil {
+		fail(w, http.StatusInternalServerError, "server_error")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"backupCodes": codes})
+}
+
+// ---- administrators: accounts ----
+
+func (m *Manager) handleListUsers(w http.ResponseWriter, r *http.Request) {
+	users, err := m.st.listUsers()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "server_error")
+		return
+	}
+	if users == nil {
+		users = []*User{}
+	}
+	writeJSON(w, http.StatusOK, users)
+}
+
+func (m *Manager) handleCreateUser(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+		Role     string `json:"role"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		fail(w, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	name := strings.TrimSpace(body.Username)
+	if !validUsername(name) {
+		fail(w, http.StatusBadRequest, "invalid_username")
+		return
+	}
+	if !validPassword(body.Password) {
+		fail(w, http.StatusBadRequest, "weak_password")
+		return
+	}
+	if body.Role != RoleAdmin {
+		body.Role = RoleUser
+	}
+	hash, err := hashSecret(body.Password)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "server_error")
+		return
+	}
+	u, err := m.st.createUser(name, hash, body.Role, "", "")
+	if errors.Is(err, errUsernameTaken) {
+		fail(w, http.StatusConflict, "username_taken")
+		return
+	}
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "server_error")
+		return
+	}
+	writeJSON(w, http.StatusOK, u)
+}
+
+func (m *Manager) targetUser(w http.ResponseWriter, r *http.Request) *User {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		fail(w, http.StatusBadRequest, "invalid_request")
+		return nil
+	}
+	u, err := m.st.userByID(id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "not_found")
+		return nil
+	}
+	return u
+}
+
+// wouldRemoveLastAdmin: true when u is the only enabled administrator.
+func (m *Manager) wouldRemoveLastAdmin(u *User) bool {
+	if u.Role != RoleAdmin || u.Disabled {
+		return false
+	}
+	n, _ := m.st.countAdmins()
+	return n <= 1
+}
+
+func (m *Manager) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Role      *string `json:"role"`
+		Disabled  *bool   `json:"disabled"`
+		Password  *string `json:"password"`  // set a new password (signs the user out everywhere)
+		ResetTOTP bool    `json:"resetTotp"` // turn off 2FA for a user who lost the phone
+		ResetPin  bool    `json:"resetPin"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		fail(w, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	u := m.targetUser(w, r)
+	if u == nil {
+		return
+	}
+	self := identityFrom(r).user
+	isSelf := self != nil && self.ID == u.ID
+	if body.Role != nil && *body.Role != u.Role {
+		if *body.Role != RoleAdmin && *body.Role != RoleUser {
+			fail(w, http.StatusBadRequest, "invalid_role")
+			return
+		}
+		if *body.Role == RoleUser && m.wouldRemoveLastAdmin(u) {
+			fail(w, http.StatusConflict, "last_admin")
+			return
+		}
+		_ = m.st.set(u.ID, "role", *body.Role)
+	}
+	if body.Disabled != nil && *body.Disabled != u.Disabled {
+		if *body.Disabled && (isSelf || m.wouldRemoveLastAdmin(u)) {
+			fail(w, http.StatusConflict, "last_admin")
+			return
+		}
+		_ = m.st.set(u.ID, "disabled", *body.Disabled)
+		if *body.Disabled {
+			_ = m.st.deleteUserSessions(u.ID, "")
+		}
+	}
+	if body.Password != nil {
+		if !validPassword(*body.Password) {
+			fail(w, http.StatusBadRequest, "weak_password")
+			return
+		}
+		hash, err := hashSecret(*body.Password)
+		if err != nil || m.st.set(u.ID, "password_hash", hash) != nil {
+			fail(w, http.StatusInternalServerError, "server_error")
+			return
+		}
+		keep := ""
+		if isSelf {
+			keep = identityFrom(r).sess.ID
+		}
+		_ = m.st.deleteUserSessions(u.ID, keep)
+	}
+	if body.ResetTOTP {
+		for col, v := range map[string]any{"totp_secret": "", "totp_pending": "", "totp_enabled": 0, "totp_last": 0, "backup_codes": ""} {
+			_ = m.st.set(u.ID, col, v)
+		}
+	}
+	if body.ResetPin {
+		_ = m.st.set(u.ID, "pin_hash", "")
+	}
+	fresh, _ := m.st.userByID(u.ID)
+	writeJSON(w, http.StatusOK, fresh)
+}
+
+func (m *Manager) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
+	u := m.targetUser(w, r)
+	if u == nil {
+		return
+	}
+	if self := identityFrom(r).user; self != nil && self.ID == u.ID {
+		fail(w, http.StatusConflict, "cannot_delete_self")
+		return
+	}
+	if m.wouldRemoveLastAdmin(u) {
+		fail(w, http.StatusConflict, "last_admin")
+		return
+	}
+	if err := m.st.deleteUser(u.ID); err != nil {
+		fail(w, http.StatusInternalServerError, "server_error")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}

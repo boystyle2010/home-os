@@ -50,7 +50,7 @@ func main() {
 		}
 		log.Printf("Cloudflare Access sign-in enabled for %s, %s", cfAccess.TeamDomain(), aud)
 	}
-	authMgr, err := auth.NewManager(database, cfAccess)
+	authMgr, err := auth.NewManager(database, cfAccess, cfg.DataDir)
 	if err != nil {
 		log.Fatalf("auth init failed: %v", err)
 	}
@@ -142,58 +142,8 @@ func main() {
 		})
 	})
 
-	mux.HandleFunc("GET /api/auth/status", func(w http.ResponseWriter, r *http.Request) {
-		// Look carries the lock screen's style, language and accent, so a device
-		// that has never signed in still draws the lock screen the owner chose.
-		writeJSON(w, http.StatusOK, struct {
-			auth.Status
-			Look db.LockLook `json:"look"`
-		}{authMgr.Status(r), db.GetLockLook(database)})
-	})
-
-	mux.HandleFunc("POST /api/auth/login", func(w http.ResponseWriter, r *http.Request) {
-		var body struct {
-			PIN string `json:"pin"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			writeError(w, http.StatusBadRequest, "invalid json")
-			return
-		}
-		if !authMgr.VerifyPIN(body.PIN) {
-			writeError(w, http.StatusUnauthorized, "invalid pin")
-			return
-		}
-		authMgr.IssueSessionCookie(w, r)
-		writeJSON(w, http.StatusOK, authMgr.Status(r))
-	})
-
-	mux.HandleFunc("POST /api/auth/logout", func(w http.ResponseWriter, r *http.Request) {
-		authMgr.ClearSessionCookie(w)
-		writeJSON(w, http.StatusOK, map[string]string{"status": "locked"})
-	})
-
-	mux.HandleFunc("PUT /api/auth/pin", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
-		var body struct {
-			CurrentPIN string `json:"currentPin"`
-			NewPIN     string `json:"newPin"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			writeError(w, http.StatusBadRequest, "invalid json")
-			return
-		}
-		if authMgr.PinEnabled() && !authMgr.VerifyPIN(body.CurrentPIN) {
-			writeError(w, http.StatusUnauthorized, "current pin incorrect")
-			return
-		}
-		if err := authMgr.SetPIN(body.NewPIN); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		if strings.TrimSpace(body.NewPIN) != "" {
-			authMgr.IssueSessionCookie(w, r)
-		}
-		writeJSON(w, http.StatusOK, authMgr.Status(r))
-	}))
+	// Accounts: sign in, first-account setup, PIN unlock, 2FA, SSO, user management.
+	authMgr.Register(mux)
 
 	// 2. Smart Network Detection
 	mux.HandleFunc("GET /api/network", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
@@ -237,7 +187,7 @@ func main() {
 			"envLanIp": os.Getenv("HOMEOS_LAN_IP"),
 		})
 	}))
-	mux.HandleFunc("PUT /api/server/config", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("PUT /api/server/config", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			serverconf.Config
 			ClearAppManagerToken  bool `json:"clearAppManagerToken"`
@@ -825,7 +775,7 @@ func main() {
 	}))
 
 	// 5. Backup & Restore JSON
-	mux.HandleFunc("GET /api/backup/export", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/backup/export", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
 		payload, err := db.ExportBackup(database, config.Version)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
@@ -835,7 +785,7 @@ func main() {
 		writeJSON(w, http.StatusOK, payload)
 	}))
 
-	mux.HandleFunc("POST /api/backup/import", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/backup/import", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
 		var payload db.BackupPayload
 		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid backup json")

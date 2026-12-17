@@ -1,0 +1,277 @@
+package auth
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/base64"
+	"encoding/hex"
+	"errors"
+	"regexp"
+	"strings"
+	"time"
+)
+
+const schema = `
+CREATE TABLE IF NOT EXISTS users (
+	id            INTEGER PRIMARY KEY AUTOINCREMENT,
+	username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+	password_hash TEXT NOT NULL DEFAULT '',
+	role          TEXT NOT NULL DEFAULT 'user',
+	disabled      INTEGER NOT NULL DEFAULT 0,
+	pin_hash      TEXT NOT NULL DEFAULT '',
+	totp_secret   TEXT NOT NULL DEFAULT '',
+	totp_pending  TEXT NOT NULL DEFAULT '',
+	totp_enabled  INTEGER NOT NULL DEFAULT 0,
+	totp_last     INTEGER NOT NULL DEFAULT 0,
+	backup_codes  TEXT NOT NULL DEFAULT '',
+	oidc_subject  TEXT NOT NULL DEFAULT '',
+	email         TEXT NOT NULL DEFAULT '',
+	created_at    INTEGER NOT NULL DEFAULT 0,
+	last_login    INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS sessions (
+	id           TEXT PRIMARY KEY,
+	user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	remember     INTEGER NOT NULL DEFAULT 0,
+	created_at   INTEGER NOT NULL,
+	expires_at   INTEGER NOT NULL,
+	last_seen    INTEGER NOT NULL DEFAULT 0,
+	pin_failures INTEGER NOT NULL DEFAULT 0,
+	user_agent   TEXT NOT NULL DEFAULT '',
+	ip           TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+`
+
+const (
+	RoleAdmin = "admin"
+	RoleUser  = "user"
+)
+
+// User is an account. Secrets never leave the package.
+type User struct {
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	Role        string `json:"role"`
+	Disabled    bool   `json:"disabled"`
+	PinEnabled  bool   `json:"pinEnabled"`
+	TOTPEnabled bool   `json:"totpEnabled"`
+	HasPassword bool   `json:"hasPassword"`
+	SSO         bool   `json:"sso"`
+	Email       string `json:"email,omitempty"`
+	CreatedAt   int64  `json:"createdAt"`
+	LastLogin   int64  `json:"lastLogin"`
+
+	passwordHash string
+	pinHash      string
+	totpSecret   string
+	totpPending  string
+	totpLast     int64
+	backupCodes  string
+	oidcSubject  string
+}
+
+var (
+	errNotFound   = errors.New("not found")
+	usernameRE    = regexp.MustCompile(`^[A-Za-z0-9._@-]{3,32}$`)
+	pinRE         = regexp.MustCompile(`^[0-9]{4,6}$`)
+	minPasswordLn = 8
+)
+
+func validUsername(u string) bool { return usernameRE.MatchString(u) }
+func validPIN(p string) bool      { return pinRE.MatchString(p) }
+func validPassword(p string) bool { return len(p) >= minPasswordLn && len(p) <= 256 }
+
+const userCols = `id, username, password_hash, role, disabled, pin_hash, totp_secret, totp_pending,
+	totp_enabled, totp_last, backup_codes, oidc_subject, email, created_at, last_login`
+
+func scanUser(row interface{ Scan(...any) error }) (*User, error) {
+	u := &User{}
+	var disabled, totp int
+	err := row.Scan(&u.ID, &u.Username, &u.passwordHash, &u.Role, &disabled, &u.pinHash, &u.totpSecret,
+		&u.totpPending, &totp, &u.totpLast, &u.backupCodes, &u.oidcSubject, &u.Email, &u.CreatedAt, &u.LastLogin)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, errNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	u.Disabled = disabled != 0
+	u.TOTPEnabled = totp != 0
+	u.PinEnabled = u.pinHash != ""
+	u.HasPassword = u.passwordHash != ""
+	u.SSO = u.oidcSubject != ""
+	return u, nil
+}
+
+type store struct{ db *sql.DB }
+
+func (s *store) init() error {
+	_, err := s.db.Exec(schema)
+	return err
+}
+
+func (s *store) countUsers() (int, error) {
+	var n int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM users`).Scan(&n)
+	return n, err
+}
+
+func (s *store) countAdmins() (int, error) {
+	var n int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM users WHERE role = 'admin' AND disabled = 0`).Scan(&n)
+	return n, err
+}
+
+func (s *store) userByID(id int64) (*User, error) {
+	return scanUser(s.db.QueryRow(`SELECT `+userCols+` FROM users WHERE id = ?`, id))
+}
+
+func (s *store) userByName(name string) (*User, error) {
+	return scanUser(s.db.QueryRow(`SELECT `+userCols+` FROM users WHERE username = ?`, strings.TrimSpace(name)))
+}
+
+func (s *store) userByOIDC(subject string) (*User, error) {
+	if subject == "" {
+		return nil, errNotFound
+	}
+	return scanUser(s.db.QueryRow(`SELECT `+userCols+` FROM users WHERE oidc_subject = ?`, subject))
+}
+
+// userByEmailOrName finds an account whose email or username is email (any case).
+func (s *store) userByEmailOrName(email string) (*User, error) {
+	return scanUser(s.db.QueryRow(`SELECT `+userCols+` FROM users WHERE email = ? COLLATE NOCASE OR username = ? ORDER BY id LIMIT 1`, email, email))
+}
+
+func (s *store) listUsers() ([]*User, error) {
+	rows, err := s.db.Query(`SELECT ` + userCols + ` FROM users ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*User
+	for rows.Next() {
+		u, err := scanUser(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+func (s *store) createUser(username, passwordHash, role, oidcSubject, email string) (*User, error) {
+	res, err := s.db.Exec(`INSERT INTO users (username, password_hash, role, oidc_subject, email, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		username, passwordHash, role, oidcSubject, email, time.Now().Unix())
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			return nil, errUsernameTaken
+		}
+		return nil, err
+	}
+	id, _ := res.LastInsertId()
+	return s.userByID(id)
+}
+
+var errUsernameTaken = errors.New("username taken")
+
+// set updates one column of a user. Column names are fixed strings from this package.
+func (s *store) set(id int64, column string, value any) error {
+	_, err := s.db.Exec(`UPDATE users SET `+column+` = ? WHERE id = ?`, value, id)
+	return err
+}
+
+func (s *store) deleteUser(id int64) error {
+	if _, err := s.db.Exec(`DELETE FROM sessions WHERE user_id = ?`, id); err != nil {
+		return err
+	}
+	_, err := s.db.Exec(`DELETE FROM users WHERE id = ?`, id)
+	return err
+}
+
+// ---- sessions ----
+
+type session struct {
+	ID          string
+	UserID      int64
+	Remember    bool
+	ExpiresAt   int64
+	PinFailures int
+}
+
+func tokenHash(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+func randomToken() (string, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(b), nil
+}
+
+// createSession stores a new session and returns the token for the cookie
+// (only its SHA-256 is stored, so a database copy cannot be replayed).
+func (s *store) createSession(userID int64, remember bool, ttl time.Duration, ua, ip string) (string, *session, error) {
+	tok, err := randomToken()
+	if err != nil {
+		return "", nil, err
+	}
+	now := time.Now()
+	sess := &session{ID: tokenHash(tok), UserID: userID, Remember: remember, ExpiresAt: now.Add(ttl).Unix()}
+	if len(ua) > 200 {
+		ua = ua[:200]
+	}
+	_, err = s.db.Exec(`INSERT INTO sessions (id, user_id, remember, created_at, expires_at, last_seen, user_agent, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		sess.ID, userID, remember, now.Unix(), sess.ExpiresAt, now.Unix(), ua, ip)
+	if err != nil {
+		return "", nil, err
+	}
+	_, _ = s.db.Exec(`DELETE FROM sessions WHERE expires_at < ?`, now.Unix())
+	return tok, sess, nil
+}
+
+func (s *store) sessionByToken(token string) (*session, error) {
+	if token == "" {
+		return nil, errNotFound
+	}
+	sess := &session{}
+	var remember int
+	err := s.db.QueryRow(`SELECT id, user_id, remember, expires_at, pin_failures FROM sessions WHERE id = ?`, tokenHash(token)).
+		Scan(&sess.ID, &sess.UserID, &remember, &sess.ExpiresAt, &sess.PinFailures)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, errNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if time.Now().Unix() >= sess.ExpiresAt {
+		_ = s.deleteSession(sess.ID)
+		return nil, errNotFound
+	}
+	sess.Remember = remember != 0
+	return sess, nil
+}
+
+func (s *store) deleteSession(id string) error {
+	_, err := s.db.Exec(`DELETE FROM sessions WHERE id = ?`, id)
+	return err
+}
+
+// deleteUserSessions signs a user out everywhere, except keepID ("" = all).
+func (s *store) deleteUserSessions(userID int64, keepID string) error {
+	_, err := s.db.Exec(`DELETE FROM sessions WHERE user_id = ? AND id != ?`, userID, keepID)
+	return err
+}
+
+func (s *store) setPinFailures(id string, n int) error {
+	_, err := s.db.Exec(`UPDATE sessions SET pin_failures = ? WHERE id = ?`, n, id)
+	return err
+}
+
+func (s *store) touchSession(id string) {
+	_, _ = s.db.Exec(`UPDATE sessions SET last_seen = ? WHERE id = ?`, time.Now().Unix(), id)
+}

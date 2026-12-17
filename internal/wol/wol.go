@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"net"
+	"strconv"
 	"strings"
 )
 
@@ -35,7 +36,7 @@ func Wake(mac, broadcast string) error {
 	var lastErr error
 	sent := 0
 	for _, port := range []int{9, 7} {
-		conn, err := net.Dial("udp4", fmt.Sprintf("%s:%d", broadcast, port))
+		conn, err := net.Dial("udp4", net.JoinHostPort(broadcast, strconv.Itoa(port)))
 		if err != nil {
 			lastErr = err
 			continue
