@@ -22,6 +22,7 @@ const (
 	sessionSecretKey = "auth_session_secret"
 	sessionCookie    = "homeos_session"
 	unlockCookie     = "homeos_unlock"
+	cfSkipCookie     = "homeos_cf_skip"    // set by sign-out: no Cloudflare Access auto sign-in on this browser
 	rememberTTL      = 30 * 24 * time.Hour // "keep me signed in for 30 days"
 	sessionTTL       = 24 * time.Hour      // without "remember": a browser-session cookie, at most a day
 	unlockTTL        = 12 * time.Hour      // after the PIN: until the browser closes, at most 12 h
@@ -38,12 +39,14 @@ type Status struct {
 	SignedIn bool `json:"signedIn"`
 	// Locked: signed in, but the account uses a PIN and this browser has not entered it.
 	Locked bool `json:"locked"`
-	// Authenticated: the API is open to this request (signed in and unlocked, or Cloudflare Access).
+	// Authenticated: the API is open to this request (signed in and unlocked).
 	Authenticated bool  `json:"authenticated"`
 	User          *User `json:"user,omitempty"`
 	// PinEnabled mirrors User.PinEnabled for older UI code.
-	PinEnabled bool   `json:"pinEnabled"`
-	SSOEmail   string `json:"ssoEmail,omitempty"`
+	PinEnabled bool `json:"pinEnabled"`
+	// SSOEmail: the signed Cloudflare Access identity of this request, if any. It
+	// signs in the account with the same email; on its own it opens nothing.
+	SSOEmail string `json:"ssoEmail,omitempty"`
 	// SSOTeam is the Cloudflare Access team domain Home OS trusts ("" = off).
 	SSOTeam string `json:"ssoTeam,omitempty"`
 }
@@ -158,8 +161,8 @@ func (m *Manager) Status(r *http.Request) Status {
 		st.PinEnabled = u.PinEnabled
 		st.Locked = u.PinEnabled && !m.unlocked(r, sess.ID)
 	}
-	st.SignedIn = u != nil || st.SSOEmail != ""
-	st.Authenticated = (u != nil && !st.Locked) || st.SSOEmail != ""
+	st.SignedIn = u != nil
+	st.Authenticated = u != nil && !st.Locked
 	return st
 }
 
@@ -177,30 +180,23 @@ func identityFrom(r *http.Request) identity {
 	return id
 }
 
-// Protect lets a request through when it is signed in and unlocked (or carries
-// a valid Cloudflare Access token).
+// Protect lets a request through when it is signed in and unlocked.
 func (m *Manager) Protect(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sess, u := m.current(r)
-		ok := u != nil && (!u.PinEnabled || m.unlocked(r, sess.ID))
-		if !ok && m.ssoIdentity(r) == "" {
+		if u == nil || (u.PinEnabled && !m.unlocked(r, sess.ID)) {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "authentication required"})
 			return
 		}
-		if !ok {
-			sess, u = nil, nil
-		} else {
-			m.st.touchSession(sess.ID)
-		}
+		m.st.touchSession(sess.ID)
 		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, identity{user: u, sess: sess})))
 	}
 }
 
-// Admin is Protect for administrator-only endpoints. A Cloudflare Access
-// identity counts as an administrator, as it always had full access.
+// Admin is Protect for administrator-only endpoints.
 func (m *Manager) Admin(next http.HandlerFunc) http.HandlerFunc {
 	return m.Protect(func(w http.ResponseWriter, r *http.Request) {
-		if u := identityFrom(r).user; u != nil && u.Role != RoleAdmin {
+		if u := identityFrom(r).user; u == nil || u.Role != RoleAdmin {
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "administrator only"})
 			return
 		}
@@ -240,7 +236,34 @@ func (m *Manager) startSession(w http.ResponseWriter, r *http.Request, u *User, 
 	_ = m.st.set(u.ID, "last_login", time.Now().Unix())
 	m.setCookie(w, r, sessionCookie, tok, maxAge)
 	m.setUnlock(w, r, sess.ID)
+	if _, err := r.Cookie(cfSkipCookie); err == nil {
+		m.setCookie(w, r, cfSkipCookie, "", -1)
+	}
 	return nil
+}
+
+// cfSignIn signs a browser without a session in as the account whose email (or
+// username) is its signed Cloudflare Access identity, unless the browser signed
+// out of Home OS. It returns that account, or nil.
+func (m *Manager) cfSignIn(w http.ResponseWriter, r *http.Request) *User {
+	if m.cf == nil {
+		return nil
+	}
+	if _, err := r.Cookie(cfSkipCookie); err == nil {
+		return nil
+	}
+	email := m.ssoIdentity(r)
+	if email == "" {
+		return nil
+	}
+	u, err := m.st.userByEmailOrName(email)
+	if err != nil || u.Disabled {
+		return nil
+	}
+	if m.startSession(w, r, u, false) != nil {
+		return nil
+	}
+	return u
 }
 
 func (m *Manager) unlockSig(sessID string, exp int64) string {

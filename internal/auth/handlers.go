@@ -37,18 +37,24 @@ func tooMany(w http.ResponseWriter, wait time.Duration) {
 
 // statusPayload is /api/auth/status: auth state, the public SSO button and the
 // lock screen look, so a device that never signed in draws the right screen.
-func (m *Manager) statusPayload(r *http.Request) any {
+func (m *Manager) statusPayload(st Status) any {
 	return struct {
 		Status
 		OIDC oidcPublic  `json:"oidc"`
 		Look db.LockLook `json:"look"`
-	}{m.Status(r), m.oidc.public(), db.GetLockLook(m.conn)}
+	}{st, m.oidc.public(), db.GetLockLook(m.conn)}
 }
 
 // Register mounts the sign-in, account and user-management API.
 func (m *Manager) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/auth/status", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, m.statusPayload(r))
+		st := m.Status(r)
+		if !st.SignedIn && !st.Setup {
+			if u := m.cfSignIn(w, r); u != nil {
+				st.SignedIn, st.Authenticated, st.Locked, st.User, st.PinEnabled = true, true, false, u, u.PinEnabled
+			}
+		}
+		writeJSON(w, http.StatusOK, m.statusPayload(st))
 	})
 	mux.HandleFunc("POST /api/auth/setup", m.handleSetup)
 	mux.HandleFunc("POST /api/auth/login", m.handleLogin)
@@ -58,7 +64,12 @@ func (m *Manager) Register(mux *http.ServeMux) {
 			_ = m.st.deleteSession(sess.ID)
 		}
 		m.clearCookies(w, r)
-		writeJSON(w, http.StatusOK, m.statusPayload(r))
+		if m.cf != nil { // stay signed out even though Cloudflare Access still vouches for this browser
+			m.setCookie(w, r, cfSkipCookie, "1", 0)
+		}
+		st := m.Status(r)
+		st.SignedIn, st.Authenticated, st.Locked, st.User, st.PinEnabled = false, false, false, nil, false
+		writeJSON(w, http.StatusOK, m.statusPayload(st))
 	})
 	// Lock: forget the PIN unlock on this browser (the password session stays).
 	mux.HandleFunc("POST /api/auth/lock", func(w http.ResponseWriter, r *http.Request) {
@@ -138,7 +149,8 @@ func (m *Manager) handleSetup(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "server_error")
 		return
 	}
-	u, err := m.st.createUser(name, hash, RoleAdmin, "", "")
+	// Created through Cloudflare Access: remember its email, so Access signs this account in later.
+	u, err := m.st.createUser(name, hash, RoleAdmin, "", m.ssoIdentity(r))
 	if err != nil {
 		if n, _ := m.st.countUsers(); n > 0 {
 			fail(w, http.StatusConflict, "already_set_up")

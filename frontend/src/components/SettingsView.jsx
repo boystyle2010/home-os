@@ -29,6 +29,7 @@ import {
   Palette,
   RotateCcw,
   ShieldCheck,
+  LogOut,
   Users,
   KeyRound,
   Upload,
@@ -275,8 +276,7 @@ export default function SettingsView({
     : 'bg-white/[0.05] border-white/[0.07] text-slate-100';
   const rowDivider = isLight ? 'divide-slate-900/8' : 'divide-white/8';
   const muted = isLight ? 'text-slate-500' : 'text-slate-400';
-  // Cloudflare Access identities (no account) keep full access, as before accounts existed.
-  const isAdmin = authStatus?.user ? authStatus.user.role === 'admin' : !!authStatus?.ssoEmail;
+  const isAdmin = authStatus?.user?.role === 'admin';
   const field = isLight
     ? 'bg-slate-900/[0.04] border-slate-900/10'
     : 'bg-white/[0.06] border-white/15';
@@ -497,6 +497,16 @@ export default function SettingsView({
                       setPage('security');
                     }}
                   />
+                  {authStatus?.user && (
+                    <SettingsRow
+                      icon={<LogOut size={18} />}
+                      iconColor="#64748b"
+                      title={t.signOut}
+                      subtitle={authStatus.user.username}
+                      accent={accent}
+                      onClick={onSignOut}
+                    />
+                  )}
                   {isAdmin && (
                     <SettingsRow
                       icon={<Download size={18} />}

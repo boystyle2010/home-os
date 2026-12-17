@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-17
+
+### Fixed
+- Opening Home OS through Cloudflare Access skipped creating the administrator account and left no way to sign out. The first account must now be created behind Access too. Access then signs in the account with the same email (the administrator created through Access is linked automatically) as a normal session, so **Sign out** works and that browser stays signed out until you sign in with a password. An Access identity without an account no longer opens Home OS.
+
+### Changed
+- **Sign out** is also on the main Settings page, under Account & security.
+
 ## [0.15.0] - 2026-12-17
 
 > **Upgrading:** the first time you open Home OS after updating, create the administrator account (username + password). If you had a PIN, you are asked for it once and it becomes that account's PIN. Back up the whole `/data` folder: it now also holds `auth.key`.

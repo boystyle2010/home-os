@@ -112,7 +112,7 @@ func newManager(t *testing.T, cf *CFAccess) *Manager {
 	return m
 }
 
-func TestSpoofedEmailHeaderDoesNotBypassPIN(t *testing.T) {
+func TestSpoofedEmailHeaderDoesNotBypassSignIn(t *testing.T) {
 	cf, good, _ := setup(t, "")
 	for _, mgr := range []*Manager{newManager(t, nil), newManager(t, cf)} {
 		r := httptest.NewRequest(http.MethodGet, "/api/apps", nil)
@@ -122,17 +122,55 @@ func TestSpoofedEmailHeaderDoesNotBypassPIN(t *testing.T) {
 		}
 	}
 
+	// A signed Access token is recognised, but on its own it opens nothing.
 	mgr := newManager(t, cf)
 	r := httptest.NewRequest(http.MethodGet, "/api/apps", nil)
 	r.Header.Set("Cf-Access-Jwt-Assertion", good.token(t, claims(nil)))
 	st := mgr.Status(r)
-	if !st.Authenticated || st.SSOEmail != "me@example.com" || st.SSOTeam != team {
-		t.Fatalf("signed Access token should unlock: %+v", st)
+	if st.Authenticated || st.SSOEmail != "me@example.com" || st.SSOTeam != team {
+		t.Fatalf("Access token alone must not open Home OS: %+v", st)
+	}
+}
+
+// Cloudflare Access: the first account must still be created; afterwards Access
+// signs in the account with its email, and sign-out sticks.
+func TestCFAccessSignsInLinkedAccount(t *testing.T) {
+	cf, good, _ := setup(t, "")
+	m := newManager(t, cf)
+	mux := http.NewServeMux()
+	m.Register(mux)
+	tok := good.token(t, claims(nil))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Set("Cf-Access-Jwt-Assertion", tok) // as Cloudflare would on every request
+		mux.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+
+	c := newClient(t, srv)
+	if s := c.status(); s["setup"] != true || s["authenticated"] != false {
+		t.Fatalf("Access must not skip creating the first account: %v", s)
+	}
+	if code, _ := c.do("GET", "/api/account", nil); code != 401 {
+		t.Fatalf("API open before setup: %d", code)
+	}
+	c.do("POST", "/api/auth/setup", map[string]string{"username": "boss", "password": "longpassword", "confirm": "longpassword"})
+	if u, _ := m.st.userByName("boss"); u.Email != "me@example.com" {
+		t.Fatalf("admin created through Access should keep its email, got %q", u.Email)
 	}
 
-	r = httptest.NewRequest(http.MethodGet, "/", nil)
-	r.AddCookie(&http.Cookie{Name: "CF_Authorization", Value: good.token(t, claims(nil))})
-	if !mgr.Status(r).Authenticated {
-		t.Fatal("CF_Authorization cookie should unlock")
+	other := newClient(t, srv) // a new browser behind the same Access identity
+	if s := other.status(); s["authenticated"] != true || s["user"].(map[string]any)["username"] != "boss" {
+		t.Fatalf("Access should sign in the linked account: %v", s)
+	}
+	if code, _ := other.do("GET", "/api/account", nil); code != 200 {
+		t.Fatalf("auto sign-in session not usable: %d", code)
+	}
+	other.do("POST", "/api/auth/logout", nil)
+	if s := other.status(); s["signedIn"] != false {
+		t.Fatalf("sign-out should stick under Access: %v", s)
+	}
+	other.do("POST", "/api/auth/login", map[string]any{"username": "boss", "password": "longpassword"})
+	if s := other.status(); s["authenticated"] != true {
+		t.Fatalf("password sign-in after sign-out: %v", s)
 	}
 }

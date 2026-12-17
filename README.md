@@ -170,7 +170,7 @@ In CasaOS use **Update** on the app, or AppManager Pro. Your apps and settings l
 | `HOMEOS_DATA_DIR` | `/data` | Where the SQLite database (`homeos.db`) is stored. |
 | `HOMEOS_DOCKER_SOCKET` | `/var/run/docker.sock` | Docker Engine socket used for discovery and live status. |
 | `HOMEOS_ICON_CDN` | jsDelivr mirror of dashboard-icons | Base URL of the icon library (needs `tree.json` and `png/<name>.png`). Change it only to use your own mirror. |
-| `HOMEOS_CF_ACCESS_TEAM_DOMAIN` | *(empty)* | Cloudflare Access team domain, e.g. `myteam.cloudflareaccess.com`. When set, a **signed** Access token from that team skips the Home OS sign-in. Empty = Access sign-in off. |
+| `HOMEOS_CF_ACCESS_TEAM_DOMAIN` | *(empty)* | Cloudflare Access team domain, e.g. `myteam.cloudflareaccess.com`. When set, a **signed** Access token from that team signs in the Home OS account with the same email. Empty = Access sign-in off. |
 | `HOMEOS_CF_ACCESS_AUD` | *(empty)* | Optional Application Audience (AUD) tag. Restricts accepted tokens to the Home OS Access application (recommended). |
 | `HOMEOS_HA_PORT` | `8124` | Port of the Home Assistant relay (see below). `off` turns the relay off. |
 | `TZ` | `UTC` | Timezone of the container. |
@@ -246,14 +246,14 @@ Open Home OS in Safari → **Share** → **Add to Home Screen**. It runs full-sc
 
 Point a Cloudflare Tunnel hostname at `http://<server-ip>:8084`. Home OS compares the visitor's `CF-Connecting-IP` with the server's public IP to tell "at home through the tunnel" from "away", and uses each app's `homeos.url.tunnel` when you are away. Opening Home OS through the tunnel also gives you **HTTPS**, which avoids iOS Safari's "This Connection Is Not Secure" page for the home-screen app.
 
-**Cloudflare Access (skip the Home OS sign-in):** protect the hostname with an Access application, then set
+**Cloudflare Access (automatic sign-in):** protect the hostname with an Access application, then set
 
 ```yaml
 - HOMEOS_CF_ACCESS_TEAM_DOMAIN=myteam.cloudflareaccess.com
 - HOMEOS_CF_ACCESS_AUD=<Application Audience tag>   # Zero Trust → Access → Applications → your app → Overview
 ```
 
-Home OS verifies the RS256 signature of the `Cf-Access-Jwt-Assertion` header (or `CF_Authorization` cookie) against `https://<team>/cdn-cgi/access/certs`, plus the issuer, expiry and — when set — the audience. The unsigned `Cf-Access-Authenticated-User-Email` header is **never** trusted, so nobody on your LAN can skip the sign-in by forging it. The server needs outbound HTTPS to `<team>.cloudflareaccess.com` to download the signing keys; if it can't, the normal sign-in is required. An Access identity has administrator rights.
+Home OS verifies the RS256 signature of the `Cf-Access-Jwt-Assertion` header (or `CF_Authorization` cookie) against `https://<team>/cdn-cgi/access/certs`, plus the issuer, expiry and — when set — the audience. The unsigned `Cf-Access-Authenticated-User-Email` header is **never** trusted, so nobody on your LAN can skip the sign-in by forging it. The server needs outbound HTTPS to `<team>.cloudflareaccess.com` to download the signing keys; if it can't, the normal sign-in is required. Access signs in the account whose email (or username) is the Access email — the administrator created through Access is linked automatically; there is no access without an account, and the first account must be created even behind Access. After **Sign out**, that browser is not signed in again by Access until you sign in with a password.
 
 **Single sign-on (OpenID Connect):** in *Settings → Account & security → Single sign-on* enter the issuer URL, client ID and secret of an application you created at your provider, and register the redirect URI shown there (`https://<home-os>/api/auth/oidc/callback`). Choose whether SSO users are linked to existing accounts by verified email, get a new account automatically, and which groups may sign in. The flow uses PKCE, a state cookie and a nonce.
 
