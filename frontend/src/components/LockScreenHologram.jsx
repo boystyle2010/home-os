@@ -46,6 +46,7 @@ const STARS = (() => {
     dur: (5 + r() * 7).toFixed(1), delay: (-r() * 12).toFixed(1),
   }));
 })();
+const RAYS = [[8, '#7dd3fc', -0.4], [21, '#c4b5fd', -2.1], [33, '#f9a8d4', -3.3], [62, '#7dd3fc', -1.2], [77, '#c4b5fd', -3.9], [91, '#f9a8d4', -2.7]];
 const PANELS = [[4, 22, 12, 42], [19, 27, 9, 34], [74, 24, 11, 38], [87, 29, 8, 31]];
 
 // The splash screen (index.html) covers the page at app start. The entrance
@@ -81,6 +82,9 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
   const [poking, setPoking] = useState(false);
   const [entrance, setEntrance] = useState('rise'); // rise | place (Robot style) | wave | done
   const [boxDown, setBoxDown] = useState(false);
+  const [react, setReact] = useState(null); // Robot style: face shown for a moment after a tap
+  const reactN = useRef(0);
+  const reactTimer = useRef(null);
   const [sad, setSad] = useState(false);
   // Hologram style's little robot: null (seated) | down | play-spin | play-dance | play-flip | up
   const [trick, setTrick] = useState(null);
@@ -207,6 +211,18 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
     return () => { clearTimeout(id); trickTimers.current.forEach(clearTimeout); };
   }, [mascot, reduced, started, startTrick]);
 
+  // Tap the robot: a different expression each time.
+  const tapRobot = useCallback(() => {
+    if (entrance !== 'done' || phase === 'success') return;
+    const kinds = ['love', 'giggle', 'surprise', 'wink', 'dizzy'];
+    const k = kinds[reactN.current++ % kinds.length];
+    setReact(null);
+    clearTimeout(reactTimer.current);
+    requestAnimationFrame(() => setReact(k));
+    reactTimer.current = setTimeout(() => setReact(null), 1800);
+  }, [entrance, phase]);
+  useEffect(() => () => clearTimeout(reactTimer.current), []);
+
   const poke = useCallback(() => {
     lastActive.current = Date.now();
     setPoking(true);
@@ -296,13 +312,21 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
         <span className="lock-blob lock-blob-3" />
         <span className="lock-arc" />
         <span className="lock-arc lock-arc-2" />
+        <span className="lock-hex" />
+        <span className="lock-orbit" />
+        <span className="lock-orbit lock-orbit-2" />
         {PANELS.map(([l, tp, w, h], i) => (
           <span key={i} className="lock-panel" style={{ left: `${l}%`, top: `${tp}%`, width: `${w}%`, height: `${h}%` }} />
         ))}
         {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => <span key={i} className={`lock-streak lock-streak-${i}`} />)}
         <span className="lock-ground" />
         <span className="lock-floor" />
+        <span className="lock-pulse" />
         <span className="lock-horizon" />
+        {RAYS.map(([l, c, d], i) => (
+          <span key={i} className="lock-ray" style={{ left: `${l}%`, '--c': c, animationDelay: `${d}s` }} />
+        ))}
+        <span className="lock-sweep" />
         {STARS.map((p, i) => (
           <span key={i} className="lock-star" style={{ left: p.left, top: p.top, width: `${p.size}px`, height: `${p.size}px`, animationDuration: `${p.dur}s`, animationDelay: `${p.delay}s` }} />
         ))}
@@ -322,7 +346,15 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
 
         {/* The hologram card */}
         <section className="lock-stage">
-          {mascot && <RobotMascot mood={mood} box={boxDown ? 'floor' : 'hand'} className="lock-robot" />}
+          {mascot && (
+            <RobotMascot
+              mood={mood}
+              box={boxDown ? 'floor' : 'hand'}
+              react={!success && !sad ? react : null}
+              onClick={tapRobot}
+              className="lock-robot"
+            />
+          )}
           <div className="lock-cardcol">
           <span className="lock-spark" aria-hidden="true" />
           <span className="lock-ring" aria-hidden="true" />

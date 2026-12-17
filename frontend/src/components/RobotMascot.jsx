@@ -21,9 +21,12 @@ function ServerBox({ x, y, k = 1, className = '' }) {
 }
 
 // `box`: 'hand' (carried in its right hand, the one on the viewer's left), 'floor' (set down by its foot) or none.
-export default function RobotMascot({ mood = 'watch', className = '', sit = false, mini = false, box = null, style }) {
+const HEART = 'M0 6 C-3 -1 -12 0 -12 7 C-12 13 -4 17 0 22 C4 17 12 13 12 7 C12 0 3 -1 0 6 Z';
+
+// `react`: a short reaction to a tap (love / surprise / giggle / wink / dizzy); only the face and head change.
+export default function RobotMascot({ mood = 'watch', className = '', sit = false, mini = false, box = null, react = null, style, onClick }) {
   return (
-    <svg className={`hr-robot m-${mood} ${mini ? 'hr-mini' : ''} ${className}`} style={style} viewBox="0 0 300 580" aria-hidden="true" overflow="visible">
+    <svg className={`hr-robot m-${mood} ${react ? `r-${react}` : ''} ${mini ? 'hr-mini' : ''} ${className}`} style={style} onClick={onClick} viewBox="0 0 300 580" aria-hidden="true" overflow="visible">
       <defs>
         <radialGradient id="hr-shell" cx=".35" cy=".3" r=".85">
           <stop offset="0" stopColor="#ffffff" /><stop offset=".55" stopColor="#e2e8f0" /><stop offset="1" stopColor="#94a3b8" />
@@ -135,6 +138,17 @@ export default function RobotMascot({ mood = 'watch', className = '', sit = fals
             <rect x="52" y="82" width="196" height="148" rx="62" fill="url(#hr-shell)" />
             <path d="M62 100 L150 32 L238 100" fill="none" stroke="url(#hr-roof)" strokeWidth="17" strokeLinecap="round" strokeLinejoin="round" />
             <circle className="hr-antenna" cx="150" cy="24" r="8" fill="#fde68a" filter="url(#hr-glow)" />
+            {/* little hearts / stars that float up beside the head */}
+            <g className="hr-x hr-x-love hr-float" fill="#f472b6">
+              <path d={HEART} transform="translate(262 52) scale(.9)" /><path d={HEART} transform="translate(236 20) scale(.6)" />
+            </g>
+            <g className="hr-x hr-x-dizzy hr-float" fill="#fde68a">
+              <path d="M262 40 l5 10 11 2 -8 8 2 11 -10 -5 -10 5 2 -11 -8 -8 11 -2 Z" />
+              <path d="M36 50 l4 8 9 1.5 -6.5 6.5 1.5 9 -8 -4 -8 4 1.5 -9 -6.5 -6.5 9 -1.5 Z" />
+            </g>
+            <g className="hr-x hr-x-surprise hr-float" fill="#fde68a">
+              <rect x="258" y="18" width="10" height="34" rx="5" /><circle cx="263" cy="64" r="6" />
+            </g>
             <rect x="72" y="110" width="156" height="98" rx="42" fill="url(#hr-visor)" />
             <path d="M92 124 Q150 108 208 124" stroke="#fff" strokeOpacity=".18" strokeWidth="5" fill="none" strokeLinecap="round" />
             <g className="hr-face">
@@ -143,8 +157,18 @@ export default function RobotMascot({ mood = 'watch', className = '', sit = fals
               <g filter="url(#hr-glow)">
                 <g className="hr-eyes">
                   <rect className="hr-eye" x="104" y="134" width="22" height="34" rx="11" fill="#67e8f9" />
-                  <rect className="hr-eye" x="174" y="134" width="22" height="34" rx="11" fill="#67e8f9" />
+                  <rect className="hr-eye hr-eyeR" x="174" y="134" width="22" height="34" rx="11" fill="#67e8f9" />
                 </g>
+                {/* tap reactions */}
+                <g className="hr-x hr-x-love" fill="#f472b6">
+                  <path d={HEART} transform="translate(115 140) scale(1.25)" /><path d={HEART} transform="translate(185 140) scale(1.25)" />
+                </g>
+                <path className="hr-x hr-x-wink" d="M173 154 Q185 146 197 154" stroke="#67e8f9" strokeWidth="6" fill="none" strokeLinecap="round" />
+                <g className="hr-x hr-x-dizzy" fill="none" stroke="#67e8f9" strokeWidth="4" strokeLinecap="round">
+                  <path className="hr-spin" d="M115 151 m-3 0 a3 3 0 1 1 6 0 a6 6 0 1 1 -12 0 a9 9 0 1 1 18 0 a12 12 0 1 1 -24 0" />
+                  <path className="hr-spin" d="M185 151 m-3 0 a3 3 0 1 1 6 0 a6 6 0 1 1 -12 0 a9 9 0 1 1 18 0 a12 12 0 1 1 -24 0" />
+                </g>
+                <ellipse className="hr-x hr-x-o" cx="150" cy="190" rx="8" ry="10" fill="#67e8f9" />
                 <g className="hr-happy" fill="none" stroke="#67e8f9" strokeWidth="6" strokeLinecap="round">
                   <path d="M103 158 Q115 140 127 158" /><path d="M173 158 Q185 140 197 158" />
                 </g>
