@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Home OS – Login Scene</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 720px; height: 1280px; overflow: hidden; background: #050816; }
+  body { font-family: 'Inter', 'DejaVu Sans', sans-serif; -webkit-font-smoothing: antialiased; }
+  #stage { position: relative; width: 720px; height: 1280px; overflow: hidden;
+    background: linear-gradient(180deg, #060a1a 0%, #0e1540 40%, #1a1450 68%, #0a0d24 100%); }
+  .abs { position: absolute; }
+  .blob { position: absolute; border-radius: 50%; filter: blur(70px); }
+
+  /* title */
+  #title { position: absolute; left: 0; right: 0; top: 52px; text-align: center; z-index: 3; }
+  .tl { position: relative; font-family: 'Inter Display', 'Inter', sans-serif; font-weight: 900; line-height: 1; letter-spacing: 1px; }
+  .tl .back { color: #1e1b4b; }
+  .tl .front { position: absolute; inset: 0; }
+  #t1 { font-size: 92px; }
+  #t1 .back { text-shadow: 0 2px 0 #312e81, 0 4px 0 #2e2a78, 0 6px 0 #26226a, 0 8px 0 #1e1b4b, 0 14px 24px rgba(0,0,0,.55); }
+  #t1 .front { background: linear-gradient(90deg, #7dd3fc, #c4b5fd 50%, #f9a8d4); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 18px rgba(167,139,250,.55)); }
+  #t2 { font-size: 50px; margin-top: 10px; letter-spacing: 3px; }
+  #t2 .back { text-shadow: 0 2px 0 #312e81, 0 4px 0 #26226a, 0 6px 0 #1e1b4b, 0 12px 20px rgba(0,0,0,.5); }
+  #t2 .front { background: linear-gradient(180deg, #ffffff, #c7d2fe); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 12px rgba(125,211,252,.45)); }
+
+  #caption { position: absolute; left: 0; right: 0; top: 268px; height: 44px; z-index: 3; }
+  #caption span { position: absolute; left: 50%; top: 0; transform: translateX(-50%); white-space: nowrap; padding: 10px 24px; border-radius: 999px;
+    font-size: 21px; font-weight: 600; color: #e0e7ff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16);
+    backdrop-filter: blur(10px); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  #caption b { background: linear-gradient(90deg,#7dd3fc,#c4b5fd,#f9a8d4); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #bottomText { position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; color: #fff; z-index: 11;
+    font-weight: 800; font-size: 27px; letter-spacing: 2px; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
+  #bottomText span { background: linear-gradient(90deg, #7dd3fc, #c4b5fd, #f9a8d4); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  /* floor */
+  #floor { position: absolute; left: 0; top: 960px; width: 720px; height: 400px; z-index: 1;
+    background: linear-gradient(180deg, #221a63 0%, #14113e 30%, #0a0c24 100%); }
+  #horizon { position: absolute; left: 0; top: 956px; width: 720px; height: 8px; z-index: 1;
+    background: linear-gradient(90deg, transparent, rgba(196,181,253,.7), rgba(249,168,212,.6), rgba(125,211,252,.7), transparent); filter: blur(3px); }
+
+  #char { position: absolute; left: 0; top: 0; z-index: 6; transform-origin: 0 0;
+    -webkit-box-reflect: below -34px linear-gradient(to bottom, rgba(0,0,0,.28), transparent 38%); }
+  #box { position: absolute; z-index: 5; width: 76px; height: 96px;
+    -webkit-box-reflect: below 0 linear-gradient(to bottom, rgba(0,0,0,.25), transparent 50%); }
+
+  /* card */
+  #cardWrap { position: absolute; left: 372px; top: 450px; width: 320px; height: 512px; z-index: 4; perspective: 1100px; }
+  #card3d { position: absolute; inset: 0; transform-style: preserve-3d; }
+  .face { position: absolute; inset: 0; border-radius: 34px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; }
+  .inner { position: absolute; inset: 0; padding: 28px 26px; text-align: center; display: flex; flex-direction: column; align-items: center; }
+
+  #holo { background: linear-gradient(155deg, rgba(56,189,248,.42), rgba(129,140,248,.34) 50%, rgba(244,114,182,.40));
+    border: 2px solid rgba(186,230,253,.85);
+    box-shadow: 0 0 30px rgba(125,211,252,.55), 0 0 70px rgba(167,139,250,.45), inset 0 0 40px rgba(255,255,255,.18); color: #fff; }
+  #holo .scan { position: absolute; inset: 0; background: repeating-linear-gradient(180deg, rgba(255,255,255,.07) 0 2px, transparent 2px 5px); }
+  #holo .corner { position: absolute; width: 34px; height: 34px; border: 3px solid #e0f2fe; filter: drop-shadow(0 0 6px #7dd3fc); }
+
+  #glass { transform: rotateY(180deg); background: linear-gradient(160deg, rgba(30,41,85,.72), rgba(15,23,42,.78));
+    backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%);
+    border: 1.5px solid rgba(255,255,255,.16); box-shadow: 0 30px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.18); color: #fff; }
+  #glass .sheen { position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.10) 45%, transparent 60%); }
+  #glassRing { position: absolute; inset: -2px; border-radius: 36px; pointer-events: none; }
+
+  .logo { width: 64px; height: 64px; border-radius: 16px; box-shadow: 0 10px 24px rgba(0,0,0,.45); }
+  .h1 { font-size: 19px; font-weight: 700; margin-top: 18px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .sub { font-size: 12.5px; color: #94a3b8; margin-top: 6px; }
+  #holo .sub { color: #e0f2fe; }
+  .dots { display: flex; gap: 11px; justify-content: center; margin: 20px 0 22px; }
+  .dot { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.35); }
+  .pad { display: grid; grid-template-columns: repeat(3, 76px); gap: 10px; }
+  .key { position: relative; height: 48px; border-radius: 16px; display: flex; align-items: center; justify-content: center;
+    font-size: 19px; font-weight: 600; overflow: hidden; }
+  #holo .key { background: rgba(255,255,255,.20); border: 1px solid rgba(255,255,255,.45); }
+  #glass .key { background: rgba(255,255,255,.10); }
+  .ripple { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
+    border: 2px solid #fff; opacity: 0; }
+
+  #success { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; }
+  #home { position: absolute; inset: 0; opacity: 0; padding: 26px 22px; color: #fff;
+    background: radial-gradient(120% 70% at 20% 0%, rgba(56,189,248,.35), transparent 60%),
+                radial-gradient(100% 70% at 100% 40%, rgba(167,139,250,.35), transparent 60%),
+                radial-gradient(90% 60% at 30% 100%, rgba(244,114,182,.30), transparent 60%),
+                linear-gradient(180deg, #111a44, #0b1024); }
+  .clock { font-size: 66px; font-weight: 200; letter-spacing: -2px; text-align: center; line-height: 1; margin-top: 6px; }
+  .date { text-align: center; font-size: 12.5px; color: #cbd5e1; margin-top: 6px; }
+  .health { margin-top: 18px; border-radius: 20px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); padding: 12px 14px;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .hm { font-size: 10px; color: #94a3b8; }
+  .hm b { display: block; color: #fff; font-size: 14px; margin: 2px 0 5px; }
+  .bar { height: 5px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 3px; }
+  .apps { margin-top: 22px; display: grid; grid-template-columns: repeat(3, 1fr); row-gap: 16px; }
+  .app { text-align: center; font-size: 10.5px; color: #e2e8f0; }
+  .app img { width: 58px; height: 58px; border-radius: 15px; display: block; margin: 0 auto 6px; box-shadow: 0 8px 18px rgba(0,0,0,.4); }
+
+  /* editor */
+  #editor { position: absolute; left: 28px; top: 980px; width: 664px; height: 210px; z-index: 10; border-radius: 12px; overflow: hidden;
+    background: #0b1022; border: 1px solid rgba(148,163,184,.25); box-shadow: 0 20px 50px rgba(0,0,0,.6), 0 0 30px rgba(129,140,248,.25); }
+  #edBar { height: 28px; background: #111833; display: flex; align-items: center; padding-left: 12px; gap: 7px; border-bottom: 1px solid rgba(148,163,184,.15); }
+  #edBar i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+  #edTab { margin-left: 26px; font-size: 11.5px; color: #e2e8f0; background: #0b1022; padding: 6px 14px; border-radius: 6px 6px 0 0; height: 28px; margin-top: 6px; }
+  #edTab b { color: #61dafb; font-weight: 700; margin-right: 6px; }
+  #edTitle { margin-left: auto; margin-right: 14px; font-size: 11px; color: #64748b; }
+  #edSide { position: absolute; left: 0; top: 28px; bottom: 0; width: 34px; background: #0e1430; border-right: 1px solid rgba(148,163,184,.12); }
+  #edSide span { display: block; width: 14px; height: 14px; border-radius: 3px; border: 1.5px solid #475569; margin: 12px auto 0; }
+  #edCode { position: absolute; left: 34px; top: 28px; right: 0; bottom: 0; overflow: hidden; font-family: 'DejaVu Sans Mono', monospace; font-size: 12px; }
+  #edLines { position: absolute; left: 0; right: 0; top: 0; padding-top: 8px; }
+  .ln { height: 17.5px; line-height: 17.5px; white-space: pre; color: #cbd5e1; }
+  .ln .no { display: inline-block; width: 34px; text-align: right; padding-right: 14px; color: #475569; }
+  .k { color: #c792ea; } .s { color: #c3e88d; } .tg { color: #f07178; } .fn { color: #82aaff; } .at { color: #ffcb6b; } .c { color: #89ddff; }
+  .cur { display: inline-block; width: 7px; height: 14px; background: #f472b6; vertical-align: -2px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- background -->
+  <div class="blob" id="b1" style="width:420px;height:420px;background:#0ea5e9;opacity:.42"></div>
+  <div class="blob" id="b2" style="width:460px;height:460px;background:#7c3aed;opacity:.45"></div>
+  <div class="blob" id="b3" style="width:380px;height:380px;background:#db2777;opacity:.30"></div>
+  <div id="windows"></div>
+  <svg id="arc" class="abs" width="720" height="360" style="left:0;top:0;z-index:2">
+    <defs>
+      <linearGradient id="arcG" x1="0" x2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset=".5" stop-color="#a78bfa"/><stop offset="1" stop-color="#f472b6"/></linearGradient>
+      <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+    <ellipse cx="360" cy="-40" rx="560" ry="250" fill="none" stroke="url(#arcG)" stroke-width="4" filter="url(#glow)" id="arc1"/>
+    <ellipse cx="360" cy="-60" rx="470" ry="200" fill="none" stroke="url(#arcG)" stroke-width="1.5" opacity=".5"/>
+  </svg>
+  <div id="streaks"></div>
+  <div id="floor">
+    <svg width="720" height="400" id="grid"></svg>
+  </div>
+  <div id="horizon"></div>
+  <div id="particles"></div>
+
+  <!-- projector + beam -->
+  <svg class="abs" id="proj" width="720" height="1280" style="left:0;top:0;z-index:2">
+    <defs>
+      <linearGradient id="beamG" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#a78bfa" stop-opacity=".55"/><stop offset="1" stop-color="#7dd3fc" stop-opacity="0"/></linearGradient>
+      <radialGradient id="poolG"><stop offset="0" stop-color="#c4b5fd" stop-opacity=".55"/><stop offset="1" stop-color="#c4b5fd" stop-opacity="0"/></radialGradient>
+    </defs>
+    <ellipse id="pool" cx="532" cy="1032" rx="200" ry="40" fill="url(#poolG)"/>
+    <path id="beam" d="M470 1028 L362 958 L702 958 L594 1028 Z" fill="url(#beamG)"/>
+    <ellipse id="disc" cx="532" cy="1028" rx="62" ry="13" fill="#0b1024" stroke="url(#arcG)" stroke-width="3" filter="url(#glow)"/>
+  </svg>
+
+  <div id="title">
+    <div class="tl" id="t1"><div class="back">HOME OS</div><div class="front">HOME OS</div></div>
+    <div class="tl" id="t2"><div class="back">LOGIN SCREEN</div><div class="front">LOGIN SCREEN</div></div>
+  </div>
+
+  <!-- card -->
+  <div id="cardWrap">
+    <div id="card3d">
+      <div class="face" id="holo">
+        <div class="scan"></div>
+        <div class="inner" id="holoInner"></div>
+        <div class="corner" style="left:10px;top:10px;border-right:0;border-bottom:0;border-radius:14px 0 0 0"></div>
+        <div class="corner" style="right:10px;top:10px;border-left:0;border-bottom:0;border-radius:0 14px 0 0"></div>
+        <div class="corner" style="left:10px;bottom:10px;border-right:0;border-top:0;border-radius:0 0 0 14px"></div>
+        <div class="corner" style="right:10px;bottom:10px;border-left:0;border-top:0;border-radius:0 0 14px 0"></div>
+        <svg id="circuit" class="abs" width="320" height="512" style="left:0;top:0"></svg>
+        <div id="scanBar" class="abs" style="left:0;right:0;height:60px;background:linear-gradient(180deg,transparent,rgba(224,242,254,.55),transparent)"></div>
+      </div>
+      <div class="face" id="glass">
+        <div class="sheen"></div>
+        <div class="inner" id="glassInner"></div>
+        <div id="success">
+          <svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="38" fill="none" stroke="#ec4899" stroke-width="5" id="sucRing" stroke-dasharray="239" stroke-dashoffset="239"/>
+            <path d="M26 43 L37 54 L59 31" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" id="sucTick" stroke-dasharray="50" stroke-dashoffset="50"/></svg>
+          <div style="font-size:19px;font-weight:700;margin-top:16px">Đã mở khóa</div>
+          <div style="font-size:12.5px;color:#94a3b8;margin-top:5px">Chào mừng về nhà!</div>
+        </div>
+        <div id="home">
+          <div class="clock">09:41</div>
+          <div class="date">Thứ Năm, 17 tháng 12 · 24°C</div>
+          <div class="health">
+            <div class="hm">CPU<b>12%</b><div class="bar"><i style="width:12%;background:#22c55e"></i></div></div>
+            <div class="hm">RAM<b>38%</b><div class="bar"><i style="width:38%;background:#22c55e"></i></div></div>
+            <div class="hm">SSD<b>54%</b><div class="bar"><i style="width:54%;background:#f59e0b"></i></div></div>
+            <div class="hm">TEMP<b>46°</b><div class="bar"><i style="width:46%;background:#22c55e"></i></div></div>
+          </div>
+          <div class="apps">
+            <div class="app"><img src="assets/home-assistant.svg">Home Assistant</div>
+            <div class="app"><img src="assets/appmanager.svg">AppManager</div>
+            <div class="app"><img src="assets/omnidrive.svg">OmniDrive</div>
+            <div class="app"><img src="assets/zwave-js-ui.svg">Z-Wave JS</div>
+            <div class="app"><img src="assets/backup-manager.svg">Backup</div>
+            <div class="app"><img src="assets/ubuntu-update.svg">Ubuntu Update</div>
+          </div>
+        </div>
+        <div id="glassRing"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- spark + lightning overlay -->
+  <svg id="fx" class="abs" width="720" height="1280" style="left:0;top:0;z-index:7;overflow:visible">
+    <defs>
+      <filter id="glow2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <radialGradient id="coreG"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#e0f2fe" stop-opacity=".9"/><stop offset="1" stop-color="#7dd3fc" stop-opacity="0"/></radialGradient>
+    </defs>
+    <g id="spark" filter="url(#glow2)"></g>
+    <circle id="shock" cx="532" cy="706" r="10" fill="none" stroke="#e0f2fe" stroke-width="4" opacity="0"/>
+    <g id="bolts" filter="url(#glow2)"></g>
+    <circle id="flash" cx="532" cy="706" r="400" fill="url(#coreG)" opacity="0"/>
+  </svg>
+
+  <!-- server box -->
+  <svg id="box" viewBox="0 0 76 96">
+    <defs>
+      <linearGradient id="boxG" x1="0" x2="1"><stop offset="0" stop-color="#475569"/><stop offset=".5" stop-color="#334155"/><stop offset="1" stop-color="#1e293b"/></linearGradient>
+      <linearGradient id="stripe" x1="0" x2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset=".5" stop-color="#a78bfa"/><stop offset="1" stop-color="#f472b6"/></linearGradient>
+    </defs>
+    <path d="M24 20 V9 a6 6 0 0 1 6 -6 h16 a6 6 0 0 1 6 6 V20" stroke="#64748b" stroke-width="5" fill="none"/>
+    <rect x="2" y="16" width="72" height="78" rx="12" fill="url(#boxG)"/>
+    <rect x="2" y="16" width="72" height="6" rx="3" fill="url(#stripe)"/>
+    <rect x="10" y="30" width="56" height="13" rx="4" fill="#0f172a"/>
+    <rect x="10" y="49" width="56" height="13" rx="4" fill="#0f172a"/>
+    <rect x="10" y="68" width="56" height="13" rx="4" fill="#0f172a"/>
+    <circle class="led" cx="58" cy="36.5" r="2.6" fill="#22c55e"/>
+    <circle class="led" cx="58" cy="55.5" r="2.6" fill="#38bdf8"/>
+    <circle class="led" cx="58" cy="74.5" r="2.6" fill="#22c55e"/>
+    <rect x="16" y="35" width="28" height="3" rx="1.5" fill="#334155"/>
+    <rect x="16" y="54" width="28" height="3" rx="1.5" fill="#334155"/>
+    <rect x="16" y="73" width="28" height="3" rx="1.5" fill="#334155"/>
+  </svg>
+
+  <!-- character: "Nhà" the Home OS robot -->
+  <svg id="char" width="300" height="580" viewBox="0 0 300 580" overflow="visible">
+    <defs>
+      <radialGradient id="shell" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#e2e8f0"/><stop offset="1" stop-color="#94a3b8"/></radialGradient>
+      <linearGradient id="limb" x1="0" x2="1"><stop offset="0" stop-color="#f8fafc"/><stop offset=".6" stop-color="#cbd5e1"/><stop offset="1" stop-color="#94a3b8"/></linearGradient>
+      <linearGradient id="joint" x1="0" x2="1"><stop offset="0" stop-color="#475569"/><stop offset="1" stop-color="#1e293b"/></linearGradient>
+      <linearGradient id="visor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#070a1c"/></linearGradient>
+      <linearGradient id="roof" x1="0" x2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset=".5" stop-color="#a78bfa"/><stop offset="1" stop-color="#f472b6"/></linearGradient>
+      <linearGradient id="shoe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4338ca"/><stop offset="1" stop-color="#1e1b4b"/></linearGradient>
+      <filter id="eyeGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+    <ellipse id="shadow" cx="150" cy="547" rx="78" ry="11" fill="#000" opacity=".45"/>
+    <g id="cg">
+      <!-- legs -->
+      <g id="legL">
+        <rect x="106" y="386" width="32" height="82" rx="16" fill="url(#limb)"/>
+        <g id="shinL">
+          <rect x="108" y="458" width="28" height="74" rx="14" fill="url(#limb)"/>
+          <circle cx="122" cy="462" r="11" fill="url(#joint)"/>
+          <rect x="100" y="516" width="50" height="30" rx="15" fill="url(#shoe)"/>
+          <rect x="100" y="538" width="50" height="6" rx="3" fill="#f472b6"/>
+        </g>
+      </g>
+      <g id="legR">
+        <rect x="162" y="386" width="32" height="82" rx="16" fill="url(#limb)"/>
+        <g id="shinR">
+          <rect x="164" y="458" width="28" height="74" rx="14" fill="url(#limb)"/>
+          <circle cx="178" cy="462" r="11" fill="url(#joint)"/>
+          <rect x="156" y="516" width="50" height="30" rx="15" fill="url(#shoe)"/>
+          <rect x="156" y="538" width="50" height="6" rx="3" fill="#f472b6"/>
+        </g>
+      </g>
+      <g id="upper">
+        <!-- back arm -->
+        <g id="armB">
+          <rect x="64" y="252" width="28" height="76" rx="14" fill="url(#limb)"/>
+          <g id="foreB">
+            <rect x="65" y="316" width="26" height="66" rx="13" fill="url(#limb)"/>
+            <circle cx="78" cy="322" r="10" fill="url(#joint)"/>
+            <circle cx="78" cy="388" r="19" fill="url(#shell)"/>
+          </g>
+          <circle cx="78" cy="262" r="15" fill="url(#joint)"/>
+        </g>
+        <!-- torso -->
+        <rect x="92" y="378" width="116" height="30" rx="15" fill="url(#joint)"/>
+        <rect x="76" y="236" width="148" height="156" rx="58" fill="url(#shell)"/>
+        <rect x="104" y="278" width="92" height="62" rx="18" fill="#0b1024"/>
+        <g id="chestLogo" transform="translate(150 309) scale(.115) translate(-256 -275)">
+          <path d="M104 236 L256 112 L408 236" fill="none" stroke="url(#roof)" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="150" y="226" width="96" height="96" rx="26" fill="#38bdf8"/><rect x="266" y="226" width="96" height="96" rx="26" fill="#a78bfa"/>
+          <rect x="150" y="342" width="96" height="96" rx="26" fill="#f472b6"/><rect x="266" y="342" width="96" height="96" rx="26" fill="#fbbf24"/>
+        </g>
+        <rect x="114" y="352" width="72" height="5" rx="2.5" fill="url(#roof)" opacity=".8"/>
+        <rect x="134" y="216" width="32" height="28" rx="9" fill="url(#joint)"/>
+        <!-- head -->
+        <g id="head">
+          <circle cx="50" cy="158" r="19" fill="url(#joint)"/><circle cx="50" cy="158" r="9" fill="#38bdf8" filter="url(#eyeGlow)"/>
+          <circle cx="250" cy="158" r="19" fill="url(#joint)"/><circle cx="250" cy="158" r="9" fill="#f472b6" filter="url(#eyeGlow)"/>
+          <rect x="52" y="82" width="196" height="148" rx="62" fill="url(#shell)"/>
+          <path d="M62 100 L150 32 L238 100" fill="none" stroke="url(#roof)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle id="antenna" cx="150" cy="24" r="8" fill="#fde68a" filter="url(#eyeGlow)"/>
+          <rect x="72" y="110" width="156" height="98" rx="42" fill="url(#visor)"/>
+          <path d="M92 124 Q150 108 208 124" stroke="#fff" stroke-opacity=".18" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <g id="face">
+            <ellipse cx="96" cy="182" rx="11" ry="6" fill="#f472b6" opacity=".45"/>
+            <ellipse cx="204" cy="182" rx="11" ry="6" fill="#f472b6" opacity=".45"/>
+            <g id="eyes" filter="url(#eyeGlow)">
+              <rect id="eyeL" x="104" y="134" width="22" height="34" rx="11" fill="#67e8f9"/>
+              <rect id="eyeR" x="174" y="134" width="22" height="34" rx="11" fill="#67e8f9"/>
+              <g id="happy" opacity="0" fill="none" stroke="#67e8f9" stroke-width="6" stroke-linecap="round">
+                <path d="M103 158 Q115 140 127 158"/><path d="M173 158 Q185 140 197 158"/>
+              </g>
+              <path id="mouth" d="M139 186 Q150 194 161 186" stroke="#67e8f9" stroke-width="4" fill="none" stroke-linecap="round"/>
+              <ellipse id="mouthO" cx="150" cy="189" rx="7" ry="8" fill="none" stroke="#67e8f9" stroke-width="4" opacity="0"/>
+              <path id="mouthBig" d="M134 182 Q150 202 166 182 Z" fill="#67e8f9" opacity="0"/>
+            </g>
+          </g>
+        </g>
+        <!-- front arm -->
+        <g id="armF">
+          <rect x="208" y="252" width="28" height="76" rx="14" fill="url(#limb)"/>
+          <g id="foreF">
+            <rect x="209" y="316" width="26" height="66" rx="13" fill="url(#limb)"/>
+            <circle cx="222" cy="322" r="10" fill="url(#joint)"/>
+            <rect id="thumb" x="215" y="390" width="14" height="28" rx="7" fill="url(#limb)" opacity="0"/>
+            <circle cx="222" cy="388" r="19" fill="url(#shell)"/>
+          </g>
+          <circle cx="222" cy="262" r="15" fill="url(#joint)"/>
+        </g>
+      </g>
+    </g>
+  </svg>
+  <div id="caption"><span id="capA"></span><span id="capB"></span></div>
+  <div id="bottomText">SELF-HOSTED • <span>HOME OS</span></div>
+</div>
+
+<script>
+const W = 720, H = 1280, FLOOR = 1090, S = 1.04, ACCENT = '#ec4899';
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, p) => a + (b - a) * p;
+const eio = (p) => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const eo = (p) => 1 - Math.pow(1 - p, 3);
+const eob = (p) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+const bell = (p) => Math.sin(Math.PI * clamp(p));
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- static builds ---------- */
+const lockIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+const delIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/><path d="m12 9 6 6"/><path d="m18 9-6 6"/></svg>';
+const KEYS = ['1','2','3','4','5','6','7','8','9','del','0','ok'];
+function buildFace(el, prefix) {
+  el.innerHTML = `
+    <img class="logo" src="assets/homeos-grid-aurora.svg">
+    <div class="h1">${lockIcon} Home OS</div>
+    <div class="sub">Nhập mã PIN để mở khóa</div>
+    <div class="dots">${[0,1,2,3,4,5].map(i => `<span class="dot" id="${prefix}d${i}"></span>`).join('')}</div>
+    <div class="pad" id="${prefix}pad">${KEYS.map(k => `<div class="key" id="${prefix}k${k}">${k === 'del' ? delIcon : k === 'ok' ? '<span style="font-size:13px;font-weight:800">OK</span>' : k}<span class="ripple"></span></div>`).join('')}</div>`;
+}
+buildFace($('holoInner'), 'h');
+buildFace($('glassInner'), 'g');
+$('gkok').style.background = `linear-gradient(135deg, ${ACCENT}, #a855f7)`;
+$('gkok').style.boxShadow = `0 6px 18px ${ACCENT}66`;
+$('hkok').style.background = 'rgba(255,255,255,.45)';
+
+// floor grid
+(function () {
+  const g = $('grid'); let s = '';
+  const vx = 360, vy = -260;
+  for (let i = -14; i <= 14; i++) { const x = 360 + i * 70; s += `<line x1="${vx + (x - vx) * 0.0}" y1="0" x2="${x * 2.2 - 360 * 1.2}" y2="400" stroke="rgba(167,139,250,.22)" stroke-width="1.2" class="gv" data-x="${x}"/>`; }
+  s += '<g id="gh"></g>';
+  g.innerHTML = s;
+  // vertical lines converge toward the horizon
+  g.querySelectorAll('.gv').forEach(l => { const x = +l.dataset.x; l.setAttribute('x1', 360 + (x - 360) * 0.25); l.setAttribute('y1', 0); l.setAttribute('x2', 360 + (x - 360) * 2.4); });
+})();
+// windows (soft light panels)
+(function () {
+  const w = $('windows'); let s = '';
+  [[40, 300, 90, 360], [150, 330, 70, 300], [560, 310, 80, 330], [650, 340, 60, 280]].forEach(([x, y, ww, hh]) => {
+    s += `<div class="abs" style="left:${x}px;top:${y}px;width:${ww}px;height:${hh}px;background:linear-gradient(180deg,rgba(125,211,252,.10),rgba(167,139,250,.03));transform:skewY(-8deg);border-radius:6px"></div>`;
+  });
+  w.innerHTML = s;
+})();
+// streaks
+const STREAKS = [];
+(function () {
+  const r = rng(7), el = $('streaks'); let s = '';
+  const cols = ['#7dd3fc', '#c4b5fd', '#f9a8d4', '#e0f2fe'];
+  for (let i = 0; i < 16; i++) {
+    const side = i % 2, y = 160 + r() * 760, w = 30 + r() * 70, c = cols[i % 4];
+    STREAKS.push({ side, y, w, sp: 60 + r() * 120, off: r() * 400 });
+    s += `<div class="abs st" style="top:${y}px;height:3px;width:${w}px;border-radius:2px;background:${c};box-shadow:0 0 10px ${c},0 0 18px ${c};z-index:2"></div>`;
+  }
+  el.innerHTML = s;
+})();
+// particles
+const PARTS = [];
+(function () {
+  const r = rng(42), el = $('particles'); let s = '';
+  for (let i = 0; i < 60; i++) {
+    PARTS.push({ x: r() * 720, y: r() * 1000, sp: 6 + r() * 18, ph: r() * 6.28, sz: 1 + r() * 2.4 });
+    s += `<div class="abs pt" style="width:${PARTS[i].sz * 2}px;height:${PARTS[i].sz * 2}px;border-radius:50%;background:#e0e7ff;box-shadow:0 0 6px #c4b5fd;z-index:2"></div>`;
+  }
+  el.innerHTML = s;
+})();
+
+/* ---------- code editor ---------- */
+const CODE = [
+  "export default function LockScreen({ onUnlock, accent }) {",
+  "  const [pin, setPin] = useState('');",
+  "",
+  "  const submitPin = async (value) => {",
+  "    const res = await fetch('/api/auth/login', {",
+  "      method: 'POST',",
+  "      body: JSON.stringify({ pin: value }),",
+  "    });",
+  "    if (res.ok) onUnlock();",
+  "  };",
+  "",
+  "  return (",
+  "    <div className=\"liquid-glass p-7 text-center\">",
+  "      <img src={iconSrc} alt=\"Home OS\" />",
+  "      <h1>Home OS</h1>",
+  "      <p>{t.enterPin}</p>",
+  "      <PinDots value={pin} color={accent} />",
+  "      <Keypad onDigit={pressDigit} onOk={submitPin} />",
+  "    </div>",
+  "  );",
+  "}",
+];
+function tokenize(line) {
+  const out = []; const re = /('[^']*'?|"[^"]*"?)|(\b(?:export|default|function|const|async|await|return|if)\b)|(<\/?[A-Za-z0-9]+|\/?>)|(\b[a-zA-Z]+(?==))|(\b(?:useState|fetch|stringify|onUnlock|submitPin|setPin|pressDigit)\b)|([{}()[\];,.=])/g;
+  let last = 0, m;
+  while ((m = re.exec(line))) {
+    if (m.index > last) out.push(['', line.slice(last, m.index)]);
+    const cls = m[1] ? 's' : m[2] ? 'k' : m[3] ? 'tg' : m[4] ? 'at' : m[5] ? 'fn' : 'c';
+    out.push([cls, m[0]]); last = re.lastIndex;
+  }
+  if (last < line.length) out.push(['', line.slice(last)]);
+  return out;
+}
+const TOKENS = CODE.map(tokenize);
+const TOTAL = CODE.reduce((a, l) => a + l.length + 1, 0);
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function renderCode(n, t) {
+  let left = n, html = '', curLine = CODE.length - 1;
+  for (let i = 0; i < CODE.length; i++) {
+    if (left < 0) break;
+    let lineHtml = '', take = Math.min(left, CODE[i].length);
+    let rem = take;
+    for (const [cls, txt] of TOKENS[i]) {
+      if (rem <= 0) break; const part = txt.slice(0, rem); rem -= part.length;
+      lineHtml += cls ? `<span class="${cls}">${esc(part)}</span>` : esc(part);
+    }
+    const typingHere = left <= CODE[i].length;
+    if (typingHere) { curLine = i; if (Math.floor(t * 3) % 2 === 0 || left < CODE[i].length) lineHtml += '<span class="cur"></span>'; }
+    html += `<div class="ln"><span class="no">${i + 1}</span>${lineHtml}</div>`;
+    left -= CODE[i].length + 1;
+    if (typingHere) break;
+  }
+  $('edLines').innerHTML = html;
+  const visible = 9;
+  $('edLines').style.transform = `translateY(${-Math.max(0, curLine - visible + 1) * 17.5}px)`;
+}
+
+/* ---------- character pose ---------- */
+const BLINKS = [1.3, 3.3, 6.45, 8.6, 11.7];
+const TAPS = [7.85, 8.15, 8.45, 8.75, 9.05, 9.35];
+const PIN = ['2', '5', '8', '0', '1', '4'];
+const OK_T = 9.65;
+
+function pose(t) {
+  const P = {};
+  const p = seg(t, 0, 2.4), d = 380 * (1 - Math.pow(1 - p, 2));
+  const amp = Math.min(1, 2.4 * (1 - p)), ph = d / 92 * Math.PI;
+  P.cx = -190 + d;
+  P.lA = 24 * amp * Math.sin(ph); P.rA = -P.lA;
+  P.lK = 24 * amp * Math.max(0, Math.sin(ph + 1.4)); P.rK = 24 * amp * Math.max(0, Math.sin(ph + 1.4 + Math.PI));
+  P.bob = -Math.abs(Math.sin(ph)) * 8 * amp + Math.sin(t * 2.4) * 1.6 * (1 - amp);
+  let fS = -P.lA * 0.9, fE = -14 * amp, bS = 6 + 3 * Math.sin(ph) * amp, bE = -4;
+  let tilt = 2 * Math.sin(ph) * amp, gaze = 9 * amp;
+  // set the box down
+  const q = bell(seg(t, 2.4, 3.15));
+  P.squat = 30 * q; P.lean = -7 * q; bS += 26 * q; bE -= 8 * q; tilt -= 7 * q; gaze -= 8 * q;
+  // look at viewer, then toward card
+  gaze = lerp(gaze, 0, eio(seg(t, 3.1, 3.35)));
+  gaze = lerp(gaze, 12, eio(seg(t, 3.85, 4.15)));
+  // point / present / type / thumbs-up
+  const r = eo(seg(t, 3.45, 3.85)), pr = eio(seg(t, 5.2, 5.7)), ty = eio(seg(t, 7.35, 7.7)), th = eob(seg(t, 10.15, 10.5));
+  fS = lerp(fS, -112, r); fE = lerp(fE, 12, r);
+  fS = lerp(fS, -60, pr); fE = lerp(fE, -42, pr);
+  fS = lerp(fS, -98, ty); fE = lerp(fE, 6, ty);
+  let poke = 0; for (const ti of [...TAPS, OK_T]) poke = Math.max(poke, bell(seg(t, ti - 0.1, ti + 0.1)));
+  fS -= 7 * poke * ty * (1 - th); fE -= 8 * poke * ty * (1 - th);
+  fS += Math.sin(t * 3.1) * 1.5 * r;
+  fS = lerp(fS, -46, th); fE = lerp(fE, -120, th);
+  bS = lerp(bS, 34, th); bE = lerp(bE, -78, th);
+  tilt += 5 * pr * (1 - th) + 6 * th * Math.sin(Math.max(0, t - 10.3) * 2.2) * 0.5;
+  gaze = lerp(gaze, 0, eio(seg(t, 10.05, 10.35)));
+  P.fS = fS; P.fE = fE; P.bS = bS; P.bE = bE; P.tilt = tilt; P.gaze = gaze;
+  P.finger = Math.max(r * (1 - pr), ty * (1 - th), th);
+  P.bob -= 26 * bell(seg(t, 9.85, 10.25));
+  P.blink = Math.max(...BLINKS.map(b => bell(seg(t, b, b + 0.16))));
+  P.happy = eo(seg(t, 9.8, 10.0));
+  P.mouthO = bell(seg(t, 3.9, 4.8)) * (1 - P.happy);
+  return P;
+}
+const rot = ([x, y], a, cx, cy) => { const r = a * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); x -= cx; y -= cy; return [cx + x * c - y * s, cy + x * s + y * c]; };
+const legDrop = (P) => 142 * (1 - Math.cos(P.squat * Math.PI / 180));
+function handB(P) {
+  let p = [78, 388]; p = rot(p, P.bE, 78, 322); p = rot(p, P.bS, 78, 262); p = [p[0], p[1] + legDrop(P)];
+  p = rot(p, P.lean, 150, 546); p = [p[0], p[1] + P.bob];
+  return [P.cx - 150 * S + S * p[0], FLOOR - 546 * S + S * p[1]];
+}
+const BOX_SPOT = (() => { const h = handB(pose(2.4)); return [h[0] - 38 - 14, FLOOR - 96 + 6]; })();
+
+function applyPose(P, t) {
+  const drop = legDrop(P);
+  $('char').style.transform = `translate(${P.cx - 150 * S}px, ${FLOOR - 546 * S}px) scale(${S})`;
+  $('cg').setAttribute('transform', `translate(0 ${P.bob}) rotate(${P.lean} 150 546)`);
+  $('shadow').setAttribute('rx', 78 + P.bob * 0.6); $('shadow').setAttribute('opacity', .45 + P.bob * 0.006);
+  $('shadow').setAttribute('transform', `translate(0 ${-P.bob})`);
+  $('legL').setAttribute('transform', `translate(0 ${drop}) rotate(${P.lA + P.squat} 122 392)`);
+  $('shinL').setAttribute('transform', `rotate(${P.lK - 2 * P.squat} 122 462)`);
+  $('legR').setAttribute('transform', `translate(0 ${drop}) rotate(${P.rA - P.squat} 178 392)`);
+  $('shinR').setAttribute('transform', `rotate(${P.rK + 2 * P.squat} 178 462)`);
+  $('upper').setAttribute('transform', `translate(0 ${drop})`);
+  $('armB').setAttribute('transform', `rotate(${P.bS} 78 262)`);
+  $('foreB').setAttribute('transform', `rotate(${P.bE} 78 322)`);
+  $('armF').setAttribute('transform', `rotate(${P.fS} 222 262)`);
+  $('foreF').setAttribute('transform', `rotate(${P.fE} 222 322)`);
+  $('thumb').setAttribute('opacity', P.finger);
+  $('head').setAttribute('transform', `rotate(${P.tilt} 150 232)`);
+  $('face').setAttribute('transform', `translate(${P.gaze} 0)`);
+  const sy = 1 - 0.9 * P.blink;
+  ['eyeL', 'eyeR'].forEach(id => { $(id).setAttribute('transform', `translate(0 ${151 * (1 - sy)}) scale(1 ${sy})`); $(id).setAttribute('opacity', 1 - P.happy); });
+  $('happy').setAttribute('opacity', P.happy);
+  $('mouth').setAttribute('opacity', 1 - Math.max(P.mouthO, P.happy));
+  $('mouthO').setAttribute('opacity', P.mouthO);
+  $('mouthBig').setAttribute('opacity', P.happy);
+  $('antenna').setAttribute('opacity', .6 + .4 * Math.sin(t * 6));
+  // box
+  let bx, by;
+  if (t < 2.4) { const h = handB(P); bx = h[0] - 38; by = h[1] - 6; }
+  else if (t < 2.8) { const h = handB(P); const k = eio(seg(t, 2.4, 2.8)); bx = lerp(h[0] - 38, BOX_SPOT[0], k); by = lerp(h[1] - 6, BOX_SPOT[1], k); }
+  else { bx = BOX_SPOT[0]; by = BOX_SPOT[1]; }
+  $('box').style.transform = `translate(${bx}px, ${by}px)`;
+  document.querySelectorAll('.led').forEach((l, i) => l.setAttribute('opacity', (Math.sin(t * (7 + i * 3) + i) > -0.3) ? 1 : 0.25));
+}
+
+/* ---------- effects ---------- */
+const CARD = { cx: 532, cy: 706, w: 320, h: 512 };
+function bolt(r, x1, y1, x2, y2, n, amp) {
+  let d = `M${x1.toFixed(1)} ${y1.toFixed(1)}`;
+  for (let i = 1; i < n; i++) {
+    const k = i / n, nx = -(y2 - y1), ny = x2 - x1, l = Math.hypot(nx, ny) || 1;
+    const o = (r() - .5) * 2 * amp;
+    d += ` L${(x1 + (x2 - x1) * k + nx / l * o).toFixed(1)} ${(y1 + (y2 - y1) * k + ny / l * o).toFixed(1)}`;
+  }
+  return d + ` L${x2.toFixed(1)} ${y2.toFixed(1)}`;
+}
+function renderFx(t, frame) {
+  // spark
+  const sp = seg(t, 3.85, 4.75);
+  const sparkG = $('spark');
+  if (sp > 0 && sp < 1) {
+    const r = rng(frame * 13 + 1), sc = eo(seg(t, 3.85, 4.1)) * (1 - seg(t, 4.45, 4.75));
+    let s = `<circle cx="${CARD.cx}" cy="${CARD.cy}" r="${26 * sc}" fill="#fff"/>`;
+    for (let i = 0; i < 20; i++) {
+      const a = i / 20 * Math.PI * 2 + t * 2.5, len = (40 + r() * 70) * sc;
+      s += `<line x1="${CARD.cx}" y1="${CARD.cy}" x2="${CARD.cx + Math.cos(a) * len}" y2="${CARD.cy + Math.sin(a) * len}" stroke="${i % 3 === 0 ? '#f9a8d4' : i % 3 === 1 ? '#c4b5fd' : '#a5f3fc'}" stroke-width="${2 + r() * 2.5}" stroke-linecap="round"/>`;
+    }
+    sparkG.innerHTML = s; sparkG.setAttribute('opacity', 1);
+  } else { sparkG.innerHTML = ''; }
+  // shockwave
+  const sw = seg(t, 4.1, 4.7);
+  $('shock').setAttribute('r', 10 + 300 * eo(sw)); $('shock').setAttribute('opacity', sw > 0 && sw < 1 ? (1 - sw) * .9 : 0);
+  // lightning around the card while it materialises
+  const lz = seg(t, 4.15, 5.35), bg = $('bolts');
+  if (lz > 0 && lz < 1) {
+    const r = rng(frame * 7 + 3), sc = cardScale(t);
+    const hw = CARD.w / 2 * sc, hh = CARD.h / 2 * sc;
+    let s = '';
+    const nb = Math.round(9 * (1 - lz * .6));
+    for (let i = 0; i < nb; i++) {
+      const side = Math.floor(r() * 4), u = r() * 2 - 1;
+      let x1, y1, dx, dy;
+      if (side === 0) { x1 = CARD.cx - hw; y1 = CARD.cy + u * hh; dx = -1; dy = (r() - .5); }
+      else if (side === 1) { x1 = CARD.cx + hw; y1 = CARD.cy + u * hh; dx = 1; dy = (r() - .5); }
+      else if (side === 2) { x1 = CARD.cx + u * hw; y1 = CARD.cy - hh; dx = (r() - .5); dy = -1; }
+      else { x1 = CARD.cx + u * hw; y1 = CARD.cy + hh; dx = (r() - .5); dy = 1; }
+      const len = 50 + r() * 90;
+      const col = ['#e0f2fe', '#a5f3fc', '#c4b5fd', '#f9a8d4'][i % 4];
+      s += `<path d="${bolt(r, x1, y1, x1 + dx * len, y1 + dy * len, 7, 12)}" stroke="${col}" stroke-width="${1.5 + r() * 2}" fill="none" stroke-linejoin="round" opacity="${.6 + r() * .4}"/>`;
+    }
+    bg.innerHTML = s;
+  } else bg.innerHTML = '';
+  // flashes: unlock + flip
+  const f1 = bell(seg(t, 7.05, 7.4)) * .55, f2 = bell(seg(t, 9.72, 10.1)) * .5, f0 = bell(seg(t, 4.0, 4.35)) * .5;
+  $('flash').setAttribute('opacity', Math.max(f0, f1, f2));
+}
+function cardScale(t) { return lerp(0.16, 1, eob(seg(t, 4.15, 4.95))); }
+
+/* circuit traces (static geometry, drawn progressively) */
+const TRACES = (() => {
+  const r = rng(99), arr = [];
+  for (let i = 0; i < 14; i++) {
+    const fromLeft = i % 2 === 0; let x = fromLeft ? 0 : 320, y = 30 + r() * 450; const pts = [[x, y]];
+    for (let k = 0; k < 3; k++) { x += (fromLeft ? 1 : -1) * (30 + r() * 70); pts.push([x, y]); y += (r() - .5) * 90; y = clamp(y, 20, 492); pts.push([x, y]); }
+    arr.push(pts);
+  }
+  return arr;
+})();
+(function () {
+  let s = '';
+  TRACES.forEach((pts, i) => {
+    const d = 'M' + pts.map(p => p.join(' ')).join(' L');
+    let len = 0; for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+    s += `<path class="tr" d="${d}" data-len="${len}" stroke="${i % 3 ? '#e0f2fe' : '#f9a8d4'}" stroke-width="2" fill="none" stroke-dasharray="${len}" stroke-dashoffset="${len}" style="filter:drop-shadow(0 0 4px #7dd3fc)"/>`;
+    const e = pts[pts.length - 1];
+    s += `<circle class="nd" cx="${e[0]}" cy="${e[1]}" r="4" fill="#fff" opacity="0" style="filter:drop-shadow(0 0 5px #7dd3fc)"/>`;
+  });
+  $('circuit').innerHTML = s;
+})();
+
+/* ---------- card ---------- */
+function setKeyPress(prefix, k, amount, ripple) {
+  const el = $(prefix + 'k' + k); if (!el) return;
+  const base = prefix === 'g' ? (k === 'ok' ? null : 'rgba(255,255,255,.10)') : 'rgba(255,255,255,.20)';
+  if (base) el.style.background = amount > 0 ? `color-mix(in srgb, ${ACCENT} ${Math.round(amount * 55)}%, rgba(255,255,255,.10))` : base;
+  el.style.transform = `scale(${1 - .07 * amount})`;
+  const rp = el.querySelector('.ripple');
+  rp.style.opacity = ripple > 0 && ripple < 1 ? (1 - ripple) : 0; rp.style.transform = `scale(${.3 + ripple * 2.2})`;
+}
+function renderCard(t) {
+  const appear = seg(t, 4.15, 4.95);
+  const vis = t >= 4.15;
+  $('cardWrap').style.opacity = vis ? 1 : 0;
+  const sc = cardScale(t);
+  const flip = eio(seg(t, 6.95, 7.6));
+  const ry = -14 + 180 * flip;
+  const fl = Math.sin(t * 1.6) * 6;
+  $('card3d').style.transform = `translateY(${fl}px) rotateY(${ry}deg) scale(${sc})`;
+  $('holo').style.opacity = clamp(appear * 1.6) * (0.85 + 0.15 * Math.sin(t * 40));
+  // holo content materialises
+  $('holoInner').style.opacity = seg(t, 4.6, 5.0);
+  // circuit scan
+  const cs = seg(t, 6.15, 6.95);
+  document.querySelectorAll('.tr').forEach((p, i) => { const L = +p.dataset.len; const k = clamp(cs * 1.6 - i * 0.04); p.setAttribute('stroke-dashoffset', L * (1 - k)); });
+  document.querySelectorAll('.nd').forEach((c, i) => c.setAttribute('opacity', clamp(cs * 1.6 - i * 0.04 - .8) * 5));
+  const sb = seg(t, 6.2, 6.9);
+  $('scanBar').style.top = (-60 + 572 * sb) + 'px'; $('scanBar').style.opacity = sb > 0 && sb < 1 ? 1 : 0;
+  $('circuit').style.opacity = 1;
+  // ring glow on glass card
+  const glow = .5 + .5 * Math.sin(t * 2);
+  $('glassRing').style.boxShadow = `0 0 ${24 + 14 * glow}px ${ACCENT}55, 0 0 0 1.5px ${ACCENT}${Math.round(40 + 40 * glow).toString(16)}`;
+  // PIN entry
+  let filled = 0;
+  TAPS.forEach((ti, i) => { if (t >= ti) filled = i + 1; });
+  KEYS.forEach(k => setKeyPress('g', k, 0, 0));
+  TAPS.forEach((ti, i) => { const pr = bell(seg(t, ti - .05, ti + .17)); const rp = seg(t, ti, ti + .4); if (pr > 0 || (rp > 0 && rp < 1)) setKeyPress('g', PIN[i], pr, rp); });
+  { const pr = bell(seg(t, OK_T - .05, OK_T + .17)), rp = seg(t, OK_T, OK_T + .45); const el = $('gkok'); el.style.transform = `scale(${1 - .08 * pr})`; const r = el.querySelector('.ripple'); r.style.opacity = rp > 0 && rp < 1 ? 1 - rp : 0; r.style.transform = `scale(${.3 + rp * 2.6})`; }
+  for (let i = 0; i < 6; i++) {
+    const d = $('gd' + i), on = i < filled;
+    const pop = on ? bell(seg(t, TAPS[i], TAPS[i] + .2)) : 0;
+    d.style.background = on ? ACCENT : 'transparent'; d.style.borderColor = on ? ACCENT : 'rgba(255,255,255,.35)';
+    d.style.transform = `scale(${1 + pop * .5})`; d.style.boxShadow = on ? `0 0 10px ${ACCENT}` : 'none';
+    const hd = $('hd' + i); hd.style.borderColor = '#e0f2fe';
+  }
+  // unlock -> success -> home screen
+  const u = seg(t, 9.75, 10.05), home = eio(seg(t, 10.55, 11.05));
+  $('glassInner').style.opacity = 1 - u; $('glassInner').style.transform = `scale(${1 - .08 * u})`;
+  const sv = seg(t, 9.85, 10.1) * (1 - seg(t, 10.55, 10.85));
+  $('success').style.opacity = sv; $('success').style.transform = `scale(${lerp(.8, 1, eob(seg(t, 9.85, 10.2)))})`;
+  $('sucRing').setAttribute('stroke-dashoffset', 239 * (1 - eo(seg(t, 9.85, 10.25))));
+  $('sucTick').setAttribute('stroke-dashoffset', 50 * (1 - eo(seg(t, 10.1, 10.35))));
+  $('home').style.opacity = home; $('home').style.transform = `translateY(${(1 - home) * 40}px)`;
+  document.querySelectorAll('#home .app').forEach((a, i) => { const k = eob(seg(t, 10.8 + i * .07, 11.15 + i * .07)); a.style.transform = `scale(${k})`; a.style.opacity = clamp(k); });
+  document.querySelectorAll('#home .bar i').forEach((b, i) => { b.style.transform = `scaleX(${eo(seg(t, 10.9, 11.6))})`; b.style.transformOrigin = 'left'; });
+  // projector
+  const pOn = clamp(seg(t, 3.85, 4.2));
+  $('beam').setAttribute('opacity', pOn * (.75 + .25 * Math.sin(t * 9)) * (1 - .5 * seg(t, 7.2, 7.8)));
+  $('pool').setAttribute('opacity', .25 + .75 * pOn);
+  $('disc').setAttribute('opacity', .55 + .45 * pOn);
+}
+
+/* ---------- captions ---------- */
+const CAPS = [
+  [0.4, 'Máy chủ tại nhà của bạn'],
+  [3.8, 'Màn hình khóa <b>bằng mã PIN</b>'],
+  [7.55, 'Nhập PIN · <b>mở khóa tức thì</b>'],
+  [9.9, 'Chào mừng về <b>Home OS</b>'],
+];
+function renderCaption(t) {
+  let cur = -1; CAPS.forEach(([ts], i) => { if (t >= ts) cur = i; });
+  const a = $('capA'), b = $('capB');
+  if (cur < 0) { a.style.opacity = 0; b.style.opacity = 0; return; }
+  const k = eo(seg(t, CAPS[cur][0], CAPS[cur][0] + 0.4));
+  a.innerHTML = CAPS[cur][1]; a.style.opacity = k; a.style.transform = `translateX(-50%) translateY(${(1 - k) * 14}px) scale(${lerp(.92, 1, k)})`;
+  if (cur > 0) { b.innerHTML = CAPS[cur - 1][1]; b.style.opacity = 1 - k; b.style.transform = `translateX(-50%) translateY(${-k * 14}px)`; }
+  else b.style.opacity = 0;
+}
+
+/* ---------- master render ---------- */
+function render(t) {
+  const frame = Math.round(t * 30);
+  // background motion
+  $('b1').style.transform = `translate(${-60 + Math.sin(t * .5) * 30}px, ${200 + Math.cos(t * .4) * 20}px)`;
+  $('b2').style.transform = `translate(${380 + Math.cos(t * .45) * 30}px, ${150 + Math.sin(t * .5) * 30}px)`;
+  $('b3').style.transform = `translate(${260 + Math.sin(t * .35) * 40}px, ${650 + Math.cos(t * .5) * 20}px)`;
+  document.querySelectorAll('.st').forEach((el, i) => {
+    const s = STREAKS[i], travel = 260, x = ((t * s.sp + s.off) % travel);
+    const px = s.side ? 720 - x - s.w + 40 : x - 40 - (s.w) + 40;
+    el.style.left = (s.side ? 720 - (x) : x - s.w) + 'px';
+    el.style.opacity = Math.sin(Math.PI * x / travel) * .9;
+  });
+  document.querySelectorAll('.pt').forEach((el, i) => {
+    const p = PARTS[i]; const y = ((p.y - t * p.sp) % 1000 + 1000) % 1000;
+    el.style.transform = `translate(${p.x + Math.sin(t + p.ph) * 8}px, ${y}px)`; el.style.opacity = .3 + .5 * (.5 + .5 * Math.sin(t * 2 + p.ph));
+  });
+  $('arc1').setAttribute('stroke-width', 4 + Math.sin(t * 3) * 1);
+  // title entrance
+  const ti = eob(seg(t, 0, .6));
+  $('title').style.transform = `scale(${lerp(.85, 1, ti)})`; $('title').style.opacity = clamp(seg(t, 0, .35));
+  // grid scroll
+  applyPose(pose(t), t);
+  renderFx(t, frame);
+  renderCard(t);
+  renderCaption(t);
+}
+window.render = render;
+render(0);
+</script>
+</body>
+</html>
