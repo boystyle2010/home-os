@@ -173,7 +173,7 @@ function widgetDropOrder(st, x, y) {
 // The look of the last session (saved on this device), used until /api/settings answers:
 // without it the first frame used the dark default, painted the base colour over the light
 // splash screen and stored "dark" for the next start, so a light Home OS flashed dark first.
-const LOOK_KEYS = ['lang', 'themeMode', 'accent', 'fontScale', 'uiStyle', 'iconStyle', 'glassBlur', 'glassOpacity',
+const LOOK_KEYS = ['lang', 'lockStyle', 'themeMode', 'accent', 'fontScale', 'uiStyle', 'iconStyle', 'glassBlur', 'glassOpacity',
   'splash', 'wallpaper', 'customWallpaper', 'wallpaperDim', 'motionEnabled', 'navStyle', 'navPosition'];
 const LOOK_CACHE = 'homeos_look';
 function initialSettings() {
@@ -1279,7 +1279,7 @@ export default function App() {
   };
 
   if (!authStatus.authenticated) {
-    return <LockScreen onUnlock={loadAll} accent={settings.accent} iconSrc={appIconUrl(settings)} t={t} />;
+    return <LockScreen onUnlock={loadAll} settings={settings} look={authStatus.look} iconSrc={appIconUrl(settings)} />;
   }
 
   const openIds = new Set(openApps.map((a) => a.id));

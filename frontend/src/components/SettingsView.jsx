@@ -80,6 +80,7 @@ const PAGE_KEYS = {
   layout: ['mobileCols', 'desktopCols', 'iconSize', 'showLabels', 'groupFolders', 'showClock', 'showHealth', 'showSearch', 'motionEnabled', 'defaultOpenMode', 'searchEngine', 'searchUrl'],
   language: ['lang'],
   network: ['routeOverride'],
+  security: ['lockStyle'],
 };
 
 // Sub-pages reached from another sub-page: the back button returns there.
@@ -114,6 +115,8 @@ function describe(key, value, t) {
       return [t.appIconShape, t[`iconShape_${value}`] || value];
     case 'clockStyle':
       return [t.clockStyle, named(CLOCK_STYLES, value)];
+    case 'lockStyle':
+      return [t.lockStyle, t[`lockStyle_${value}`] || value];
     case 'use24h':
       return [t.timeFormat, onOff(value)];
     case 'showSeconds':
@@ -1233,6 +1236,30 @@ export default function SettingsView({
                   {authStatus?.ssoTeam ? t.ssoTrusts.replace('{team}', authStatus.ssoTeam) : t.ssoOffHelp}
                 </div>
               </div>
+
+              <Section title={t.lockStyle} changed={isChanged('lockStyle')} t={t} accent={accent}>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {['hologram', 'classic'].map((id) => (
+                    <button
+                      key={id}
+                      onClick={() => update({ lockStyle: id })}
+                      aria-pressed={(draft.lockStyle || 'hologram') === id}
+                      className={`liquid-glass border p-2.5 text-left ${cardBg}`}
+                      style={selectedStyle((draft.lockStyle || 'hologram') === id)}
+                    >
+                      <span className={`lock-thumb lock-thumb-${id}`} style={{ '--lock-accent': accent }} aria-hidden="true">
+                        <span className="lock-thumb-card">
+                          <span className="lock-thumb-logo" />
+                          <span className="lock-thumb-dots" />
+                          <span className="lock-thumb-pad" />
+                        </span>
+                      </span>
+                      <span className="block mt-2 text-[14px] font-semibold">{t[`lockStyle_${id}`]}</span>
+                      <span className={`block text-[12px] leading-snug ${muted}`}>{t[`lockStyleDesc_${id}`]}</span>
+                    </button>
+                  ))}
+                </div>
+              </Section>
 
               <div className={`liquid-glass border p-4 space-y-3 ${cardBg}`}>
                 {authStatus?.pinEnabled && (

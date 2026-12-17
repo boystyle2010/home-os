@@ -1,0 +1,212 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Delete, Lock } from 'lucide-react';
+
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'];
+const INTRO_MS = 1500; // spark → hologram → glass; keypad is usable before it ends
+const UNLOCK_MS = 750;
+
+// Deterministic jagged "lightning" paths around the card (viewBox 0..100).
+function makeBolts() {
+  let seed = 7;
+  const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const bolts = [];
+  const starts = [
+    [14, 22, -1, -0.2], [14, 58, -1, 0.3], [86, 30, 1, -0.3], [86, 70, 1, 0.2],
+    [36, 9, -0.2, -1], [70, 9, 0.3, -1], [30, 91, -0.3, 1], [66, 91, 0.2, 1],
+  ];
+  for (const [x, y, dx, dy] of starts) {
+    const len = 9 + r() * 7;
+    let d = `M${x} ${y}`;
+    for (let i = 1; i <= 6; i++) {
+      const k = i / 6;
+      const o = (r() - 0.5) * 3.2;
+      d += ` L${(x + dx * len * k - dy * o).toFixed(1)} ${(y + dy * len * k + dx * o).toFixed(1)}`;
+    }
+    bolts.push(d);
+  }
+  return bolts;
+}
+const BOLTS = makeBolts();
+
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconSrc = '/icons/homeos-grid-aurora.svg', t, lang = 'vi' }) {
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState('intro'); // intro | ready | success
+  const [shaking, setShaking] = useState(false);
+  const [activeKey, setActiveKey] = useState(null);
+  const [now, setNow] = useState(() => new Date());
+  const reduced = useMemo(prefersReducedMotion, []);
+  const pinRef = useRef(pin);
+  pinRef.current = pin;
+
+  useEffect(() => {
+    const id = setTimeout(() => setPhase((p) => (p === 'intro' ? 'ready' : p)), reduced ? 0 : INTRO_MS);
+    return () => clearTimeout(id);
+  }, [reduced]);
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 10_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const flashKey = (k) => {
+    setActiveKey(k);
+    setTimeout(() => setActiveKey((cur) => (cur === k ? null : cur)), 160);
+  };
+
+  const submitPin = useCallback(async (value) => {
+    if (busy || value.length < 4) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: value }),
+      });
+      if (res.ok) {
+        setPhase('success');
+        setTimeout(onUnlock, reduced ? 0 : UNLOCK_MS);
+        return;
+      }
+      setError(t.wrongPin);
+    } catch {
+      setError(t.connectionError);
+    }
+    setPin('');
+    setShaking(true);
+    setTimeout(() => setShaking(false), 500);
+    setBusy(false);
+  }, [busy, onUnlock, reduced, t]);
+
+  const pressDigit = useCallback((d) => {
+    if (busy || pinRef.current.length >= 6) return;
+    setPin((p) => p + d);
+    setError('');
+  }, [busy]);
+
+  const pressKey = useCallback((k) => {
+    if (k === 'del') setPin((p) => p.slice(0, -1));
+    else if (k === 'ok') submitPin(pinRef.current);
+    else pressDigit(k);
+  }, [pressDigit, submitPin]);
+
+  // Physical keyboard (desktop): digits, Backspace, Enter, Escape.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      let k = null;
+      if (/^[0-9]$/.test(e.key)) k = e.key;
+      else if (e.key === 'Backspace') k = 'del';
+      else if (e.key === 'Enter') k = 'ok';
+      else if (e.key === 'Escape') { setPin(''); setError(''); return; }
+      if (!k) return;
+      e.preventDefault();
+      flashKey(k);
+      pressKey(k);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pressKey]);
+
+  const locale = lang === 'en' ? 'en-US' : 'vi-VN';
+  const time = now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false });
+  const date = now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+  const success = phase === 'success';
+
+  return (
+    <div
+      className={`lock-root ${reduced ? 'lock-reduced' : ''} ${success ? 'is-success' : ''}`}
+      style={{ '--lock-accent': accent }}
+    >
+      {/* Background: aurora, neon arc, light streaks, reflective grid floor */}
+      <div className="lock-bg" aria-hidden="true">
+        <span className="lock-blob lock-blob-1" />
+        <span className="lock-blob lock-blob-2" />
+        <span className="lock-blob lock-blob-3" />
+        <span className="lock-arc" />
+        {[0, 1, 2, 3, 4, 5].map((i) => <span key={i} className={`lock-streak lock-streak-${i}`} />)}
+        <span className="lock-floor" />
+        <span className="lock-horizon" />
+      </div>
+
+      <div className="lock-layout">
+        {/* Desktop-only side: big clock + brand */}
+        <section className="lock-side">
+          <div className="lock-time">{time}</div>
+          <div className="lock-date">{date}</div>
+          <div className="lock-brand">
+            <img src={iconSrc} alt="" className="w-9 h-9 rounded-[10px]" />
+            <span>Home OS</span>
+          </div>
+          <p className="lock-hint">{t.keyboardHint}</p>
+        </section>
+
+        {/* The hologram card */}
+        <section className="lock-stage">
+          <span className="lock-spark" aria-hidden="true" />
+          <span className="lock-ring" aria-hidden="true" />
+          <svg className="lock-bolts" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            {BOLTS.map((d, i) => (
+              <path key={i} d={d} style={{ animationDelay: `${300 + (i % 4) * 90}ms` }} />
+            ))}
+          </svg>
+
+          <div className={`lock-tilt ${shaking ? 'lock-shake' : ''}`}>
+            <div className={`lock-card ${error ? 'has-error' : ''}`}>
+              <div className="lock-holo" aria-hidden="true">
+                <i className="lock-corner tl" /><i className="lock-corner tr" />
+                <i className="lock-corner bl" /><i className="lock-corner br" />
+                <span className="lock-scan" />
+              </div>
+
+              <div className="lock-content">
+                <img src={iconSrc} alt="Home OS" className="w-16 h-16 mx-auto rounded-2xl shadow-lg" />
+                <h1 className="mt-4 text-lg font-bold flex items-center justify-center gap-1.5">
+                  <Lock size={16} />
+                  Home OS
+                </h1>
+                <p className="text-xs text-slate-300/80 mt-1">{t.enterPin}</p>
+
+                <div className="flex justify-center gap-2.5 py-5" aria-label={`${pin.length}/6`}>
+                  {[0, 1, 2, 3, 4, 5].map((i) => (
+                    <span key={i} className={`lock-dot ${i < pin.length ? 'on' : ''}`} />
+                  ))}
+                </div>
+
+                <div className="h-4 -mt-2 mb-2 text-xs text-rose-400 font-medium" role="alert">{error}</div>
+
+                <div className="grid grid-cols-3 gap-2.5">
+                  {KEYS.map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => pressKey(k)}
+                      disabled={k === 'ok' && (pin.length < 4 || busy)}
+                      aria-label={k === 'del' ? t.deleteDigit : k === 'ok' ? 'OK' : k}
+                      className={`lock-key ${k === 'ok' ? 'lock-key-ok' : ''} ${activeKey === k ? 'is-active' : ''}`}
+                    >
+                      {k === 'del' ? <Delete size={18} /> : k === 'ok' ? 'OK' : k}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="lock-success" aria-hidden={!success}>
+                <span className="lock-check"><Check size={40} strokeWidth={3} /></span>
+                <div className="mt-4 text-lg font-bold">{t.unlocked}</div>
+                <div className="text-xs text-slate-300/80 mt-1">{t.welcomeHome}</div>
+              </div>
+            </div>
+          </div>
+
+          <span className="lock-projector" aria-hidden="true" />
+        </section>
+      </div>
+    </div>
+  );
+}

@@ -143,7 +143,12 @@ func main() {
 	})
 
 	mux.HandleFunc("GET /api/auth/status", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, authMgr.Status(r))
+		// Look carries the lock screen's style, language and accent, so a device
+		// that has never signed in still draws the lock screen the owner chose.
+		writeJSON(w, http.StatusOK, struct {
+			auth.Status
+			Look db.LockLook `json:"look"`
+		}{authMgr.Status(r), db.GetLockLook(database)})
 	})
 
 	mux.HandleFunc("POST /api/auth/login", func(w http.ResponseWriter, r *http.Request) {
