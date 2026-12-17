@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Per-account **PIN** that unlocks a browser that is already signed in; five wrong PINs ask for the password again.
 - Settings → Account & security: change your password (administrators included), PIN, two-step verification, sign out other devices. Administrators: user accounts (add, reset password, role, disable, turn off 2FA, delete) and SSO.
 - The Hologram, Robot and Classic lock screens show the sign-in and create-account form, in Vietnamese or English.
+- Robot lock screen layouts: on a phone held upright the robot stands at the left edge beside the PIN pad, waves, then rests a hand on the card, with the projector by its right foot; on the sign-in form it leans in from the card's left edge. On tablets, PCs and phones turned sideways the whole robot stands beside the card as in the promo video, and the card fits a short landscape screen.
 
 ### Changed
 - Passwords and PINs are stored as salted PBKDF2-SHA512 hashes; 2FA and SSO secrets are encrypted with AES-256-GCM using the new `/data/auth.key`. Sign-in is rate limited per IP and per username.

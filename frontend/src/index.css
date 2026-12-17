@@ -749,19 +749,59 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 .lock-reduced .lock-spark, .lock-reduced .lock-ring, .lock-reduced .lock-bolts, .lock-reduced .lock-holo { display: none; }
 .lock-reduced, .lock-reduced * { animation: none !important; }
 
-/* ───────────── Lock screen: Robot style (Hologram + mascot) ───────────── */
-.lock-cardcol { position: relative; display: flex; flex-direction: column; align-items: center; }
-.with-robot .lock-stage { padding-top: 142px; }
-.lock-robot { position: absolute; left: 18px; top: 0; width: 82px; height: 158px; overflow: visible; z-index: 4; }
-@media (min-width: 1024px) {
+/* ───────────── Lock screen: Robot style (Hologram + mascot) ─────────────
+   Wide screens (tablet, PC, any phone turned sideways): the whole robot stands
+   on the floor beside the card and points at it, as in the promo video.
+   Phone held upright: the PIN pad shrinks so a big robot fits beside it with a
+   hand on the card's edge; the sign-in form keeps its width and the robot
+   peeks out from behind its left edge. */
+.lock-cardcol { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; }
+.lock-robot { position: relative; flex: none; overflow: visible; z-index: 2; }
+.with-robot .lock-stage { flex-direction: row; align-items: flex-end; }
+
+@media (max-width: 767px) and (orientation: portrait) {
+  .with-robot .lock-layout { padding-left: 12px; padding-right: 12px; }
+  /* Robot against the left edge; the projector sits by its right foot and beams the card up */
+  .robot-pin .lock-robot { width: 150px; height: 290px; margin: 0 -22px 0 -26px; }
+  .robot-pin .lock-stage { align-self: stretch; justify-content: flex-start; }
+  .robot-pin .lock-cardcol { padding-bottom: 46px; }
+  .robot-pin .lock-projector { position: absolute; left: -22px; bottom: 8px; width: 64px; height: 16px; margin: 0; z-index: 3; }
+  .robot-pin .lock-projector::after { left: 0; bottom: 50%; width: 250px; height: 58px; transform: none;
+    clip-path: polygon(10% 100%, 16% 100%, 100% 0, 20% 0); }
+  .robot-pin .auth-link { font-size: 12px; white-space: nowrap; }
+  .robot-pin .lock-card { width: min(250px, calc(100vw - 126px)); padding: 22px 14px 18px; }
+  .robot-pin .lock-card .lock-key { height: 46px; font-size: 18px; }
+  .robot-pin .lock-card .grid { gap: 8px; }
+  /* Sign-in form: the robot stands in front of the card's left edge and leans in,
+     its head and one hand just over the edge (inside the card's padding) */
+  .robot-form .lock-robot { width: 120px; height: 232px; margin: 0 -6px 8px -22px; rotate: 7deg; transform-origin: 45% 96%; }
+  .robot-form .lock-card { width: min(320px, calc(100vw - 116px)); padding: 24px 18px 20px; }
+}
+@media (max-width: 379px) and (orientation: portrait) {
+  .robot-form .lock-card { padding-left: 15px; padding-right: 15px; }
+  .robot-form .auth-tab { font-size: 12px; gap: 4px; }
+  .robot-form .auth-tab svg { display: none; }
+}
+@media (min-width: 768px), (orientation: landscape) {
   .with-robot .lock-layout { gap: clamp(32px, 5vw, 96px); }
-  .with-robot .lock-stage { flex-direction: row; align-items: flex-end; padding-top: 0; }
-  .lock-robot { position: relative; left: auto; top: auto; width: 215px; height: 415px; margin: 0 -18px -6px 0; flex: none; }
+  .lock-robot { width: 215px; height: 415px; margin: 0 22px -6px 0; }
+}
+/* Phone turned sideways: everything has to fit in ~400px of height */
+@media (orientation: landscape) and (max-height: 560px) {
+  .lock-layout { padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .lock-card { padding: 16px 20px 14px; }
+  .lock-card .lock-key { height: 40px; }
+  .lock-card .lock-content > img, .lock-card .auth-head img { display: none; }
+  .lock-card .lock-content > h1 { margin-top: 0; }
+  .lock-card .lock-content .py-5 { padding-top: 12px; padding-bottom: 12px; }
+  .lock-card .auth-form { gap: 7px; }
+  .lock-card .auth-input { height: 40px; }
+  .lock-card .auth-submit { height: 42px; }
+  .lock-robot { height: calc(100dvh - 40px); width: calc((100dvh - 40px) * .517); max-height: 415px; max-width: 215px; }
 }
 
 .hr-robot { --fS: 4deg; --fE: -4deg; --bS: 6deg; --bE: -4deg; --tilt: 0deg; --gx: 0px; --gy: 0px;
-  animation: hr-enter-down .5s cubic-bezier(.2, 1.2, .4, 1) both; }
-@media (min-width: 1024px) { .hr-robot { animation-name: hr-enter-left; } }
+  animation: hr-enter-left .5s cubic-bezier(.2, 1.2, .4, 1) both; }
 .hr-robot g, .hr-robot rect, .hr-robot path, .hr-robot circle { transform-box: view-box; }
 .hr-armF, .hr-foreF, .hr-armB, .hr-foreB, .hr-head { transition: transform .35s cubic-bezier(.3, 1.35, .5, 1); }
 .hr-armF { transform-origin: 222px 262px; transform: rotate(var(--fS)); }
@@ -789,12 +829,20 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 .m-happy .hr-eyes, .m-happy .hr-mouth { opacity: 0; }
 .m-happy .hr-happy, .m-happy .hr-grin, .m-happy .hr-thumb { opacity: 1; }
 .m-happy .hr-hop { animation: hr-hop .5s cubic-bezier(.3, 0, .5, 1) .05s; }
-/* Phone: the robot stands on the card's top edge, so it points down at the keypad */
-@media (max-width: 1023px) {
-  .lock-robot.m-point { --fS: -42deg; --fE: -8deg; --gx: 8px; --gy: 8px; }
-  .lock-robot.m-watch { --fS: -28deg; --fE: -36deg; --tilt: 3deg; --gx: 8px; --gy: 9px; }
-  .lock-robot.m-poke { --fS: -50deg; --fE: 4deg; --gx: 8px; --gy: 9px; }
+/* Phone upright, PIN pad: wave hello, then rest a hand on the card's edge */
+@media (max-width: 767px) and (orientation: portrait) {
+  .robot-pin .lock-robot.m-point { --fS: -150deg; --fE: -10deg; --gx: 10px; --gy: -4px; }
+  .robot-pin .lock-robot.m-point .hr-foreF { animation: hr-wave .55s ease-in-out .5s 3 alternate; }
+  .robot-pin .lock-robot.m-watch { --fS: -58deg; --fE: -30deg; --tilt: 5deg; --gx: 11px; --gy: 4px; }
+  .robot-pin .lock-robot.m-poke { --fS: -70deg; --fE: -12deg; --tilt: 8deg; --gx: 12px; --gy: 6px; }
+  /* Sign-in form: peeking from behind the card, waving with the free arm */
+  .robot-form .lock-robot.m-point { --bS: 150deg; --bE: 10deg; --fS: -34deg; --fE: -48deg; --tilt: 4deg; --gx: 8px; }
+  .robot-form .lock-robot.m-point .hr-foreB { animation: hr-wave-b .55s ease-in-out .5s 3 alternate; }
+  .robot-form .lock-robot.m-watch { --bS: 10deg; --bE: -6deg; --fS: -34deg; --fE: -48deg; --tilt: 10deg; --gx: 12px; --gy: 2px; }
+  .robot-form .lock-robot.m-poke { --bS: 14deg; --bE: -8deg; --fS: -40deg; --fE: -44deg; --tilt: 14deg; --gx: 13px; --gy: 5px; }
 }
+@keyframes hr-wave { from { transform: rotate(-26deg); } to { transform: rotate(22deg); } }
+@keyframes hr-wave-b { from { transform: rotate(26deg); } to { transform: rotate(-22deg); } }
 
 /* The robot walks in and points first; the spark and card follow */
 .with-robot .lock-spark { animation-delay: .4s; }

@@ -155,7 +155,7 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
 
   return (
     <div
-      className={`lock-root ${reduced ? 'lock-reduced' : ''} ${success ? 'is-success' : ''} ${mascot ? 'with-robot' : ''}`}
+      className={`lock-root ${reduced ? 'lock-reduced' : ''} ${success ? 'is-success' : ''} ${mascot ? `with-robot ${pinMode ? 'robot-pin' : 'robot-form'}` : ''}`}
       style={{ '--lock-accent': accent }}
     >
       {/* Background: aurora, neon arc, light streaks, reflective grid floor */}
