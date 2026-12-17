@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Accounts.** The first visitor creates the administrator; afterwards administrators add accounts in Settings (no open sign-up). Sign in with username and password, with **keep me signed in for 30 days**.
+- **Two-step verification** with an authenticator app (QR code) and ten one-time backup codes.
+- **Single sign-on** with OpenID Connect providers (Authentik, Keycloak, Authelia, Google, Microsoft…): PKCE, state and nonce checks, link by verified email or create accounts, allowed groups.
+- Per-account **PIN** that unlocks a browser that is already signed in; five wrong PINs ask for the password again.
+- Settings → Account & security: change your password (administrators included), PIN, two-step verification, sign out other devices. Administrators: user accounts (add, reset password, role, disable, turn off 2FA, delete) and SSO.
+- The Hologram, Robot and Classic lock screens show the sign-in and create-account form, in Vietnamese or English.
+
+### Changed
+- Passwords and PINs are stored as salted PBKDF2-SHA512 hashes; 2FA and SSO secrets are encrypted with AES-256-GCM using the new `/data/auth.key`. Sign-in is rate limited per IP and per username.
+- Upgrading from the PIN-only lock: create the administrator once, entering the old PIN; it becomes that account's PIN.
+- Server settings and backups are for administrators only.
+- Built with Go 1.27 and current dependencies.
+
 ## [0.14.7] - 2026-12-15
 
 ### Fixed

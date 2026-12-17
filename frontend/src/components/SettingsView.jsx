@@ -29,6 +29,8 @@ import {
   Palette,
   RotateCcw,
   ShieldCheck,
+  Users,
+  KeyRound,
   Upload,
   Wifi,
   X,
@@ -50,6 +52,7 @@ import { AppManagerCard, HomeAssistantCard, OmniDriveBackupCard, OmniDriveCard, 
 import ClockWidget from './ClockWidget';
 import ProBadge from './ProBadge';
 import WeatherSettings from './WeatherSettings';
+import { AccountPanel, SSOPage, UsersPage } from './AccountSettings';
 
 const CLOCK_STYLES = [
   { id: 'minimal', label: 'Minimal' },
@@ -84,7 +87,7 @@ const PAGE_KEYS = {
 };
 
 // Sub-pages reached from another sub-page: the back button returns there.
-const PARENT_PAGE = { appmanager: 'apps', omnidrive: 'apps', homeassistant: 'apps', ubuntuupdate: 'apps', backupmanager: 'apps' };
+const PARENT_PAGE = { users: 'security', sso: 'security', appmanager: 'apps', omnidrive: 'apps', homeassistant: 'apps', ubuntuupdate: 'apps', backupmanager: 'apps' };
 
 // Human-readable label + value for the "unsaved changes" list.
 function describe(key, value, t) {
@@ -187,6 +190,7 @@ export default function SettingsView({
   network,
   authStatus,
   onLock,
+  onSignOut,
   onRefreshAll,
   closeSignal = 0,
   onEditWidgets,
@@ -205,8 +209,6 @@ export default function SettingsView({
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [page]);
-  const [currentPin, setCurrentPin] = useState('');
-  const [newPin, setNewPin] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
   const [saveState, setSaveState] = useState('idle'); // idle | saving | saved | error
   const [confirmClose, setConfirmClose] = useState(false);
@@ -273,6 +275,8 @@ export default function SettingsView({
     : 'bg-white/[0.05] border-white/[0.07] text-slate-100';
   const rowDivider = isLight ? 'divide-slate-900/8' : 'divide-white/8';
   const muted = isLight ? 'text-slate-500' : 'text-slate-400';
+  // Cloudflare Access identities (no account) keep full access, as before accounts existed.
+  const isAdmin = authStatus?.user ? authStatus.user.role === 'admin' : !!authStatus?.ssoEmail;
   const field = isLight
     ? 'bg-slate-900/[0.04] border-slate-900/10'
     : 'bg-white/[0.06] border-white/15';
@@ -307,6 +311,8 @@ export default function SettingsView({
     notify: t.notifications,
     wol: 'Wake-on-LAN',
     security: t.securityPin,
+    users: t.usersPage,
+    sso: t.ssoPage,
     backup: t.backupRestore,
     about: t.about,
   };
@@ -484,24 +490,26 @@ export default function SettingsView({
                     icon={<ShieldCheck size={18} />}
                     iconColor="#ef4444"
                     title={t.securityPin}
-                    subtitle={authStatus?.pinEnabled ? t.pinStatusOn : t.pinStatusOff}
+                    subtitle={authStatus?.user ? `${authStatus.user.username} · ${authStatus.user.role === 'admin' ? t.roleAdmin : t.roleUser}` : authStatus?.pinEnabled ? t.pinStatusOn : t.pinStatusOff}
                     accent={accent}
                     onClick={() => {
                       setStatusMsg('');
                       setPage('security');
                     }}
                   />
-                  <SettingsRow
-                    icon={<Download size={18} />}
-                    iconColor="#06b6d4"
-                    title={t.backupRestore}
-                    subtitle={t.backupSubtitle}
-                    accent={accent}
-                    onClick={() => {
-                      setStatusMsg('');
-                      setPage('backup');
-                    }}
-                  />
+                  {isAdmin && (
+                    <SettingsRow
+                      icon={<Download size={18} />}
+                      iconColor="#06b6d4"
+                      title={t.backupRestore}
+                      subtitle={t.backupSubtitle}
+                      accent={accent}
+                      onClick={() => {
+                        setStatusMsg('');
+                        setPage('backup');
+                      }}
+                    />
+                  )}
                 </div>
               </Section>
 
@@ -1226,7 +1234,7 @@ export default function SettingsView({
 
           {page === 'security' && (
             <div className="space-y-4">
-              <p className={`text-[13px] px-1 ${muted}`}>{t.securityNote}</p>
+              <AccountPanel t={t} accent={accent} isLight={isLight} authStatus={authStatus} onRefreshAll={onRefreshAll} onLock={onLock} onSignOut={onSignOut} />
               <div className={`liquid-glass border p-4 text-[14px] ${cardBg}`}>
                 <div className="font-medium">
                   {authStatus?.ssoEmail ? t.ssoActive : authStatus?.ssoTeam ? t.ssoInactive : t.ssoOff}
@@ -1262,63 +1270,19 @@ export default function SettingsView({
                 </div>
               </Section>
 
-              <div className={`liquid-glass border p-4 space-y-3 ${cardBg}`}>
-                {authStatus?.pinEnabled && (
-                  <input
-                    type="password"
-                    inputMode="numeric"
-                    maxLength={6}
-                    placeholder={t.currentPin}
-                    value={currentPin}
-                    onChange={(e) => setCurrentPin(e.target.value)}
-                    className={`w-full px-3.5 py-3 r-control border outline-none text-[16px] ${field}`}
-                  />
-                )}
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={6}
-                  placeholder={t.newPin}
-                  value={newPin}
-                  onChange={(e) => setNewPin(e.target.value)}
-                  className={`w-full px-3.5 py-3 r-control border outline-none text-[16px] ${field}`}
-                />
-                <button
-                  onClick={async () => {
-                    const res = await fetch('/api/auth/pin', {
-                      method: 'PUT',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ currentPin, newPin }),
-                    }).catch(() => null);
-                    if (res?.ok) {
-                      setCurrentPin('');
-                      setNewPin('');
-                      setStatusMsg(newPin ? t.pinUpdated : t.pinRemoved);
-                      onRefreshAll();
-                    } else {
-                      setStatusMsg(t.wrongPin);
-                    }
-                  }}
-                  className="w-full py-3 r-control font-semibold text-white text-[15px]"
-                  style={{ backgroundColor: accent }}
-                >
-                  {t.savePin}
-                </button>
-                {statusMsg && <div className="text-center text-[14px] font-medium opacity-80">{statusMsg}</div>}
-              </div>
-
-              {authStatus?.pinEnabled && (
-                <button
-                  onClick={onLock}
-                  className="w-full py-3 r-control border text-[14px] font-semibold flex items-center justify-center gap-2"
-                  style={{ color: 'var(--bad)', borderColor: 'color-mix(in srgb, var(--bad) 40%, transparent)' }}
-                >
-                  <Lock size={15} />
-                  {t.lockNow}
-                </button>
+              {isAdmin && (
+                <Section title={t.administration} t={t}>
+                  <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`}>
+                    <SettingsRow icon={<Users size={18} />} iconColor="#6366f1" title={t.usersPage} subtitle={t.usersSubtitle} accent={accent} onClick={() => setPage('users')} />
+                    <SettingsRow icon={<KeyRound size={18} />} iconColor="#0ea5e9" title={t.ssoPage} subtitle={t.ssoSubtitle} accent={accent} onClick={() => setPage('sso')} />
+                  </div>
+                </Section>
               )}
             </div>
           )}
+
+          {page === 'users' && <UsersPage t={t} accent={accent} isLight={isLight} authStatus={authStatus} />}
+          {page === 'sso' && <SSOPage t={t} accent={accent} isLight={isLight} />}
 
           {page === 'backup' && (
             <div className="space-y-4">

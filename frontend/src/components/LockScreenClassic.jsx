@@ -1,7 +1,21 @@
 import { useState } from 'react';
-import { Delete, Lock } from 'lucide-react';
+import { Delete, Lock, LogOut } from 'lucide-react';
+import AuthForm, { authError } from './AuthForm';
 
-export default function LockScreenClassic({ onUnlock, accent = '#ec4899', iconSrc = '/icons/homeos-grid-aurora.svg', t }) {
+export default function LockScreenClassic({ onUnlock, accent = '#ec4899', iconSrc = '/icons/homeos-grid-aurora.svg', t, mode = 'pin', status }) {
+  if (mode !== 'pin') {
+    return (
+      <div className="min-h-dvh flex items-center justify-center p-6 bg-gradient-to-br from-slate-950 via-indigo-950/70 to-slate-950 text-white" style={{ '--lock-accent': accent }}>
+        <div className="liquid-glass border border-white/15 bg-white/6 p-7 w-full max-w-sm text-center shadow-2xl">
+          <AuthForm t={t} status={status} iconSrc={iconSrc} onSuccess={onUnlock} onFail={() => {}} />
+        </div>
+      </div>
+    );
+  }
+  return <ClassicPin onUnlock={onUnlock} accent={accent} iconSrc={iconSrc} t={t} status={status} />;
+}
+
+function ClassicPin({ onUnlock, accent, iconSrc, t, status }) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -10,7 +24,7 @@ export default function LockScreenClassic({ onUnlock, accent = '#ec4899', iconSr
     setBusy(true);
     setError('');
     try {
-      const res = await fetch('/api/auth/login', {
+      const res = await fetch('/api/auth/pin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pin: value }),
@@ -18,11 +32,13 @@ export default function LockScreenClassic({ onUnlock, accent = '#ec4899', iconSr
       if (res.ok) {
         onUnlock();
       } else {
-        setError(t.wrongPin);
+        const body = await res.json().catch(() => ({}));
+        setError(authError(t, body));
         setPin('');
+        if (body.error === 'pin_locked_out' || body.error === 'signed_out') setTimeout(onUnlock, 1600);
       }
     } catch {
-      setError('Connection error');
+      setError(t.connectionError);
       setPin('');
     } finally {
       setBusy(false);
@@ -49,7 +65,7 @@ export default function LockScreenClassic({ onUnlock, accent = '#ec4899', iconSr
             <Lock size={16} />
             Home OS
           </h1>
-          <p className="text-xs text-slate-400 mt-1">{t.enterPin}</p>
+          <p className="text-xs text-slate-400 mt-1">{status?.user?.username ? t.helloPin.replace('{name}', status.user.username) : t.enterPin}</p>
         </div>
 
         {/* PIN Dots */}
@@ -100,6 +116,17 @@ export default function LockScreenClassic({ onUnlock, accent = '#ec4899', iconSr
             OK
           </button>
         </div>
+
+        <button
+          type="button"
+          className="auth-link"
+          onClick={async () => {
+            try { await fetch('/api/auth/logout', { method: 'POST' }); } catch { /* reload anyway */ }
+            onUnlock();
+          }}
+        >
+          <LogOut size={14} /> {t.usePassword}
+        </button>
       </div>
     </div>
   );

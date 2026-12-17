@@ -91,7 +91,9 @@ It is a single ~11 MB Go binary with the React UI embedded, stores everything in
 - Home screen options: icon size, app names on/off, show/hide the clock, health card and search, motion effects, and the **navigation bar** — the classic dock (default) or a collapsed floating button, on the left, centre or right.
 - Weather for your device location or a **chosen city**, in °C or °F. The last forecast is kept on the device and retried in the background, and the location is remembered, so the home-screen app doesn't ask for location permission again and again.
 - Settings are a **draft with live preview**: every changed section is marked, a save bar lists each change as *before → after* with **Undo** and **Save**, and closing with unsaved changes asks first.
-- Optional **PIN lock** (4–6 digits, salted hash, HMAC-signed `HttpOnly` session cookie) protecting every API and proxied app; **Cloudflare Access** sessions are recognised.
+- **Accounts**: the first visitor creates the administrator; after that only administrators add accounts (no open sign-up). Sign in with username + password, **keep me signed in for 30 days**, optional **two-step verification** (TOTP app + one-time backup codes) and **single sign-on** with any OpenID Connect provider (Authentik, Keycloak, Authelia, Google, Microsoft…).
+- Optional per-account **PIN** to unlock a browser that is already signed in (5 wrong PINs → password again). Passwords and PINs are stored as salted PBKDF2-SHA512 hashes; TOTP and SSO secrets are encrypted with AES-256-GCM. Sign-in is rate limited per IP and per username. **Cloudflare Access** sessions are recognised.
+- Administrators manage accounts in Settings (add, reset a password, role, disable, turn off 2FA, delete) and are the only ones who can change server settings and backups.
 - **Backup & restore** of apps and settings as a JSON file.
 - English and Vietnamese UI, installable PWA, fonts bundled locally (works offline on your LAN).
 
@@ -168,7 +170,7 @@ In CasaOS use **Update** on the app, or AppManager Pro. Your apps and settings l
 | `HOMEOS_DATA_DIR` | `/data` | Where the SQLite database (`homeos.db`) is stored. |
 | `HOMEOS_DOCKER_SOCKET` | `/var/run/docker.sock` | Docker Engine socket used for discovery and live status. |
 | `HOMEOS_ICON_CDN` | jsDelivr mirror of dashboard-icons | Base URL of the icon library (needs `tree.json` and `png/<name>.png`). Change it only to use your own mirror. |
-| `HOMEOS_CF_ACCESS_TEAM_DOMAIN` | *(empty)* | Cloudflare Access team domain, e.g. `myteam.cloudflareaccess.com`. When set, a **signed** Access token from that team skips the PIN. Empty = Access sign-in off. |
+| `HOMEOS_CF_ACCESS_TEAM_DOMAIN` | *(empty)* | Cloudflare Access team domain, e.g. `myteam.cloudflareaccess.com`. When set, a **signed** Access token from that team skips the Home OS sign-in. Empty = Access sign-in off. |
 | `HOMEOS_CF_ACCESS_AUD` | *(empty)* | Optional Application Audience (AUD) tag. Restricts accepted tokens to the Home OS Access application (recommended). |
 | `HOMEOS_HA_PORT` | `8124` | Port of the Home Assistant relay (see below). `off` turns the relay off. |
 | `TZ` | `UTC` | Timezone of the container. |
@@ -179,7 +181,7 @@ In CasaOS use **Update** on the app, or AppManager Pro. Your apps and settings l
 |---|---|---|
 | `8085/tcp` | `8084` | Web UI, API and in-app proxy |
 | `8124/tcp` | `8124` | Optional Home Assistant relay (only requests with a one-time ticket from Home OS get through) |
-| `/data` | `/DATA/AppData/home-os/data` | Database: pinned apps, settings, PIN hash, session key |
+| `/data` | `/DATA/AppData/home-os/data` | Database (pinned apps, settings, accounts with hashed passwords/PINs, sessions) and `auth.key`, the key that encrypts 2FA and SSO secrets. Back up the whole folder. |
 | `/var/run/docker.sock` (read-only) | `/var/run/docker.sock` | Container discovery and state. Home OS never starts, stops or changes containers. |
 
 > **Port already in use?** Only change the left side of the mapping (`published: "8084"` or `-p 8084:8085`). The healthcheck inside the image always targets the internal port.
@@ -233,7 +235,7 @@ services:
 - **Search:** tap the *Search* pill above the dock (apps, notes, events).
 - **AppManager Pro:** create an API token in AppManager → Settings → API Token (scope *Update*) and paste it in *Settings → Server → AppManager Pro*, then *Test connection*.
 - **Server settings** (*Settings → Network & addresses / Notifications / Wake-on-LAN*) are saved as soon as you tap *Save* on that card: the LAN IP (overrides `HOMEOS_LAN_IP`), the AppManager Pro address, Bark notifications and Wake-on-LAN devices.
-- **Settings:** changes preview immediately. Tap the save bar to see the list of changes, then **Save** — or **Undo**. Your PIN is the exception: it is stored as soon as you tap *Update PIN*.
+- **Settings:** changes preview immediately. Tap the save bar to see the list of changes, then **Save** — or **Undo**. Account changes (password, PIN, two-step verification) are the exception: they apply at once.
 - **LAN / Cloudflare:** the pill in the top bar shows the detected route. Tap it to cycle *Auto → LAN → Cloudflare*.
 
 ### Add to your iPhone home screen
@@ -244,14 +246,18 @@ Open Home OS in Safari → **Share** → **Add to Home Screen**. It runs full-sc
 
 Point a Cloudflare Tunnel hostname at `http://<server-ip>:8084`. Home OS compares the visitor's `CF-Connecting-IP` with the server's public IP to tell "at home through the tunnel" from "away", and uses each app's `homeos.url.tunnel` when you are away. Opening Home OS through the tunnel also gives you **HTTPS**, which avoids iOS Safari's "This Connection Is Not Secure" page for the home-screen app.
 
-**Cloudflare Access (skip the PIN):** protect the hostname with an Access application, then set
+**Cloudflare Access (skip the Home OS sign-in):** protect the hostname with an Access application, then set
 
 ```yaml
 - HOMEOS_CF_ACCESS_TEAM_DOMAIN=myteam.cloudflareaccess.com
 - HOMEOS_CF_ACCESS_AUD=<Application Audience tag>   # Zero Trust → Access → Applications → your app → Overview
 ```
 
-Home OS verifies the RS256 signature of the `Cf-Access-Jwt-Assertion` header (or `CF_Authorization` cookie) against `https://<team>/cdn-cgi/access/certs`, plus the issuer, expiry and — when set — the audience. The unsigned `Cf-Access-Authenticated-User-Email` header is **never** trusted, so nobody on your LAN can skip the PIN by forging it. The server needs outbound HTTPS to `<team>.cloudflareaccess.com` to download the signing keys; if it can't, the PIN is required.
+Home OS verifies the RS256 signature of the `Cf-Access-Jwt-Assertion` header (or `CF_Authorization` cookie) against `https://<team>/cdn-cgi/access/certs`, plus the issuer, expiry and — when set — the audience. The unsigned `Cf-Access-Authenticated-User-Email` header is **never** trusted, so nobody on your LAN can skip the sign-in by forging it. The server needs outbound HTTPS to `<team>.cloudflareaccess.com` to download the signing keys; if it can't, the normal sign-in is required. An Access identity has administrator rights.
+
+**Single sign-on (OpenID Connect):** in *Settings → Account & security → Single sign-on* enter the issuer URL, client ID and secret of an application you created at your provider, and register the redirect URI shown there (`https://<home-os>/api/auth/oidc/callback`). Choose whether SSO users are linked to existing accounts by verified email, get a new account automatically, and which groups may sign in. The flow uses PKCE, a state cookie and a nonce.
+
+**Upgrading from a PIN-only version:** the first time you open Home OS, create the administrator account; you are asked for the old PIN once and it becomes that account's PIN.
 
 ## 🔀 How the in-app proxy works
 
@@ -267,15 +273,22 @@ Apps open at `/proxy/{id}/` on the Home OS origin, so they can be framed and sha
 
 ## 📡 API reference
 
-All endpoints except health and auth require a session when a PIN is set.
+All endpoints except health and sign-in require a signed-in (and, with a PIN, unlocked) session. Errors are `{"error":"<code>"}`.
 
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/api/health` | Version, commit, build date, Docker availability |
-| `GET` | `/api/auth/status` | PIN / session / Cloudflare Access status |
-| `POST` | `/api/auth/login` | `{"pin":"1234"}` → session cookie |
-| `POST` | `/api/auth/logout` | Clear the session |
-| `PUT` | `/api/auth/pin` | `{"currentPin":"…","newPin":"…"}` (empty `newPin` disables the lock) |
+| `GET` | `/api/auth/status` | `setup`, `signedIn`, `locked`, `authenticated`, `user`, SSO button, lock screen look |
+| `POST` | `/api/auth/setup` | First account (administrator): `{"username","password","confirm","pin"}` (`pin` = old PIN when upgrading) |
+| `POST` | `/api/auth/login` | `{"username","password","remember","otp"}` → session cookie, or `{"otpRequired":true}` |
+| `POST` | `/api/auth/pin` | `{"pin":"1234"}` unlocks this browser |
+| `POST` | `/api/auth/lock` · `/api/auth/logout` | Lock this browser (PIN needed) · sign out |
+| `GET` | `/api/auth/oidc/login?remember=1` | Start SSO; the provider returns to `/api/auth/oidc/callback` |
+| `GET` | `/api/account` | Your account |
+| `PUT` | `/api/account/password` · `/api/account/pin` | `{"current","new","confirm"}` · `{"password","pin"}` (empty `pin` turns it off) |
+| `POST` | `/api/account/totp/setup` · `enable` · `disable` · `backup-codes` | Two-step verification |
+| `GET` `POST` `PUT` `DELETE` | `/api/users`, `/api/users/{id}` | Accounts (administrators) |
+| `GET` `PUT` | `/api/auth/oidc/config` | SSO settings (administrators) |
 | `GET` | `/api/network` | Detected route (`lan` / `tunnel`), client IP, server WAN IP |
 | `GET` | `/api/system` | CPU, RAM, disk and temperature |
 | `GET` | `/api/apps` | Pinned apps + label-enabled containers, with live state |
@@ -324,7 +337,7 @@ Project layout:
 
 ```
 cmd/server/          HTTP server, routes
-internal/auth/       PIN + session cookies + Cloudflare Access
+internal/auth/       accounts, sessions, PIN, TOTP, OpenID Connect, Cloudflare Access
 internal/db/         SQLite (apps, settings, backup)
 internal/docker/     Docker Engine client over the Unix socket
 internal/network/    LAN / tunnel detection
@@ -422,7 +435,9 @@ Mở **`http://<ip-máy-chủ>:8084`**.
 - Bị trùng cổng: chỉ đổi số cổng bên trái (`published: "8084"`), không đổi `target: 8085`.
 - Cập nhật: `docker compose pull && docker compose up -d`, sau đó tải lại PWA một lần.
 - Thêm vào màn hình chính iPhone: mở bằng Safari → **Chia sẻ** → **Thêm vào MH chính**.
-- Cài đặt có xem trước: chọn xong bấm **Lưu** ở thanh dưới cùng; mã PIN thì lưu ngay khi bấm *Cập nhật mã PIN*.
+- Cài đặt có xem trước: chọn xong bấm **Lưu** ở thanh dưới cùng; mật khẩu, mã PIN và xác thực 2 bước thì áp dụng ngay.
+- **Tài khoản:** lần đầu mở Home OS sẽ tạo tài khoản quản trị (nếu bản cũ có mã PIN thì nhập PIN cũ một lần, PIN đó thành PIN của tài khoản). Sau đó chỉ quản trị viên tạo thêm tài khoản trong *Cài đặt → Tài khoản & bảo mật*. Có ghi nhớ 30 ngày, xác thực 2 bước (TOTP + mã dự phòng), PIN mở khóa nhanh và đăng nhập một lần (OpenID Connect).
+- Sao lưu cả thư mục `/data`: ngoài cơ sở dữ liệu còn có `auth.key` (khóa mã hóa bí mật 2FA và SSO).
 - IP LAN, địa chỉ AppManager Pro, thông báo Bark và Wake-on-LAN chỉnh trong *Cài đặt → Máy chủ*, không cần tạo lại container.
 - Icon thật cho app: bấm ✏️ → chạm vào app → tìm trong thư viện, *Lấy từ app* hoặc *Tải ảnh lên*.
 - Dùng nhãn `homeos.*` (bảng [Docker labels](#%EF%B8%8F-docker-labels)) để app tự hiện trên Home mà không cần ghim.

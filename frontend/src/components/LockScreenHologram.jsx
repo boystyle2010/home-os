@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Delete, Lock } from 'lucide-react';
+import { Check, Delete, Lock, LogOut } from 'lucide-react';
 import RobotMascot from './RobotMascot';
+import AuthForm, { authError } from './AuthForm';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'];
 const INTRO_MS = 1500; // spark → hologram → glass; keypad is usable before it ends
@@ -33,7 +34,8 @@ const BOLTS = makeBolts();
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconSrc = '/icons/homeos-grid-aurora.svg', t, lang = 'vi', mascot = false }) {
+export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconSrc = '/icons/homeos-grid-aurora.svg', t, lang = 'vi', mascot = false, mode = 'pin', status }) {
+  const pinMode = mode === 'pin';
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -63,32 +65,54 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
     setTimeout(() => setActiveKey((cur) => (cur === k ? null : cur)), 160);
   };
 
+  const succeed = useCallback(() => {
+    setPhase('success');
+    setTimeout(onUnlock, reduced ? 0 : UNLOCK_MS);
+  }, [onUnlock, reduced]);
+
+  const fail = useCallback(() => {
+    setShaking(true);
+    setTimeout(() => setShaking(false), 500);
+    setSad(true);
+    setTimeout(() => setSad(false), 1300);
+  }, []);
+
+  const poke = useCallback(() => {
+    setPoking(true);
+    clearTimeout(pokeTimer.current);
+    pokeTimer.current = setTimeout(() => setPoking(false), 200);
+  }, []);
+
   const submitPin = useCallback(async (value) => {
     if (busy || value.length < 4) return;
     setBusy(true);
     setError('');
     try {
-      const res = await fetch('/api/auth/login', {
+      const res = await fetch('/api/auth/pin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pin: value }),
       });
       if (res.ok) {
-        setPhase('success');
-        setTimeout(onUnlock, reduced ? 0 : UNLOCK_MS);
+        succeed();
         return;
       }
-      setError(t.wrongPin);
+      const body = await res.json().catch(() => ({}));
+      setError(authError(t, body));
+      // Too many wrong PINs (or the session ended): back to the password form.
+      if (body.error === 'pin_locked_out' || body.error === 'signed_out') setTimeout(onUnlock, 1600);
     } catch {
       setError(t.connectionError);
     }
     setPin('');
-    setShaking(true);
-    setTimeout(() => setShaking(false), 500);
-    setSad(true);
-    setTimeout(() => setSad(false), 1300);
+    fail();
     setBusy(false);
-  }, [busy, onUnlock, reduced, t]);
+  }, [busy, onUnlock, succeed, fail, t]);
+
+  const usePassword = async () => {
+    try { await fetch('/api/auth/logout', { method: 'POST' }); } catch { /* offline: reload anyway */ }
+    onUnlock();
+  };
 
   const pressDigit = useCallback((d) => {
     if (busy || pinRef.current.length >= 6) return;
@@ -97,18 +121,15 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
   }, [busy]);
 
   const pressKey = useCallback((k) => {
-    if (k !== 'ok') {
-      setPoking(true);
-      clearTimeout(pokeTimer.current);
-      pokeTimer.current = setTimeout(() => setPoking(false), 200);
-    }
+    if (k !== 'ok') poke();
     if (k === 'del') setPin((p) => p.slice(0, -1));
     else if (k === 'ok') submitPin(pinRef.current);
     else pressDigit(k);
-  }, [pressDigit, submitPin]);
+  }, [pressDigit, submitPin, poke]);
 
   // Physical keyboard (desktop): digits, Backspace, Enter, Escape.
   useEffect(() => {
+    if (!pinMode) return undefined;
     const onKey = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       let k = null;
@@ -123,7 +144,7 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [pressKey]);
+  }, [pressKey, pinMode]);
 
   const locale = lang === 'en' ? 'en-US' : 'vi-VN';
   const time = now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -157,7 +178,7 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
             <img src={iconSrc} alt="" className="w-9 h-9 rounded-[10px]" />
             <span>Home OS</span>
           </div>
-          <p className="lock-hint">{t.keyboardHint}</p>
+          <p className="lock-hint">{pinMode ? t.keyboardHint : t.signInHint}</p>
         </section>
 
         {/* The hologram card */}
@@ -181,35 +202,44 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
               </div>
 
               <div className="lock-content">
+                {pinMode ? (
+                  <>
                 <img src={iconSrc} alt="Home OS" className="w-16 h-16 mx-auto rounded-2xl shadow-lg" />
-                <h1 className="mt-4 text-lg font-bold flex items-center justify-center gap-1.5">
-                  <Lock size={16} />
-                  Home OS
-                </h1>
-                <p className="text-xs text-slate-300/80 mt-1">{t.enterPin}</p>
+                    <h1 className="mt-4 text-lg font-bold flex items-center justify-center gap-1.5">
+                      <Lock size={16} />
+                      Home OS
+                    </h1>
+                    <p className="text-xs text-slate-300/80 mt-1">{status?.user?.username ? t.helloPin.replace('{name}', status.user.username) : t.enterPin}</p>
 
-                <div className="flex justify-center gap-2.5 py-5" aria-label={`${pin.length}/6`}>
-                  {[0, 1, 2, 3, 4, 5].map((i) => (
-                    <span key={i} className={`lock-dot ${i < pin.length ? 'on' : ''}`} />
-                  ))}
-                </div>
+                    <div className="flex justify-center gap-2.5 py-5" aria-label={`${pin.length}/6`}>
+                      {[0, 1, 2, 3, 4, 5].map((i) => (
+                        <span key={i} className={`lock-dot ${i < pin.length ? 'on' : ''}`} />
+                      ))}
+                    </div>
 
-                <div className="h-4 -mt-2 mb-2 text-xs text-rose-400 font-medium" role="alert">{error}</div>
+                    <div className="h-4 -mt-2 mb-2 text-xs text-rose-400 font-medium" role="alert">{error}</div>
 
-                <div className="grid grid-cols-3 gap-2.5">
-                  {KEYS.map((k) => (
-                    <button
-                      key={k}
-                      type="button"
-                      onClick={() => pressKey(k)}
-                      disabled={k === 'ok' && (pin.length < 4 || busy)}
-                      aria-label={k === 'del' ? t.deleteDigit : k === 'ok' ? 'OK' : k}
-                      className={`lock-key ${k === 'ok' ? 'lock-key-ok' : ''} ${activeKey === k ? 'is-active' : ''}`}
-                    >
-                      {k === 'del' ? <Delete size={18} /> : k === 'ok' ? 'OK' : k}
+                    <div className="grid grid-cols-3 gap-2.5">
+                      {KEYS.map((k) => (
+                        <button
+                          key={k}
+                          type="button"
+                          onClick={() => pressKey(k)}
+                          disabled={k === 'ok' && (pin.length < 4 || busy)}
+                          aria-label={k === 'del' ? t.deleteDigit : k === 'ok' ? 'OK' : k}
+                          className={`lock-key ${k === 'ok' ? 'lock-key-ok' : ''} ${activeKey === k ? 'is-active' : ''}`}
+                        >
+                          {k === 'del' ? <Delete size={18} /> : k === 'ok' ? 'OK' : k}
+                        </button>
+                      ))}
+                    </div>
+                    <button type="button" className="auth-link mt-3" onClick={usePassword}>
+                      <LogOut size={14} /> {t.usePassword}
                     </button>
-                  ))}
-                </div>
+                  </>
+                ) : (
+                  <AuthForm t={t} status={status} iconSrc={iconSrc} onSuccess={succeed} onFail={fail} onType={poke} />
+                )}
               </div>
 
               <div className="lock-success" aria-hidden={!success}>

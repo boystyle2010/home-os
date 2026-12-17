@@ -1279,7 +1279,7 @@ export default function App() {
   };
 
   if (!authStatus.authenticated) {
-    return <LockScreen onUnlock={loadAll} settings={settings} look={authStatus.look} iconSrc={appIconUrl(settings)} />;
+    return <LockScreen onUnlock={loadAll} settings={settings} status={authStatus} iconSrc={appIconUrl(settings)} />;
   }
 
   const openIds = new Set(openApps.map((a) => a.id));
@@ -2087,6 +2087,12 @@ export default function App() {
           authStatus={authStatus}
           onRefreshAll={loadAll}
           onLock={async () => {
+            await fetch('/api/auth/lock', { method: 'POST' });
+            setDraftSettings(null);
+            setShowSettings(false);
+            loadAll();
+          }}
+          onSignOut={async () => {
             await fetch('/api/auth/logout', { method: 'POST' });
             setDraftSettings(null);
             setShowSettings(false);

@@ -16,12 +16,16 @@ function systemLang(serverLang, cachedLang) {
 }
 
 // Picks the lock screen the owner chose in Settings (Hologram, Robot or Classic).
-export default function LockScreen({ onUnlock, settings, look, iconSrc }) {
+// status (from /api/auth/status) decides what the card asks for: create the first
+// account, sign in with a password, or the PIN of a signed-in but locked browser.
+export default function LockScreen({ onUnlock, settings, status = {}, iconSrc }) {
+  const look = status.look;
+  const mode = status.setup ? 'setup' : !status.signedIn ? 'signin' : 'pin';
   const lang = systemLang(look?.lang, settings.lang);
   const t = translations[lang] || translations.vi;
   const style = LOCK_STYLES.includes(look?.lockStyle) ? look.lockStyle
     : LOCK_STYLES.includes(settings.lockStyle) ? settings.lockStyle : 'hologram';
   const accent = look?.accent || settings.accent;
   const Screen = style === 'classic' ? LockScreenClassic : LockScreenHologram;
-  return <Screen onUnlock={onUnlock} accent={accent} iconSrc={iconSrc} t={t} lang={lang} mascot={style === 'robot'} />;
+  return <Screen onUnlock={onUnlock} accent={accent} iconSrc={iconSrc} t={t} lang={lang} mascot={style === 'robot'} mode={mode} status={status} />;
 }
