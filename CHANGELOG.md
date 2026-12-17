@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.2] - 2026-12-17
+
+### Added
+- Lock screen: the projector light under the card is live — pulses of light travel up the beam, light shafts and dust drift through it, the lens glows, and the card's lower edge lights up as each pulse lands.
+
+### Fixed
+- With the splash screen off, the home screen no longer shows for a moment before the sign-in screen (Home OS waits for the sign-in state before drawing).
+- Robot's eyes blink in place instead of dropping to its chest (the hole, beam, flash and sparks also scale around their own centre).
+- Robot lock screen: the robot climbs out on its own layer (hole behind, robot, rim in front), so iPhone moves it instead of redrawing it every frame.
+
 ## [0.17.1] - 2026-12-17
 
 ### Fixed
