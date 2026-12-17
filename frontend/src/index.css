@@ -1263,3 +1263,9 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
   background: radial-gradient(50% 100% at 50% 50%, rgba(125, 211, 252, .35), transparent 70%);
   animation: lock-pulse 5s cubic-bezier(.5, 0, 1, 1) infinite; }
 @keyframes lock-pulse { 0% { transform: translateY(-40%) scaleX(.4); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(560%) scaleX(1.6); opacity: 0; } }
+
+/* `.hr-robot rect/path/circle/g` set transform-box: view-box; these parts scale around their own centre
+   (without this the eyes squashed toward the middle of the view box, i.e. the chest, when blinking) */
+.hr-robot .hr-eye, .hr-robot .hr-portal, .hr-robot .hr-beam, .hr-robot .hr-flash, .hr-robot .hr-spark { transform-box: fill-box; }
+/* no breathing while it climbs out / sets the box down: one less thing redrawing the SVG */
+.m-carry .hr-body, .m-place .hr-body { animation: none; }
