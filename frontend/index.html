@@ -13,9 +13,7 @@
     <title>Home OS</title>
     <script>
       // Before first paint: mark home-screen launches and pick the iOS status-bar
-      // style from the last theme (iOS reads it only at launch). Like AppManager Pro
-      // the status bar is opaque ("black" / "default"), so nothing is drawn under
-      // the Dynamic Island, where iOS blurs page content.
+      // style (iOS reads it only at launch).
       (function () {
         var d = document.documentElement;
         if (window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) d.classList.add('pwa');
@@ -25,7 +23,29 @@
           d.style.setProperty('--base', bg);
           d.style.background = bg;
           document.querySelector('meta[name="theme-color"]').setAttribute('content', bg);
-          if (theme === 'light') document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').setAttribute('content', 'default');
+          // Status bar (read by iOS once, at launch): opaque, in the theme's colour ("default" light /
+          // "black"), so nothing is drawn under the Dynamic Island. Except when the Hologram / Robot
+          // lock screen is about to show: then "black-translucent", the page draws under it (layouts pad
+          // with env(safe-area-inset-top)) and the dark lock screen fills the top of the screen. In the
+          // light theme a soft shade then keeps the white status-bar text readable after unlocking
+          // (html.sb-shade).
+          var bar = theme === 'light' ? 'default' : 'black';
+          if (d.classList.contains('pwa')) {
+            try {
+              var x = new XMLHttpRequest();
+              x.open('GET', '/api/auth/status', false); // synchronous on purpose: before iOS reads the meta
+              x.send();
+              if (x.status === 200) {
+                var st = JSON.parse(x.responseText);
+                var lockStyle = (st.look && st.look.lockStyle) || 'hologram';
+                if (!st.authenticated && lockStyle !== 'classic') {
+                  bar = 'black-translucent';
+                  if (theme === 'light') d.classList.add('sb-shade');
+                }
+              }
+            } catch (e2) {}
+          }
+          document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').setAttribute('content', bar);
         } catch (e) {}
       })();
     </script>

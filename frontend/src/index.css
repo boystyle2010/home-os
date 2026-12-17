@@ -1125,3 +1125,11 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 .hr-mini.m-wave .hr-foreF { animation-name: hr-wave-mini; }
 @keyframes hr-wave-mini { from { transform: rotate(-40deg); } to { transform: rotate(22deg); } }
 
+
+/* Light theme launched on the lock screen with a translucent status bar (index.html adds
+   html.sb-shade): after unlocking, a soft shade under the white status-bar text keeps it readable. */
+html.sb-shade body::before {
+  content: ''; position: fixed; z-index: 2147482000; left: 0; right: 0; top: 0; pointer-events: none;
+  height: calc(var(--safe-top) + 18px);
+  background: linear-gradient(180deg, rgba(15, 23, 42, .5), rgba(15, 23, 42, .22) 60%, rgba(15, 23, 42, 0));
+}

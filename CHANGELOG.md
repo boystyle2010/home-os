@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.3] - 2026-12-17
+
+### Changed
+- iPhone Home Screen app: when the Hologram / Robot lock screen is about to show at launch, the status bar is translucent so the dark lock screen fills the top of the screen (iOS only reads the status-bar style at launch, so Home OS asks the server first). In the light theme a soft shade keeps the white clock / battery readable after unlocking, until the next launch. Other launches keep the opaque status bar.
+
 ### Fixed
 - Hologram style: no hitch when the little robot jumps down — it stays on its own GPU layer, crouches first and changes its legs in the air instead of on the first frame.
 
