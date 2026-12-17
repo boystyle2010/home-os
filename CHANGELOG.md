@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Robot style: the robot climbs out of its hole more slowly and clearly — a flash when the hole opens, a taller light beam, sparks rising out, a small hop as it lands.
 - "Keep me signed in for 30 days" is a switch on the right instead of a checkbox.
 
+### Added
+- Hologram style: a small robot drops onto the card, sits on its top edge with its legs swinging over the front, waves, and reacts like the Robot style one (looks at what you type, sad on a wrong PIN, happy on success).
+
 ## [0.16.0] - 2026-12-17
 
 ### Changed

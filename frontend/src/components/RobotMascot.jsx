@@ -1,9 +1,10 @@
 // Home OS mascot robot for the "Robot" lock screen. Pure SVG; its pose comes from
 // the `mood` class (rise / wave / point / watch / poke / sad / happy) and CSS in index.css.
 // It enters by rising out of a glowing hole at its feet (clipped at the hole's rim).
-export default function RobotMascot({ mood = 'watch', className = '' }) {
+// `sit`: the Hologram style's little robot sitting on top of the card (no hole; it drops in).
+export default function RobotMascot({ mood = 'watch', className = '', sit = false, style }) {
   return (
-    <svg className={`hr-robot m-${mood} ${className}`} viewBox="0 0 300 580" aria-hidden="true" overflow="visible">
+    <svg className={`hr-robot m-${mood} ${sit ? 'hr-sitting' : ''} ${className}`} style={style} viewBox="0 0 300 580" aria-hidden="true" overflow="visible">
       <defs>
         <radialGradient id="hr-shell" cx=".35" cy=".3" r=".85">
           <stop offset="0" stopColor="#ffffff" /><stop offset=".55" stopColor="#e2e8f0" /><stop offset="1" stopColor="#94a3b8" />
@@ -42,17 +43,40 @@ export default function RobotMascot({ mood = 'watch', className = '' }) {
       <g className="hr-rise">
       <g className="hr-body">
         <g className="hr-hop">
+          {sit ? (
+            <>
+              {/* sitting on the card's top edge (y = 418): short thighs toward the viewer,
+                  shins hanging over the edge and swinging */}
+              <rect x="102" y="384" width="42" height="42" rx="18" fill="url(#hr-limb)" />
+              <rect x="156" y="384" width="42" height="42" rx="18" fill="url(#hr-limb)" />
+              <g className="hr-shin hr-shinL">
+                <rect x="109" y="414" width="28" height="96" rx="14" fill="url(#hr-limb)" />
+                <rect x="98" y="498" width="50" height="30" rx="15" fill="url(#hr-shoe)" />
+                <rect x="98" y="520" width="50" height="6" rx="3" fill="#f472b6" />
+              </g>
+              <g className="hr-shin hr-shinR">
+                <rect x="163" y="414" width="28" height="96" rx="14" fill="url(#hr-limb)" />
+                <rect x="152" y="498" width="50" height="30" rx="15" fill="url(#hr-shoe)" />
+                <rect x="152" y="520" width="50" height="6" rx="3" fill="#f472b6" />
+              </g>
+              <circle cx="123" cy="418" r="12" fill="url(#hr-joint)" />
+              <circle cx="177" cy="418" r="12" fill="url(#hr-joint)" />
+            </>
+          ) : (
+            <>
           {/* legs */}
-          <rect x="106" y="386" width="32" height="82" rx="16" fill="url(#hr-limb)" />
-          <rect x="108" y="458" width="28" height="74" rx="14" fill="url(#hr-limb)" />
-          <circle cx="122" cy="462" r="11" fill="url(#hr-joint)" />
-          <rect x="100" y="516" width="50" height="30" rx="15" fill="url(#hr-shoe)" />
-          <rect x="100" y="538" width="50" height="6" rx="3" fill="#f472b6" />
-          <rect x="162" y="386" width="32" height="82" rx="16" fill="url(#hr-limb)" />
-          <rect x="164" y="458" width="28" height="74" rx="14" fill="url(#hr-limb)" />
-          <circle cx="178" cy="462" r="11" fill="url(#hr-joint)" />
-          <rect x="156" y="516" width="50" height="30" rx="15" fill="url(#hr-shoe)" />
-          <rect x="156" y="538" width="50" height="6" rx="3" fill="#f472b6" />
+              <rect x="106" y="386" width="32" height="82" rx="16" fill="url(#hr-limb)" />
+              <rect x="108" y="458" width="28" height="74" rx="14" fill="url(#hr-limb)" />
+              <circle cx="122" cy="462" r="11" fill="url(#hr-joint)" />
+              <rect x="100" y="516" width="50" height="30" rx="15" fill="url(#hr-shoe)" />
+              <rect x="100" y="538" width="50" height="6" rx="3" fill="#f472b6" />
+              <rect x="162" y="386" width="32" height="82" rx="16" fill="url(#hr-limb)" />
+              <rect x="164" y="458" width="28" height="74" rx="14" fill="url(#hr-limb)" />
+              <circle cx="178" cy="462" r="11" fill="url(#hr-joint)" />
+              <rect x="156" y="516" width="50" height="30" rx="15" fill="url(#hr-shoe)" />
+              <rect x="156" y="538" width="50" height="6" rx="3" fill="#f472b6" />
+            </>
+          )}
 
           {/* back arm */}
           <g className="hr-armB">

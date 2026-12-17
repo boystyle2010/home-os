@@ -8,6 +8,8 @@ const INTRO_MS = 1500; // spark → hologram → glass; keypad is usable before 
 const ROBOT_LEAD_MS = 1700; // Robot style: the robot climbs out of its hole before the spark
 const RISE_MS = 2550; // then waves once
 const WAVE_MS = 1300;
+const SIT_AT_MS = 1300; // Hologram style: the little robot drops onto the card (index.css --sit-at)
+const SIT_DROP_MS = 850;
 const UNLOCK_MS = 750;
 
 // Deterministic jagged "lightning" paths around the card (viewBox 0..100).
@@ -79,10 +81,12 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
   }, [reduced, mascot, started]);
 
   useEffect(() => {
-    if (!mascot || reduced) { setEntrance('done'); return undefined; }
+    if (reduced) { setEntrance('done'); return undefined; }
     if (!started) return undefined;
-    const a = setTimeout(() => setEntrance('wave'), RISE_MS);
-    const b = setTimeout(() => setEntrance('done'), RISE_MS + WAVE_MS);
+    // Robot style: climbs out of its hole. Hologram style: drops onto the card. Then waves once.
+    const arrived = mascot ? RISE_MS : SIT_AT_MS + SIT_DROP_MS;
+    const a = setTimeout(() => setEntrance('wave'), arrived);
+    const b = setTimeout(() => setEntrance('done'), arrived + WAVE_MS);
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [mascot, reduced, started]);
 
@@ -241,6 +245,7 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
           </svg>
 
           <div className={`lock-tilt ${shaking ? 'lock-shake' : ''}`}>
+            {!mascot && <RobotMascot sit mood={mood} className="lock-sitter" style={{ '--sit-at': `${SIT_AT_MS}ms` }} />}
             <div className={`lock-card ${error ? 'has-error' : ''}`}>
               <div className="lock-holo" aria-hidden="true">
                 <i className="lock-corner tl" /><i className="lock-corner tr" />

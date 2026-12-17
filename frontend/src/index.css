@@ -1067,3 +1067,15 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 8px 18px -10px rgba(0, 0, 0, 0.7);
 }
+
+/* Hologram style: a small robot sits on the card's top edge (right corner), legs over the
+   front, and drops in once the card has formed. The edge is at y = 418 of the 300×580 view box. */
+.lock-tilt { position: relative; }
+.lock-sitter { position: absolute; z-index: 3; width: 88px; height: 170px; right: 46px; top: calc(88px / 300 * -418); pointer-events: none; overflow: visible; }
+.hr-sitting .hr-shadow, .hr-sitting .hr-portal, .hr-sitting .hr-flash, .hr-sitting .hr-sparks { display: none; }
+.hr-sitting .hr-rise { animation: hr-drop .85s cubic-bezier(.3, 1.35, .5, 1) var(--sit-at, 1.3s) both; }
+.hr-shin { transform-origin: 123px 418px; animation: hr-swing 1.5s ease-in-out infinite alternate; }
+.hr-shinR { transform-origin: 177px 418px; animation-delay: -.75s; }
+@keyframes hr-drop { 0% { opacity: 0; transform: translateY(-380px); } 25% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes hr-swing { from { transform: rotate(-14deg); } to { transform: rotate(12deg); } }
+@media (max-width: 379px) { .lock-sitter { width: 74px; height: 143px; right: 36px; top: calc(74px / 300 * -418); } }
