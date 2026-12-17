@@ -70,6 +70,7 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
   const [sad, setSad] = useState(false);
   // Hologram style's little robot: null (seated) | down | play-spin | play-dance | play-flip | up
   const [trick, setTrick] = useState(null);
+  const [standing, setStanding] = useState(false); // legs: standing only while it is off its seat
   const trickRef = useRef(null);
   trickRef.current = trick;
   const trickTimers = useRef([]);
@@ -162,8 +163,13 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
     const steps = canGoDown
       ? [['down', 0], [`play-${kind}`, 800], ['up', 800 + playMs], [null, 800 + playMs + 800]]
       : [[`play-${kind}`, 0], [null, playMs]];
+    // The legs change pose in the air (after the crouch, and just before landing back), never on the seat.
+    const legs = canGoDown ? [[true, 260], [false, 800 + playMs + 640]] : [[true, 0], [false, playMs]];
     trickTimers.current.forEach(clearTimeout);
-    trickTimers.current = steps.map(([st, at]) => setTimeout(() => setTrick(st), at));
+    trickTimers.current = [
+      ...steps.map(([st, at]) => setTimeout(() => setTrick(st), at)),
+      ...legs.map(([on, at]) => setTimeout(() => setStanding(on), at)),
+    ];
   }, [mascot, reduced]);
 
   // Now and then, when nobody is typing, it goes down to play by itself.
@@ -307,7 +313,7 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
               >
                 <RobotMascot
                   mini
-                  sit={!trick || success}
+                  sit={!standing || success}
                   mood={success ? 'happy' : trick === 'play-dance' ? 'wave' : trick ? 'happy' : mood}
                   className="lock-sitter"
                   style={{ '--sit-at': `${SIT_AT_MS}ms` }}

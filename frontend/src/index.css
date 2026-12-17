@@ -1074,9 +1074,13 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 .lock-sitter-wrap { --w: 88px; position: absolute; z-index: 3; width: var(--w); height: calc(var(--w) * 580 / 300); right: 46px;
   top: calc(var(--w) / 300 * -418); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .lock-sitter { display: block; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+/* Kept on its own GPU layer from the start: otherwise iPhone Safari builds the layer (and redraws
+   the SVG with its glow filters) on the first frame of a jump, which shows as a hitch. */
+.lock-sitter-wrap { will-change: transform; }
+.lock-sitter { will-change: transform; transform: translateZ(0); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
 /* Now and then (or when tapped) it jumps down below the card, does a trick, and jumps back.
    --dx / --dy (set from JS) are where it lands, under the card. */
-.trick-down { animation: sit-down .8s both; }
+.trick-down { animation: sit-down .85s both; }
 .lock-sitter-wrap { transform-origin: 50% 94%; }
 .trick-play-spin, .trick-play-dance, .trick-play-flip { transform: translate(var(--dx), var(--dy)) scale(var(--sc, 1)); }
 .trick-play-spin .lock-sitter { transform-origin: 50% 94%; animation: sit-spin .9s ease-in-out .15s 2; }
@@ -1084,8 +1088,9 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 .trick-play-flip .lock-sitter { transform-origin: 50% 55%; animation: sit-flip 1.1s .2s both; }
 .trick-up { animation: sit-up .8s both; }
 @keyframes sit-down {
-  0% { transform: none; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
-  35% { transform: translate(64px, -56px) rotate(12deg); animation-timing-function: cubic-bezier(.55, 0, .9, .45); }
+  0% { transform: none; animation-timing-function: ease-in-out; }
+  12% { transform: translateY(5px) scaleY(.95); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  40% { transform: translate(64px, -56px) rotate(12deg); animation-timing-function: cubic-bezier(.55, 0, .9, .45); }
   88% { transform: translate(var(--dx), calc(var(--dy) + 6px)) rotate(0deg) scale(var(--sc, 1)); }
   100% { transform: translate(var(--dx), var(--dy)) scale(var(--sc, 1)); }
 }
@@ -1119,3 +1124,4 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 .hr-mini.m-wave { --fS: -165deg; }
 .hr-mini.m-wave .hr-foreF { animation-name: hr-wave-mini; }
 @keyframes hr-wave-mini { from { transform: rotate(-40deg); } to { transform: rotate(22deg); } }
+

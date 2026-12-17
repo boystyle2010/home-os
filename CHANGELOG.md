@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Hologram style: no hitch when the little robot jumps down — it stays on its own GPU layer, crouches first and changes its legs in the air instead of on the first frame.
+
 ## [0.16.2] - 2026-12-17
 
 ### Fixed
