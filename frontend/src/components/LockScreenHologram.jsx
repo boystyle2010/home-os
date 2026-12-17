@@ -395,6 +395,7 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
             )}
             <div className={`lock-card ${error ? 'has-error' : ''}`}>
               <span className="lock-sheen" aria-hidden="true" />
+              <span className="lock-lit" aria-hidden="true" />
               <div className="lock-holo" aria-hidden="true">
                 <i className="lock-corner tl" /><i className="lock-corner tr" />
                 <i className="lock-corner bl" /><i className="lock-corner br" />
@@ -451,7 +452,15 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
           </div>
           </div>
 
-          <span className="lock-projector" aria-hidden="true" />
+          <span className="lock-projector" aria-hidden="true">
+            <span className="lp-beam">
+              <span className="lp-shafts" />
+              <span className="lp-pulse" /><span className="lp-pulse" />
+              {[[34, 0], [46, 1.1], [58, 2.2], [41, 1.7], [53, 0.6], [64, 2.7]].map(([l, d]) => (
+                <span key={d} className="lp-dust" style={{ left: `${l}%`, animationDelay: `${d}s` }} />
+              ))}
+            </span>
+          </span>
           </div>
         </section>
       </div>
