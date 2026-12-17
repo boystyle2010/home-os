@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-17
+
 ### Fixed
 - Lock screen: the light strip at the top on iPhone — the app no longer puts the light theme's colour back behind the Hologram / Robot lock screen (page background and status-bar colour stay dark while it is shown).
 - Hologram style: the little robot's hand was cut off on iPhone (Safari clips an SVG at its box); its arm poses now stay inside.
