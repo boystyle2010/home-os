@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-17
+
+> **Upgrading:** the first time you open Home OS after updating, create the administrator account (username + password). If you had a PIN, you are asked for it once and it becomes that account's PIN. Back up the whole `/data` folder: it now also holds `auth.key`.
+
 ### Added
 - **Accounts.** The first visitor creates the administrator; afterwards administrators add accounts in Settings (no open sign-up). Sign in with username and password, with **keep me signed in for 30 days**.
 - **Two-step verification** with an authenticator app (QR code) and ten one-time backup codes.
