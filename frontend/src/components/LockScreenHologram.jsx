@@ -68,6 +68,14 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
   const [poking, setPoking] = useState(false);
   const [entrance, setEntrance] = useState('rise'); // rise | wave | done
   const [sad, setSad] = useState(false);
+  // Hologram style's little robot: null (seated) | down | play-spin | play-dance | play-flip | up
+  const [trick, setTrick] = useState(null);
+  const trickRef = useRef(null);
+  trickRef.current = trick;
+  const trickTimers = useRef([]);
+  const tiltRef = useRef(null);
+  const sitterRef = useRef(null);
+  const lastActive = useRef(Date.now());
   const pokeTimer = useRef(null);
   const reduced = useMemo(prefersReducedMotion, []);
   const started = useSplashGone();
@@ -128,7 +136,51 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
     setTimeout(() => setSad(false), 1300);
   }, []);
 
+  // Jump down below the card, do a trick, jump back up (Hologram style).
+  const startTrick = useCallback(() => {
+    if (mascot || reduced || trickRef.current) return;
+    const tilt = tiltRef.current;
+    const box = sitterRef.current;
+    if (!tilt || !box) return;
+    const card = tilt.getBoundingClientRect();
+    const w = box.getBoundingClientRect().width;
+    const s = w / 300;
+    const room = window.innerHeight - card.bottom; // floor space under the card
+    // It stands fully under the card: its head (y 24) just below the card's bottom edge, its feet (y 546)
+    // on the floor. Seated, y 418 is on the card's top edge. Shrinks a little if the floor is short.
+    const tall = 522 * s;
+    const sc = Math.min(1, Math.max(0.55, (room - 22) / tall));
+    const canGoDown = room > 0.55 * tall + 22;
+    const feet = card.height + 8 + tall * sc; // feet below the card's top edge
+    box.style.setProperty('--sc', sc.toFixed(3));
+    box.style.setProperty('--dx', canGoDown ? `${Math.round(Math.min(26, card.width * 0.08))}px` : '0px');
+    box.style.setProperty('--dy', canGoDown ? `${Math.round(feet - 128 * s)}px` : '0px');
+    const kinds = ['spin', 'dance', 'flip'];
+    const kind = kinds[Math.floor(Math.random() * kinds.length)];
+    const playMs = kind === 'spin' ? 2000 : kind === 'dance' ? 2300 : 1400;
+    const steps = canGoDown
+      ? [['down', 0], [`play-${kind}`, 800], ['up', 800 + playMs], [null, 800 + playMs + 800]]
+      : [[`play-${kind}`, 0], [null, playMs]];
+    trickTimers.current.forEach(clearTimeout);
+    trickTimers.current = steps.map(([st, at]) => setTimeout(() => setTrick(st), at));
+  }, [mascot, reduced]);
+
+  // Now and then, when nobody is typing, it goes down to play by itself.
+  useEffect(() => {
+    if (mascot || reduced || !started) return undefined;
+    let id;
+    const plan = () => {
+      id = setTimeout(() => {
+        if (document.visibilityState === 'visible' && Date.now() - lastActive.current > 8000) startTrick();
+        plan();
+      }, 25000 + Math.random() * 15000);
+    };
+    plan();
+    return () => { clearTimeout(id); trickTimers.current.forEach(clearTimeout); };
+  }, [mascot, reduced, started, startTrick]);
+
   const poke = useCallback(() => {
+    lastActive.current = Date.now();
     setPoking(true);
     clearTimeout(pokeTimer.current);
     pokeTimer.current = setTimeout(() => setPoking(false), 200);
@@ -244,8 +296,23 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
             ))}
           </svg>
 
-          <div className={`lock-tilt ${shaking ? 'lock-shake' : ''}`}>
-            {!mascot && <RobotMascot sit mood={mood} className="lock-sitter" style={{ '--sit-at': `${SIT_AT_MS}ms` }} />}
+          <div ref={tiltRef} className={`lock-tilt ${shaking ? 'lock-shake' : ''}`}>
+            {!mascot && (
+              <div
+                ref={sitterRef}
+                className={`lock-sitter-wrap ${trick && !success ? `trick-${trick}` : ''}`}
+                onClick={() => { if (entrance === 'done') startTrick(); }}
+                aria-hidden="true"
+              >
+                <RobotMascot
+                  mini
+                  sit={!trick || success}
+                  mood={success ? 'happy' : trick === 'play-dance' ? 'wave' : trick ? 'happy' : mood}
+                  className="lock-sitter"
+                  style={{ '--sit-at': `${SIT_AT_MS}ms` }}
+                />
+              </div>
+            )}
             <div className={`lock-card ${error ? 'has-error' : ''}`}>
               <div className="lock-holo" aria-hidden="true">
                 <i className="lock-corner tl" /><i className="lock-corner tr" />

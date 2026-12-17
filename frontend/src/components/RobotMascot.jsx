@@ -1,10 +1,10 @@
 // Home OS mascot robot for the "Robot" lock screen. Pure SVG; its pose comes from
 // the `mood` class (rise / wave / point / watch / poke / sad / happy) and CSS in index.css.
 // It enters by rising out of a glowing hole at its feet (clipped at the hole's rim).
-// `sit`: the Hologram style's little robot sitting on top of the card (no hole; it drops in).
-export default function RobotMascot({ mood = 'watch', className = '', sit = false, style }) {
+// `mini`: the Hologram style's little robot (no hole; it drops in). `sit`: sitting legs.
+export default function RobotMascot({ mood = 'watch', className = '', sit = false, mini = false, style }) {
   return (
-    <svg className={`hr-robot m-${mood} ${sit ? 'hr-sitting' : ''} ${className}`} style={style} viewBox="0 0 300 580" aria-hidden="true" overflow="visible">
+    <svg className={`hr-robot m-${mood} ${mini ? 'hr-mini' : ''} ${className}`} style={style} viewBox="0 0 300 580" aria-hidden="true" overflow="visible">
       <defs>
         <radialGradient id="hr-shell" cx=".35" cy=".3" r=".85">
           <stop offset="0" stopColor="#ffffff" /><stop offset=".55" stopColor="#e2e8f0" /><stop offset="1" stopColor="#94a3b8" />

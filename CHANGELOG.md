@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Hologram style: a small robot drops onto the card, sits on its top edge with its legs swinging over the front, waves, and reacts like the Robot style one (looks at what you type, sad on a wrong PIN, happy on success).
+- The little robot jumps down below the card to play (a spin, a dance or a flip) and climbs back to its seat — when you tap it, and now and then by itself (every 25–40 s while nobody is typing).
 
 ## [0.16.0] - 2026-12-17
 

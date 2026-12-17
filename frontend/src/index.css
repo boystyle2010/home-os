@@ -1071,11 +1071,43 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 /* Hologram style: a small robot sits on the card's top edge (right corner), legs over the
    front, and drops in once the card has formed. The edge is at y = 418 of the 300×580 view box. */
 .lock-tilt { position: relative; }
-.lock-sitter { position: absolute; z-index: 3; width: 88px; height: 170px; right: 46px; top: calc(88px / 300 * -418); pointer-events: none; overflow: visible; }
-.hr-sitting .hr-shadow, .hr-sitting .hr-portal, .hr-sitting .hr-flash, .hr-sitting .hr-sparks { display: none; }
-.hr-sitting .hr-rise { animation: hr-drop .85s cubic-bezier(.3, 1.35, .5, 1) var(--sit-at, 1.3s) both; }
+.lock-sitter-wrap { --w: 88px; position: absolute; z-index: 3; width: var(--w); height: calc(var(--w) * 580 / 300); right: 46px;
+  top: calc(var(--w) / 300 * -418); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.lock-sitter { display: block; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+/* Now and then (or when tapped) it jumps down below the card, does a trick, and jumps back.
+   --dx / --dy (set from JS) are where it lands, under the card. */
+.trick-down { animation: sit-down .8s both; }
+.lock-sitter-wrap { transform-origin: 50% 94%; }
+.trick-play-spin, .trick-play-dance, .trick-play-flip { transform: translate(var(--dx), var(--dy)) scale(var(--sc, 1)); }
+.trick-play-spin .lock-sitter { transform-origin: 50% 94%; animation: sit-spin .9s ease-in-out .15s 2; }
+.trick-play-dance .lock-sitter { transform-origin: 50% 94%; animation: sit-dance .38s ease-in-out 6 alternate; }
+.trick-play-flip .lock-sitter { transform-origin: 50% 60%; animation: sit-flip 1.1s .2s both; }
+.trick-up { animation: sit-up .8s both; }
+@keyframes sit-down {
+  0% { transform: none; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  35% { transform: translate(calc(var(--dx) * .35), -56px) rotate(-12deg); animation-timing-function: cubic-bezier(.55, 0, .9, .45); }
+  88% { transform: translate(var(--dx), calc(var(--dy) + 6px)) rotate(0deg) scale(var(--sc, 1)); }
+  100% { transform: translate(var(--dx), var(--dy)) scale(var(--sc, 1)); }
+}
+@keyframes sit-up {
+  0% { transform: translate(var(--dx), var(--dy)) scale(var(--sc, 1)); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  10% { transform: translate(var(--dx), calc(var(--dy) + 8px)) scale(var(--sc, 1)); animation-timing-function: cubic-bezier(.15, .6, .35, 1); }
+  62% { transform: translate(calc(var(--dx) * .35), -64px) rotate(10deg); animation-timing-function: cubic-bezier(.55, 0, .8, .5); }
+  100% { transform: none; }
+}
+@keyframes sit-spin { 0%, 100% { transform: none; } 50% { transform: translateY(-34px) scaleX(-1); } }
+@keyframes sit-dance { from { transform: rotate(-11deg); } to { transform: translateY(-12px) rotate(11deg); } }
+@keyframes sit-flip {
+  0% { transform: none; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  15% { transform: translateY(6px) scaleY(.92); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  55% { transform: translateY(-90px) rotate(200deg); animation-timing-function: cubic-bezier(.5, 0, .8, .5); }
+  92% { transform: translateY(4px) rotate(360deg) scaleY(.94); }
+  100% { transform: rotate(360deg); }
+}
+.hr-mini .hr-shadow, .hr-mini .hr-portal, .hr-mini .hr-flash, .hr-mini .hr-sparks { display: none; }
+.hr-mini .hr-rise { animation: hr-drop .85s cubic-bezier(.3, 1.35, .5, 1) var(--sit-at, 1.3s) both; }
 .hr-shin { transform-origin: 123px 418px; animation: hr-swing 1.5s ease-in-out infinite alternate; }
 .hr-shinR { transform-origin: 177px 418px; animation-delay: -.75s; }
 @keyframes hr-drop { 0% { opacity: 0; transform: translateY(-380px); } 25% { opacity: 1; } 100% { opacity: 1; transform: none; } }
 @keyframes hr-swing { from { transform: rotate(-14deg); } to { transform: rotate(12deg); } }
-@media (max-width: 379px) { .lock-sitter { width: 74px; height: 143px; right: 36px; top: calc(74px / 300 * -418); } }
+@media (max-width: 379px) { .lock-sitter-wrap { --w: 74px; right: 36px; } }
