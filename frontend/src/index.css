@@ -610,6 +610,21 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
   -webkit-mask: linear-gradient(to bottom, transparent, #000 35%); mask: linear-gradient(to bottom, transparent, #000 35%);
   animation: lock-grid 4s linear infinite;
 }
+.lock-streak-6 { top: 47%; left: -80px; width: 40px; background: #e0f2fe; box-shadow: 0 0 10px #7dd3fc, 0 0 18px #7dd3fc; animation-delay: -2s; animation-duration: 6.5s; }
+.lock-streak-7 { top: 9%; right: -80px; width: 90px; background: #f9a8d4; box-shadow: 0 0 10px #f9a8d4, 0 0 18px #f9a8d4; animation-name: lock-streak-r; animation-delay: -3.3s; animation-duration: 6s; }
+.lock-streak-8 { top: 52%; right: -80px; width: 48px; background: #c4b5fd; box-shadow: 0 0 10px #c4b5fd, 0 0 18px #c4b5fd; animation-name: lock-streak-r; animation-delay: -.4s; animation-duration: 7s; }
+.lock-streak-9 { top: 35%; left: -80px; width: 80px; background: #7dd3fc; box-shadow: 0 0 10px #7dd3fc, 0 0 18px #7dd3fc; animation-delay: -4.6s; animation-duration: 5.6s; }
+.lock-arc-2 { top: -38vh; width: 136vw; height: 52vh; border-width: 1.5px; opacity: .5; filter: none; }
+/* tall soft glass light panels on both sides */
+.lock-panel { position: absolute; border-radius: 6px; transform: skewY(-8deg);
+  background: linear-gradient(180deg, rgba(125, 211, 252, .13), rgba(167, 139, 250, .035));
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, .07), inset 0 1px 0 rgba(255, 255, 255, .1); }
+/* the floor: deep violet ground under the grid */
+.lock-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 36%;
+  background: linear-gradient(180deg, #221a63 0%, #14113e 30%, #0a0c24 100%); }
+.lock-star { position: absolute; border-radius: 50%; background: #e0e7ff; box-shadow: 0 0 6px #c4b5fd;
+  animation: lock-star 8s ease-in-out infinite alternate; }
+@keyframes lock-star { from { transform: translateY(0); opacity: .3; } to { transform: translateY(-28px); opacity: 1; } }
 .lock-horizon { position: absolute; left: 0; right: 0; bottom: 36%; height: 6px; filter: blur(3px);
   background: linear-gradient(90deg, transparent, rgba(196, 181, 253, .7), rgba(249, 168, 212, .6), rgba(125, 211, 252, .7), transparent); }
 
@@ -637,14 +652,23 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 
 .lock-stage { position: relative; display: flex; flex-direction: column; align-items: center; perspective: 1200px; }
 .lock-card {
-  position: relative; width: min(320px, calc(100vw - 40px)); padding: 28px 24px 24px; border-radius: 32px; text-align: center;
-  background: linear-gradient(160deg, rgba(30, 41, 85, .62), rgba(15, 23, 42, .74));
-  -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, .16);
-  box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .7), 0 0 0 1px color-mix(in srgb, var(--lock-accent) 35%, transparent),
-    0 0 40px color-mix(in srgb, var(--lock-accent) 26%, transparent), inset 0 1px 0 rgba(255, 255, 255, .18);
+  position: relative; width: min(320px, calc(100vw - 40px)); padding: 28px 24px 24px; border-radius: 34px; text-align: center;
+  /* the promo's glass card: dark smoked glass, a thin bright rim and a diagonal sheen */
+  background: linear-gradient(160deg, rgba(30, 41, 85, .72), rgba(15, 23, 42, .78));
+  -webkit-backdrop-filter: blur(22px) saturate(140%); backdrop-filter: blur(22px) saturate(140%);
+  border: 1.5px solid rgba(255, 255, 255, .16);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, .55), 0 0 60px -12px rgba(139, 92, 246, .35), inset 0 1px 0 rgba(255, 255, 255, .18);
   animation: lock-materialize .9s cubic-bezier(.2, 1.25, .35, 1) .25s both;
   transition: box-shadow .3s, border-color .3s;
+}
+.lock-sheen { position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .10) 45%, transparent 60%); }
+.lock-card .lock-content { position: relative; }
+/* The card floats gently, turned a little toward the viewer */
+.lock-float { animation: lock-float 7s ease-in-out infinite; will-change: transform; }
+@keyframes lock-float {
+  0%, 100% { transform: perspective(1100px) rotateY(-5deg) rotateX(1.5deg) translateY(0); }
+  50% { transform: perspective(1100px) rotateY(-1.5deg) rotateX(-1deg) translateY(-6px); }
 }
 .lock-card.has-error { border-color: rgba(251, 113, 133, .6); box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .7), 0 0 40px rgba(244, 63, 94, .35); }
 .lock-shake { animation: lock-shake .45s cubic-bezier(.36, .07, .19, .97) both; }
@@ -780,6 +804,7 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
      its head and one hand just over the edge (inside the card's padding) */
   .robot-form .lock-robot { width: 120px; height: 232px; margin: 0 -6px 8px -22px; rotate: 7deg; transform-origin: 45% 96%; }
   .robot-form .lock-card { width: min(320px, calc(100vw - 116px)); padding: 24px 18px 20px; }
+  .robot-form .hr-box-floor { transform-origin: 74px 546px; transform: rotate(-7deg); }
 }
 @media (max-width: 379px) and (orientation: portrait) {
   .robot-form .lock-card { padding-left: 15px; padding-right: 15px; }
@@ -803,6 +828,24 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
   .lock-card .auth-submit { height: 42px; }
   .lock-robot { height: calc(100dvh - 40px); width: calc((100dvh - 40px) * .517); max-height: 415px; max-width: 215px; }
 }
+
+/* The server box: carried in out of the hole, set down by its left foot */
+.m-carry { --bS: 3deg; --bE: -3deg; --tilt: -3deg; --gx: -6px; --gy: 3px; }
+.m-place { --bS: 15deg; --bE: 10deg; --tilt: -7deg; --gx: -10px; --gy: 7px; }
+.m-place .hr-hop { transform-origin: 150px 546px; animation: hr-place 1s ease-in-out both; }
+.hr-box-drop { animation: hr-box-drop .55s both; }
+.hr-box-floor > ellipse { animation: lock-fade .4s ease .25s both; }
+.hr-led { animation: hr-led 1.8s steps(1) infinite; }
+.hr-led-1 { animation-duration: 1.1s; animation-delay: -.4s; }
+.hr-led-2 { animation-duration: 2.4s; animation-delay: -1s; }
+@keyframes hr-place { 0% { transform: none; } 38% { transform: rotate(-6deg); } 55% { transform: rotate(-6deg); } 100% { transform: none; } }
+@keyframes hr-box-drop {
+  0% { transform: translate(-26px, -62px); animation-timing-function: cubic-bezier(.55, 0, 1, .45); }
+  60% { transform: none; animation-timing-function: ease-out; }
+  78% { transform: translateY(-7px); animation-timing-function: ease-in; }
+  100% { transform: none; }
+}
+@keyframes hr-led { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
 
 .hr-robot { --fS: 4deg; --fE: -4deg; --bS: 6deg; --bE: -4deg; --tilt: 0deg; --gx: 0px; --gy: 0px; }
 /* Entrance: a hole opens at its feet, the robot climbs out, the hole closes */

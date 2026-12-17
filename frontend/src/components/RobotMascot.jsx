@@ -2,7 +2,26 @@
 // the `mood` class (rise / wave / point / watch / poke / sad / happy) and CSS in index.css.
 // It enters by rising out of a glowing hole at its feet (clipped at the hole's rim).
 // `mini`: the Hologram style's little robot (no hole; it drops in). `sit`: sitting legs.
-export default function RobotMascot({ mood = 'watch', className = '', sit = false, mini = false, style }) {
+// The Home OS server box from the promo (76×96 units, handle on top), drawn at (x, y) with scale k.
+function ServerBox({ x, y, k = 1, className = '' }) {
+  return (
+    <g className={className} transform={`translate(${x} ${y}) scale(${k})`}>
+      <path d="M24 20 V9 a6 6 0 0 1 6 -6 h16 a6 6 0 0 1 6 6 V20" stroke="#64748b" strokeWidth="5" fill="none" />
+      <rect x="2" y="16" width="72" height="78" rx="12" fill="url(#hr-boxG)" />
+      <rect x="2" y="16" width="72" height="6" rx="3" fill="url(#hr-roof)" />
+      {[30, 49, 68].map((sy, i) => (
+        <g key={sy}>
+          <rect x="10" y={sy} width="56" height="13" rx="4" fill="#0f172a" />
+          <rect x="16" y={sy + 5} width="28" height="3" rx="1.5" fill="#334155" />
+          <circle className={`hr-led hr-led-${i}`} cx="58" cy={sy + 6.5} r="2.6" fill={i === 1 ? '#38bdf8' : '#22c55e'} />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+// `box`: 'hand' (carried in its right hand, the one on the viewer's left), 'floor' (set down by its foot) or none.
+export default function RobotMascot({ mood = 'watch', className = '', sit = false, mini = false, box = null, style }) {
   return (
     <svg className={`hr-robot m-${mood} ${mini ? 'hr-mini' : ''} ${className}`} style={style} viewBox="0 0 300 580" aria-hidden="true" overflow="visible">
       <defs>
@@ -18,6 +37,9 @@ export default function RobotMascot({ mood = 'watch', className = '', sit = fals
           <stop offset="0" stopColor="#38bdf8" /><stop offset=".5" stopColor="#a78bfa" /><stop offset="1" stopColor="#f472b6" />
         </linearGradient>
         <linearGradient id="hr-shoe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#4338ca" /><stop offset="1" stopColor="#1e1b4b" /></linearGradient>
+        <linearGradient id="hr-boxG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#475569" /><stop offset=".55" stopColor="#334155" /><stop offset="1" stopColor="#1e293b" />
+        </linearGradient>
         <clipPath id="hr-above-hole"><rect x="-400" y="-500" width="1100" height="1048" /></clipPath>
         <radialGradient id="hr-hole" cx=".5" cy=".5" r=".5">
           <stop offset="0" stopColor="#020617" /><stop offset=".7" stopColor="#0b1024" /><stop offset="1" stopColor="#312e81" />
@@ -84,6 +106,7 @@ export default function RobotMascot({ mood = 'watch', className = '', sit = fals
             <g className="hr-foreB">
               <rect x="65" y="316" width="26" height="66" rx="13" fill="url(#hr-limb)" />
               <circle cx="78" cy="322" r="10" fill="url(#hr-joint)" />
+              {box === 'hand' && <ServerBox x={30} y={381} k={1.25} className="hr-box-hand" />}
               <circle cx="78" cy="388" r="19" fill="url(#hr-shell)" />
             </g>
             <circle cx="78" cy="262" r="15" fill="url(#hr-joint)" />
@@ -147,6 +170,13 @@ export default function RobotMascot({ mood = 'watch', className = '', sit = fals
       </g>
       </g>
       </g>
+      {/* the server box, set down in front of its left foot */}
+      {box === 'floor' && (
+        <g className="hr-box-floor">
+          <ellipse cx="74" cy="547" rx="50" ry="6" fill="#000" opacity=".45" />
+          <g className="hr-box-drop"><ServerBox x={26} y={427} k={1.25} /></g>
+        </g>
+      )}
       {/* front rim of the hole, over the robot's feet while it climbs out */}
       <path className="hr-portal hr-portal-rim" d="M46 548 A104 20 0 0 0 254 548" fill="none" stroke="url(#hr-roof)" strokeWidth="5" filter="url(#hr-glow)" />
     </svg>

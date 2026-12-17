@@ -8,6 +8,8 @@ const INTRO_MS = 1500; // spark → hologram → glass; keypad is usable before 
 const ROBOT_LEAD_MS = 1700; // Robot style: the robot climbs out of its hole before the spark
 const RISE_MS = 2550; // then waves once
 const WAVE_MS = 1300;
+const PLACE_MS = 1000; // Robot style: it climbs out holding the server box, then sets it down by its foot
+const DROP_AT_MS = 380; // …letting go of it this far into the set-down
 const SIT_AT_MS = 1300; // Hologram style: the little robot drops onto the card (index.css --sit-at)
 const SIT_DROP_MS = 850;
 const UNLOCK_MS = 750;
@@ -34,6 +36,17 @@ function makeBolts() {
   return bolts;
 }
 const BOLTS = makeBolts();
+
+// Background stars and glass light panels, as in the promo video (fixed, so they do not jump between renders).
+const STARS = (() => {
+  let seed = 42;
+  const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  return Array.from({ length: 46 }, () => ({
+    left: `${(r() * 100).toFixed(1)}%`, top: `${(r() * 88).toFixed(1)}%`, size: (2 + r() * 3.6).toFixed(1),
+    dur: (5 + r() * 7).toFixed(1), delay: (-r() * 12).toFixed(1),
+  }));
+})();
+const PANELS = [[4, 22, 12, 42], [19, 27, 9, 34], [74, 24, 11, 38], [87, 29, 8, 31]];
 
 // The splash screen (index.html) covers the page at app start. The entrance
 // waits until it starts to open (html.hos-splash-out), so it is not played unseen.
@@ -66,7 +79,8 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
   const [activeKey, setActiveKey] = useState(null);
   const [now, setNow] = useState(() => new Date());
   const [poking, setPoking] = useState(false);
-  const [entrance, setEntrance] = useState('rise'); // rise | wave | done
+  const [entrance, setEntrance] = useState('rise'); // rise | place (Robot style) | wave | done
+  const [boxDown, setBoxDown] = useState(false);
   const [sad, setSad] = useState(false);
   // Hologram style's little robot: null (seated) | down | play-spin | play-dance | play-flip | up
   const [trick, setTrick] = useState(null);
@@ -90,13 +104,20 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
   }, [reduced, mascot, started]);
 
   useEffect(() => {
-    if (reduced) { setEntrance('done'); return undefined; }
+    if (reduced) { setEntrance('done'); setBoxDown(true); return undefined; }
     if (!started) return undefined;
-    // Robot style: climbs out of its hole. Hologram style: drops onto the card. Then waves once.
-    const arrived = mascot ? RISE_MS : SIT_AT_MS + SIT_DROP_MS;
-    const a = setTimeout(() => setEntrance('wave'), arrived);
-    const b = setTimeout(() => setEntrance('done'), arrived + WAVE_MS);
-    return () => { clearTimeout(a); clearTimeout(b); };
+    // Robot style: climbs out of its hole carrying the server box and sets it down.
+    // Hologram style: drops onto the card. Then waves once.
+    const timers = [];
+    let arrived = SIT_AT_MS + SIT_DROP_MS;
+    if (mascot) {
+      timers.push(setTimeout(() => setEntrance('place'), RISE_MS));
+      timers.push(setTimeout(() => setBoxDown(true), RISE_MS + DROP_AT_MS));
+      arrived = RISE_MS + PLACE_MS;
+    }
+    timers.push(setTimeout(() => setEntrance('wave'), arrived));
+    timers.push(setTimeout(() => setEntrance('done'), arrived + WAVE_MS));
+    return () => timers.forEach(clearTimeout);
   }, [mascot, reduced, started]);
 
   // Paint the page behind the lock screen in its own dark colour, so the iOS status bar and
@@ -260,7 +281,7 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
   const time = now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false });
   const date = now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
   const success = phase === 'success';
-  const mood = success ? 'happy' : sad ? 'sad' : poking ? 'poke' : entrance === 'rise' ? 'rise' : entrance === 'wave' ? 'wave' : 'watch';
+  const mood = success ? 'happy' : sad ? 'sad' : poking ? 'poke' : entrance === 'rise' ? (mascot ? 'carry' : 'rise') : entrance === 'place' ? 'place' : entrance === 'wave' ? 'wave' : 'watch';
   const boltLead = mascot ? ROBOT_LEAD_MS : 0;
 
   return (
@@ -274,9 +295,17 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
         <span className="lock-blob lock-blob-2" />
         <span className="lock-blob lock-blob-3" />
         <span className="lock-arc" />
-        {[0, 1, 2, 3, 4, 5].map((i) => <span key={i} className={`lock-streak lock-streak-${i}`} />)}
+        <span className="lock-arc lock-arc-2" />
+        {PANELS.map(([l, tp, w, h], i) => (
+          <span key={i} className="lock-panel" style={{ left: `${l}%`, top: `${tp}%`, width: `${w}%`, height: `${h}%` }} />
+        ))}
+        {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => <span key={i} className={`lock-streak lock-streak-${i}`} />)}
+        <span className="lock-ground" />
         <span className="lock-floor" />
         <span className="lock-horizon" />
+        {STARS.map((p, i) => (
+          <span key={i} className="lock-star" style={{ left: p.left, top: p.top, width: `${p.size}px`, height: `${p.size}px`, animationDuration: `${p.dur}s`, animationDelay: `${p.delay}s` }} />
+        ))}
       </div>
 
       <div className="lock-layout">
@@ -293,7 +322,7 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
 
         {/* The hologram card */}
         <section className="lock-stage">
-          {mascot && <RobotMascot mood={mood} className="lock-robot" />}
+          {mascot && <RobotMascot mood={mood} box={boxDown ? 'floor' : 'hand'} className="lock-robot" />}
           <div className="lock-cardcol">
           <span className="lock-spark" aria-hidden="true" />
           <span className="lock-ring" aria-hidden="true" />
@@ -303,6 +332,7 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
             ))}
           </svg>
 
+          <div className="lock-float">
           <div ref={tiltRef} className={`lock-tilt ${shaking ? 'lock-shake' : ''}`}>
             {!mascot && (
               <div
@@ -321,6 +351,7 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
               </div>
             )}
             <div className={`lock-card ${error ? 'has-error' : ''}`}>
+              <span className="lock-sheen" aria-hidden="true" />
               <div className="lock-holo" aria-hidden="true">
                 <i className="lock-corner tl" /><i className="lock-corner tr" />
                 <i className="lock-corner bl" /><i className="lock-corner br" />
@@ -374,6 +405,7 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
                 <div className="text-xs text-slate-300/80 mt-1">{t.welcomeHome}</div>
               </div>
             </div>
+          </div>
           </div>
 
           <span className="lock-projector" aria-hidden="true" />
