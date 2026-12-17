@@ -922,3 +922,120 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 .auth-otp-badge { width: 48px; height: 48px; margin: 4px auto 0; border-radius: 50%; display: grid; place-items: center; color: #fff;
   background: linear-gradient(135deg, var(--lock-accent, #ec4899), #a855f7); box-shadow: 0 0 22px color-mix(in srgb, var(--lock-accent, #ec4899) 50%, transparent); }
 .auth-form > p { text-align: center; }
+
+/* Settings: calm cards like AppManager / OmniDrive — a soft white (or faint)
+   panel with a hairline edge and a low, diffuse shadow instead of the raised
+   liquid-glass look used on the home screen. */
+.settings-ui .liquid-glass,
+.settings-ui .liquid-glass-light {
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+}
+.settings-ui.is-light .liquid-glass,
+.settings-ui.is-light .liquid-glass-light {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.74));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 12px 30px -20px rgba(37, 52, 110, 0.28);
+}
+.settings-ui.is-dark .liquid-glass,
+.settings-ui.is-dark .liquid-glass-light {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 12px 30px -22px rgba(0, 0, 0, 0.65);
+}
+.settings-glow {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 420px;
+  pointer-events: none;
+  background:
+    radial-gradient(70% 90% at 12% 0%, var(--glow-a), transparent 70%),
+    radial-gradient(60% 80% at 95% 18%, var(--glow-b), transparent 72%);
+}
+.settings-row { transition: background-color 0.15s; }
+.settings-ui.is-light .settings-row:hover { background-color: rgba(15, 23, 42, 0.025); }
+.settings-ui.is-dark .settings-row:hover { background-color: rgba(255, 255, 255, 0.04); }
+.settings-row:active { background-color: rgba(127, 127, 127, 0.08) !important; }
+
+/* Settings buttons. --btn is the accent colour (set on .settings-ui).
+   primary: lit accent gradient with an inner highlight and a coloured glow.
+   tint: accent text on an accent wash. ghost: the calm card surface. */
+.settings-ui { --btn: #3b82f6; }
+.hos-btn-primary,
+.hos-btn-tint,
+.hos-btn-ghost,
+.hos-btn-danger {
+  transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
+}
+.hos-btn-primary:active,
+.hos-btn-tint:active,
+.hos-btn-ghost:active,
+.hos-btn-danger:active { transform: scale(0.97); }
+.hos-btn-primary {
+  color: #fff !important;
+  border: 0;
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--btn) 78%, #fff) 0%,
+    var(--btn) 52%,
+    color-mix(in srgb, var(--btn) 86%, #000) 100%
+  ) !important;
+  background-color: var(--btn);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.1),
+    0 1px 2px color-mix(in srgb, var(--btn) 40%, transparent),
+    0 10px 22px -10px color-mix(in srgb, var(--btn) 75%, transparent);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.14);
+  letter-spacing: 0.005em;
+}
+.hos-btn-primary:hover:not(:disabled) { filter: brightness(1.05) saturate(1.05); }
+.hos-btn-primary:disabled { box-shadow: none; filter: saturate(0.6); }
+.hos-btn-tint {
+  color: var(--btn);
+  background-color: color-mix(in srgb, var(--btn) 11%, transparent);
+  border: 1px solid color-mix(in srgb, var(--btn) 26%, transparent);
+}
+.hos-btn-tint:hover:not(:disabled) { background-color: color-mix(in srgb, var(--btn) 16%, transparent); }
+.hos-btn-ghost {
+  border: 1px solid rgba(15, 23, 42, 0.07) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.85)) !important;
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 16px -12px rgba(37, 52, 110, 0.3);
+}
+.is-dark .hos-btn-ghost {
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.04)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 16px -12px rgba(0, 0, 0, 0.6);
+}
+.hos-btn-danger {
+  color: var(--bad);
+  background-color: color-mix(in srgb, var(--bad) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--bad) 26%, transparent) !important;
+}
+
+/* Back / close buttons in Settings (AppManager / OmniDrive): a soft tinted disc
+   inside a white ring, with a low shadow. */
+.hos-round-btn {
+  border: 2.5px solid #fff;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--btn, #3b82f6) 7%, #f4f6fb), color-mix(in srgb, var(--btn, #3b82f6) 12%, #e3e8f2));
+  color: #0f172a;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.9),
+    inset 0 -2px 4px rgba(15, 23, 42, 0.05),
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    0 8px 18px -10px rgba(37, 52, 110, 0.4);
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+.hos-round-btn:hover { filter: brightness(1.02); }
+.hos-round-btn:active { transform: scale(0.94); }
+.is-dark .hos-round-btn {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05));
+  color: #e2e8f0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 8px 18px -10px rgba(0, 0, 0, 0.7);
+}

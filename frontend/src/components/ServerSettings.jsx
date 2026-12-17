@@ -50,9 +50,7 @@ function useStyles(isLight) {
       isLight ? 'bg-slate-900/[0.04] border-slate-900/10' : 'bg-white/[0.06] border-white/15'
     }`,
     muted: isLight ? 'text-slate-500' : 'text-slate-400',
-    ghost: `h-10 px-4 r-control text-[14px] font-medium border flex items-center gap-1.5 disabled:opacity-50 ${
-      isLight ? 'bg-white border-slate-900/10' : 'bg-white/[0.06] border-white/12'
-    }`,
+    ghost: 'hos-btn-ghost h-10 px-4 r-control text-[14px] font-medium flex items-center gap-1.5 disabled:opacity-50',
   };
 }
 
@@ -62,10 +60,10 @@ function SaveRow({ onSave, state, accent, t, extra }) {
       <button
         onClick={onSave}
         disabled={state.busy}
-        className="h-10 px-5 r-control text-[14px] font-semibold text-white disabled:opacity-60 flex items-center gap-1.5"
+        className="hos-btn-primary h-11 px-6 r-control text-[15px] font-semibold text-white disabled:opacity-60 flex items-center gap-1.5"
         style={{ backgroundColor: accent }}
       >
-        {state.busy && <Loader2 size={15} className="animate-spin" />}
+        {state.busy && <Loader2 size={16} className="animate-spin" />}
         {t.save}
       </button>
       {extra}
@@ -539,7 +537,7 @@ export function OmniDriveBackupCard({ server, accent, isLight, t, Toggle }) {
       )}
       <div className="flex flex-wrap gap-2">
         <button
-          className="h-10 px-4 r-control text-[14px] font-semibold text-white flex items-center gap-1.5 disabled:opacity-40"
+          className="hos-btn-primary h-10 px-4 r-control text-[14px] font-semibold text-white flex items-center gap-1.5 disabled:opacity-40"
           style={{ backgroundColor: accent }}
           onClick={backupNow}
           disabled={busy || !bk.folder || !ready}
@@ -705,7 +703,7 @@ function WebPushCard({ accent, isLight, t }) {
           </>
         ) : (
           <button
-            className="h-10 px-4 r-control text-[14px] font-semibold text-white flex items-center gap-1.5 disabled:opacity-40"
+            className="hos-btn-primary h-10 px-4 r-control text-[14px] font-semibold text-white flex items-center gap-1.5 disabled:opacity-40"
             style={{ backgroundColor: accent }}
             onClick={enable}
             disabled={!!busy || st.loading || !!note || !st.key}

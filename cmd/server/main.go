@@ -177,6 +177,9 @@ func main() {
 		defer cancel()
 		writeJSON(w, http.StatusOK, map[string]any{"container": selfContainer(ctx, dockerClient)})
 	}))
+	mux.HandleFunc("GET /api/system/about", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, system.ReadAbout())
+	}))
 	mux.HandleFunc("GET /api/system/uptime", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, system.ReadUptime())
 	}))

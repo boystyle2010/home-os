@@ -23,7 +23,7 @@ async function api(method, url, body) {
 // Shared look of the Settings cards, passed down from SettingsView.
 function useUi({ isLight, accent }) {
   return {
-    card: isLight ? 'bg-white border-slate-900/8 text-slate-900' : 'bg-white/[0.05] border-white/[0.07] text-slate-100',
+    card: isLight ? 'bg-white/70 border-slate-900/[0.06] text-slate-900' : 'bg-white/[0.035] border-white/[0.07] text-slate-100',
     muted: isLight ? 'text-slate-500' : 'text-slate-400',
     field: isLight ? 'bg-slate-900/[0.04] border-slate-900/10' : 'bg-white/[0.06] border-white/15',
     sub: isLight ? 'bg-slate-900/[0.03]' : 'bg-white/[0.04]',
@@ -36,16 +36,14 @@ function Input({ ui, className = '', ...props }) {
 }
 
 function Btn({ ui, kind = 'primary', busy, children, className = '', ...props }) {
-  const style = kind === 'primary' ? { backgroundColor: ui.accent, color: '#fff' }
-    : kind === 'danger' ? { color: 'var(--bad)', borderColor: 'color-mix(in srgb, var(--bad) 40%, transparent)' }
-      : undefined;
+  const skin = kind === 'primary' ? 'hos-btn-primary' : kind === 'danger' ? 'hos-btn-danger' : 'hos-btn-ghost';
   return (
     <button
       type="button"
       {...props}
       disabled={busy || props.disabled}
-      className={`px-4 py-2.5 r-control text-[14px] font-semibold whitespace-nowrap shrink-0 flex items-center justify-center gap-2 disabled:opacity-50 ${kind !== 'primary' ? 'border border-current/15' : ''} ${className}`}
-      style={style}
+      className={`${skin} min-h-11 px-5 py-2.5 r-control text-[14.5px] font-semibold whitespace-nowrap shrink-0 flex items-center justify-center gap-2 disabled:opacity-50 ${className}`}
+      style={kind === 'primary' ? { '--btn': ui.accent } : undefined}
     >
       {busy && <Loader2 size={15} className="animate-spin" />}
       {children}
@@ -338,9 +336,8 @@ export function UsersPage({ t, accent, isLight, authStatus }) {
 
   return (
     <div className="space-y-3">
-      <p className={`text-[13px] px-1 ${ui.muted}`}>{t.usersHelp}</p>
       {!adding ? (
-        <Btn ui={ui} onClick={() => { setAdding(true); setMsg(null); }} className="w-full"><Plus size={16} /> {t.addUser}</Btn>
+        <Btn ui={ui} onClick={() => { setAdding(true); setMsg(null); }} className="w-full h-12 text-[15.5px]"><Plus size={16} /> {t.addUser}</Btn>
       ) : (
         <div className={`liquid-glass border p-4 space-y-3 ${ui.card}`}>
           <CardTitle ui={ui} icon={<Plus size={18} />} title={t.addUser} />
@@ -367,6 +364,7 @@ export function UsersPage({ t, accent, isLight, authStatus }) {
           onChanged={load}
         />
       ))}
+      <p className={`text-[13px] leading-relaxed px-5 ${ui.muted}`}>{t.usersHelp}</p>
     </div>
   );
 }

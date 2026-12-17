@@ -472,7 +472,7 @@ export function AppUpdateSheet({ app, icon, label, t, accent, isLight, onClose, 
               type="button"
               disabled={u.busy}
               onClick={() => startAppUpdate(name)}
-              className="h-11 rounded-full text-[15px] font-semibold text-white flex items-center justify-center gap-2 disabled:opacity-60"
+              className="hos-btn-primary h-11 rounded-full text-[15px] font-semibold text-white flex items-center justify-center gap-2 disabled:opacity-60"
               style={{ backgroundColor: accent }}
               data-app-update-go
             >

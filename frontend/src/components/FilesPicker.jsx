@@ -138,7 +138,7 @@ export default function FilesPicker({ mode = 'image', start = '/', onPick, onClo
               onClick={() => pick(path)}
               disabled={path === '/' || !!busy}
               data-files-use
-              className="w-full py-3 r-control font-semibold text-[15px] text-white flex items-center justify-center gap-2 disabled:opacity-40"
+              className="hos-btn-primary w-full py-3 r-control font-semibold text-[15px] text-white flex items-center justify-center gap-2 disabled:opacity-40"
               style={{ backgroundColor: accent }}
             >
               {busy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}

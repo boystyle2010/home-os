@@ -39,7 +39,11 @@ import {
   ArchiveRestore,
   Sparkles,
   PlayCircle,
+  Sun,
+  Moon,
+  Copy,
 } from 'lucide-react';
+import { fmtDuration } from './MoreWidgets';
 import SaveBar from './SaveBar';
 import { ACCENT_PRESETS, APP_ICON_COLORS, APP_ICON_SHAPES, SEARCH_ENGINES, UI_STYLES, WALLPAPERS, appIconUrl, validSearchUrl } from '../constants';
 import { translations } from '../i18n';
@@ -272,9 +276,9 @@ export default function SettingsView({
   }, [closeSignal]);
 
   const cardBg = isLight
-    ? 'bg-white border-slate-900/8 text-slate-900'
-    : 'bg-white/[0.05] border-white/[0.07] text-slate-100';
-  const rowDivider = isLight ? 'divide-slate-900/8' : 'divide-white/8';
+    ? 'bg-white/70 border-slate-900/[0.06] text-slate-900'
+    : 'bg-white/[0.035] border-white/[0.07] text-slate-100';
+  const rowDivider = isLight ? 'divide-slate-900/[0.06]' : 'divide-white/[0.06]';
   const muted = isLight ? 'text-slate-500' : 'text-slate-400';
   const isAdmin = authStatus?.user?.role === 'admin';
   const field = isLight
@@ -322,23 +326,29 @@ export default function SettingsView({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex flex-col animate-sheet ${
+      className={`settings-ui ${isLight ? 'is-light' : 'is-dark'} fixed inset-0 z-50 flex flex-col animate-sheet ${
         isLight ? 'bg-[var(--base)] text-slate-900' : 'bg-[var(--base)] text-slate-100'
       }`}
+      style={{
+        '--btn': accent,
+        '--glow-a': `${accent}${isLight ? '30' : '24'}`,
+        '--glow-b': isLight ? 'rgba(167,139,250,.22)' : 'rgba(139,92,246,.14)',
+      }}
       role="dialog"
       aria-label={t.settings}
     >
+      {page === 'root' && <div aria-hidden className="settings-glow" />}
       {/* Header — large left-aligned title on the main page (like AppManager Pro),
           round back / close buttons with a centred title on sub-pages. */}
       {page === 'root' ? (
-        <div className="px-4 pb-4" style={{ paddingTop: 'calc(var(--bar-top) + 6px)' }}>
+        <div className="relative px-4 pb-2" style={{ paddingTop: 'calc(var(--bar-top) + 6px)' }}>
           <div className="max-w-xl mx-auto flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-[34px] leading-[1.1] font-bold tracking-tight">{t.settings}</h2>
-              <p className={`mt-1 text-[15px] ${muted}`}>{t.settingsSubtitle}</p>
+              <h2 className="text-[36px] leading-[1.1] font-bold tracking-tight">{t.settings}</h2>
+              <p className={`mt-2 text-[15.5px] ${muted}`}>{t.settingsSubtitle}</p>
             </div>
             <RoundButton onClick={requestClose} label={t.closeSettings} isLight={isLight}>
-              <X size={19} />
+              <X size={20} strokeWidth={2.3} />
             </RoundButton>
           </div>
         </div>
@@ -347,24 +357,55 @@ export default function SettingsView({
           className={`px-4 pb-3 border-b ${isLight ? 'border-slate-900/8' : 'border-white/[0.07]'}`}
           style={{ paddingTop: 'var(--bar-top)' }}
         >
-          <div className="max-w-xl mx-auto grid grid-cols-[44px_1fr_44px] items-center gap-2">
+          <div className="max-w-xl mx-auto grid grid-cols-[48px_1fr_48px] items-center gap-2">
             <RoundButton onClick={() => setPage(PARENT_PAGE[page] || 'root')} label={t.back} isLight={isLight}>
-              <ChevronLeft size={21} />
+              <ChevronLeft size={22} strokeWidth={2.3} />
             </RoundButton>
             <h2 className="text-center text-[19px] font-semibold tracking-tight truncate">{titles[page]}</h2>
             <RoundButton onClick={requestClose} label={t.closeSettings} isLight={isLight}>
-              <X size={19} />
+              <X size={20} strokeWidth={2.3} />
             </RoundButton>
           </div>
         </div>
       )}
 
       {/* Content */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto">
+      <div ref={scrollRef} className="relative flex-1 overflow-y-auto">
         <div className={`px-4 py-5 max-w-xl w-full mx-auto space-y-6 ${docked ? 'pb-60' : 'pb-40'}`}>
           {page === 'root' && (
             <>
-              <Section title={t.themeLabel} changed={isChanged('themeMode')} t={t} accent={accent}>
+              <button
+                onClick={() => setPage('about')}
+                className={`settings-row liquid-glass border w-full flex items-center gap-4 px-4 py-4 text-left ${cardBg}`}
+              >
+                <img src={appIconUrl(draft)} alt="" className="w-[60px] h-[60px] rounded-[22.5%] shadow-md shrink-0" />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2 text-[19px] font-bold tracking-tight">
+                    Home OS
+                    <ProBadge accent={accent} isLight={isLight} />
+                  </span>
+                  <span className={`block mt-0.5 text-[14px] truncate ${muted}`}>
+                    {t.settingsHeroSub} · {/^v?\d/.test(health?.version || '') ? `v${health.version.replace(/^v/, '')}` : health?.version || 'dev'}
+                  </span>
+                </span>
+                <ChevronRight size={19} className="opacity-40 shrink-0" />
+              </button>
+
+              <Section title={t.personalization} t={t}>
+                <div className={`liquid-glass border overflow-hidden ${cardBg}`}>
+                  <div className="flex items-center gap-3.5 px-4 pt-3.5 pb-3">
+                    <SolidIcon color={isLight ? '#f59e0b' : '#6366f1'}>
+                      {isLight ? <Sun size={18} /> : <Moon size={18} />}
+                    </SolidIcon>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 text-[16.5px] font-semibold">
+                        {t.themeLabel}
+                        {isChanged('themeMode') && <ChangedTag t={t} accent={accent} />}
+                      </div>
+                      <div className={`text-[14px] truncate ${muted}`}>{t.themeRowSub}</div>
+                    </div>
+                  </div>
+                  <div className="px-4 pb-4">
                 <Segmented
                   value={draft.themeMode}
                   onChange={(v) => update({ themeMode: v })}
@@ -376,9 +417,8 @@ export default function SettingsView({
                   accent={accent}
                   isLight={isLight}
                 />
-              </Section>
-
-              <Section title={t.personalization} t={t}>
+                  </div>
+                </div>
                 <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`}>
                   <SettingsRow
                     icon={<Palette size={18} />}
@@ -523,13 +563,13 @@ export default function SettingsView({
                 </div>
               </Section>
 
-              <Section title={t.other} t={t}>
+              <Section t={t}>
                 <div className={`liquid-glass border overflow-hidden ${cardBg}`}>
                   <SettingsRow
                     icon={<Info size={18} />}
                     iconColor="#64748b"
                     title={t.about}
-                    subtitle={`Home OS ${health?.version || 'dev'}`}
+                    value={/^v?\d/.test(health?.version || '') ? `v${health.version.replace(/^v/, '')}` : health?.version || 'dev'}
                     accent={accent}
                     onClick={() => setPage('about')}
                   />
@@ -1295,18 +1335,19 @@ export default function SettingsView({
           {page === 'sso' && <SSOPage t={t} accent={accent} isLight={isLight} />}
 
           {page === 'backup' && (
-            <div className="space-y-4">
+            <div className={`liquid-glass border p-4 space-y-3 ${cardBg}`}>
+              <p className={`text-[14px] leading-relaxed ${muted}`}>{t.backupSubtitle}</p>
               <a
                 href="/api/backup/export"
                 download="home-os-backup.json"
-                className="w-full py-3.5 r-control font-semibold text-[15px] text-white flex items-center justify-center gap-2"
+                className="hos-btn-primary w-full h-12 r-control font-semibold text-[15.5px] text-white flex items-center justify-center gap-2"
                 style={{ backgroundColor: accent }}
               >
                 <Download size={16} />
                 {t.exportJson}
               </a>
               <label
-                className={`liquid-glass border p-4 flex items-center justify-center gap-2 text-[15px] font-semibold cursor-pointer ${cardBg}`}
+                className="hos-btn-ghost w-full h-12 r-control flex items-center justify-center gap-2 text-[15.5px] font-semibold cursor-pointer"
               >
                 <Upload size={16} />
                 <span>{t.importJson}</span>
@@ -1336,7 +1377,7 @@ export default function SettingsView({
             </div>
           )}
 
-          {page === 'about' && <AboutPage t={t} health={health} isLight={isLight} accent={accent} iconSrc={appIconUrl(draft)} network={network} cardBg={cardBg} rowDivider={rowDivider} muted={muted} />}
+          {page === 'about' && <AboutPage t={t} lang={draft.lang} authStatus={authStatus} health={health} isLight={isLight} accent={accent} iconSrc={appIconUrl(draft)} network={network} cardBg={cardBg} rowDivider={rowDivider} muted={muted} />}
         </div>
       </div>
 
@@ -1380,7 +1421,7 @@ export default function SettingsView({
                   if (await save()) onClose();
                   else setConfirmClose(false);
                 }}
-                className="h-11 rounded-full text-[15px] font-semibold text-white"
+                className="hos-btn-primary h-11 rounded-full text-[15px] font-semibold text-white"
                 style={{ backgroundColor: accent }}
               >
                 {t.saveAndClose}
@@ -1421,11 +1462,7 @@ function RoundButton({ onClick, label, isLight, children }) {
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`w-11 h-11 shrink-0 rounded-full border flex items-center justify-center transition ${
-        isLight
-          ? 'bg-white border-slate-900/10 hover:bg-slate-50'
-          : 'bg-white/[0.06] border-white/12 hover:bg-white/10'
-      }`}
+      className="hos-round-btn w-12 h-12 shrink-0 rounded-full flex items-center justify-center"
     >
       {children}
     </button>
@@ -1441,7 +1478,7 @@ const newerThan = (a, b) => {
   return false;
 };
 
-function AboutPage({ t, health, isLight, accent, iconSrc, network, cardBg, rowDivider, muted }) {
+function AboutPage({ t, lang, authStatus, health, isLight, accent, iconSrc, network, cardBg, rowDivider, muted }) {
   const [latest, setLatest] = useState(null); // { tag, url } | 'error' | null
   const [checking, setChecking] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -1457,6 +1494,26 @@ function AboutPage({ t, health, isLight, accent, iconSrc, network, cardBg, rowDi
       .finally(() => setChecking(false));
   };
   useEffect(check, []);
+
+  // Release notes of the running version (the CHANGELOG section the release was cut from).
+  const [notes, setNotes] = useState(null); // { body, url } | 'error' | null
+  useEffect(() => {
+    if (!isRelease) return;
+    fetch(`https://api.github.com/repos/${REPO}/releases/tags/v${version.replace(/^v/, '')}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => setNotes({ body: d.body || '', url: d.html_url }))
+      .catch(() => setNotes('error'));
+  }, [version]);
+
+  // Host facts for the Software / Server sections.
+  const [sys, setSys] = useState(null);
+  useEffect(() => {
+    fetch('/api/system/about')
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setSys)
+      .catch(() => {});
+  }, []);
+  const [copied, setCopied] = useState(false);
 
   // Update Home OS through AppManager: AppManager backs up, updates, checks and rolls back;
   // Home OS only starts the job and shows its progress.
@@ -1514,120 +1571,236 @@ function AboutPage({ t, health, isLight, accent, iconSrc, network, cardBg, rowDi
     { icon: <Bug size={20} />, color: '#fb7185', title: t.reportBug, sub: 'github.com/…/issues', href: `https://github.com/${REPO}/issues` },
   ];
 
+  const fmtDate = (iso) => {
+    const d = iso && iso !== 'unknown' ? new Date(iso) : null;
+    return d && !Number.isNaN(d.getTime())
+      ? d.toLocaleString(lang === 'en' ? 'en-US' : 'vi-VN', { dateStyle: 'medium', timeStyle: 'short' })
+      : '—';
+  };
+  const versionLabel = isRelease ? `v${version.replace(/^v/, '')}` : version;
+  const software = [
+    [t.aboutVersion, versionLabel],
+    [t.aboutBuild, build || '—', true],
+    [t.aboutBuiltAt, fmtDate(health?.builtAt)],
+    [t.aboutImage, `ghcr.io/${REPO}`, true],
+    [t.aboutRuntime, sys?.goVersion ? `Go ${sys.goVersion}` : '—'],
+  ];
+  const serverRows = [
+    [t.aboutHost, sys?.hostname || '—', true],
+    [t.aboutPlatform, sys ? `${sys.os} / ${sys.arch}` : '—'],
+    [t.aboutKernel, sys?.kernel || '—', true],
+    [t.aboutCpus, sys?.cpus ? t.aboutCpuCores.replace('{n}', sys.cpus) : '—'],
+    ['Docker', health?.dockerAvailable ? t.connected : t.offline],
+    [t.serverLanIp, health?.lanIp || '—', true],
+    [t.aboutUptimeHost, sys ? fmtDuration(sys.hostSeconds, t, true) : '—'],
+    [t.aboutUptimeApp, sys ? fmtDuration(sys.homeOsSeconds, t, true) : '—'],
+  ];
+  const deviceRows = [
+    authStatus?.user && [t.aboutSignedInAs, `${authStatus.user.username} · ${authStatus.user.role === 'admin' ? t.roleAdmin : t.roleUser}`],
+    [t.openedVia, browserHost || '—', true],
+    [t.aboutMode, standalone ? 'PWA' : 'Browser'],
+    [t.aboutScreen, `${window.innerWidth}×${window.innerHeight} · ×${window.devicePixelRatio || 1}`],
+    ['Safe area', `${safeTopPx} · bar ${statusBar}`, true],
+    [t.aboutLanguage, lang === 'en' ? 'English' : 'Tiếng Việt'],
+  ].filter(Boolean);
+
+  // "### Added" headings and "- item" bullets of the release notes, markdown stripped.
+  const noteBlocks = (() => {
+    if (!notes || notes === 'error') return [];
+    const out = [];
+    for (const raw of notes.body.split('\n')) {
+      const line = raw.trim();
+      const clean = (x) => x.replace(/\*\*|__|`/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+      if (/^#{2,4}\s/.test(line)) out.push({ h: clean(line.replace(/^#+\s*/, '')) });
+      else if (/^[-*]\s/.test(line)) out.push({ li: clean(line.slice(2)) });
+    }
+    return out;
+  })();
+  const noteItems = noteBlocks.filter((b) => b.li).length;
+  const shownNotes = (() => {
+    const res = [];
+    let n = 0;
+    for (const b of noteBlocks) {
+      if (b.li && n >= 8) break;
+      if (b.li) n += 1;
+      res.push(b);
+    }
+    while (res.length && res[res.length - 1].h) res.pop();
+    return res;
+  })();
+
+  const copyInfo = async () => {
+    const lines = [
+      `Home OS ${versionLabel}`,
+      ...[...software, ...serverRows, ...deviceRows].map(([k, v]) => `${k}: ${v}`),
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      /* clipboard blocked (http) */
+    }
+  };
+
+  const pillBtn = 'hos-btn-ghost inline-flex h-11 px-5 rounded-full items-center gap-2 text-[15px] font-medium';
+  const rows = (list) => (
+    <div className={`liquid-glass border divide-y overflow-hidden text-[15px] ${cardBg} ${rowDivider}`}>
+      {list.map(([k, v, isMono]) => (
+        <InfoRow key={k} label={k} value={v} muted={muted} mono={isMono ? mono : ''} />
+      ))}
+    </div>
+  );
+
   return (
     <>
       <div className={`liquid-glass border px-5 py-7 text-center ${cardBg}`}>
-        <img src={iconSrc} alt="" className="w-[88px] h-[88px] mx-auto rounded-[22.5%] shadow-xl" />
+        <img src={iconSrc} alt="" className="w-[88px] h-[88px] mx-auto rounded-[22.5%] shadow-lg" />
         <h3 className="mt-4 text-[26px] font-bold tracking-tight inline-flex items-center gap-2">
           Home OS
           <ProBadge accent={accent} isLight={isLight} size="lg" />
         </h3>
         <p className={`mt-1.5 text-[15px] leading-relaxed max-w-sm mx-auto ${muted}`}>{t.aboutDesc}</p>
-
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           <span
             className={`px-3 py-1 rounded-lg border text-[14px] ${mono}`}
             style={{ color: accent, borderColor: `${accent}55`, backgroundColor: `${accent}14` }}
           >
-            {isRelease ? `v${version.replace(/^v/, '')}` : version}
+            {versionLabel}
           </span>
           {hasUpdate && newTag && (
-            <span className={`px-3 py-1 rounded-lg border text-[14px] text-amber-300 border-amber-400/50 bg-amber-400/10 ${mono}`}>
+            <span className={`px-3 py-1 rounded-lg border text-[14px] text-amber-500 border-amber-400/50 bg-amber-400/10 ${mono}`}>
               → v{newTag}
             </span>
           )}
         </div>
-        <div className={`mt-3 text-[13px] ${muted} ${mono}`}>ghcr.io/{REPO}:latest</div>
-        <div className={`mt-2 text-[12px] leading-relaxed opacity-60 ${mono}`}>
-          {standalone ? 'PWA' : 'Browser'} · bar {statusBar} · safe-area {safeTopPx} · {window.innerWidth}×{window.innerHeight}
-          {build && ` · build ${build}`}
-        </div>
+        <p className={`mt-4 text-[13px] ${muted}`}>{t.aboutMadeWith}</p>
+      </div>
 
-        {u.state && (
-          <div className="mt-5 max-w-sm mx-auto text-left" data-self-update>
-            <div className="flex items-center gap-2 text-[14px] font-semibold" style={{ color: u.error ? 'var(--bad)' : u.ok ? 'var(--ok)' : undefined }}>
-              {u.busy ? <Loader2 size={16} className="animate-spin shrink-0" /> : u.ok ? <Check size={16} className="shrink-0" /> : null}
-              <span className="flex-1">{u.busy ? stageLabel(t, u.progress) : u.ok ? t.amUpdateDone : t.amUpdateFailed}</span>
-              {u.busy && <span className="tabular-nums opacity-70">{u.progress?.percent ?? 0}%</span>}
+      <Section title={t.aboutUpdateTitle} t={t}>
+        <div className={`liquid-glass border px-4 py-4 ${cardBg}`}>
+          <div className="flex items-center gap-3.5">
+            <SolidIcon color={hasUpdate ? '#f59e0b' : '#22c55e'}>
+              {hasUpdate ? <ArrowUpCircle size={18} /> : <Check size={18} />}
+            </SolidIcon>
+            <div className="min-w-0 flex-1">
+              <div className="text-[16.5px] font-semibold">
+                {hasUpdate && newTag ? `Home OS v${newTag}` : latest === 'error' ? t.checkFailed : latest ? t.upToDate : t.checking}
+              </div>
+              <div className={`text-[14px] ${muted}`}>
+                {hasUpdate && !canAmUpdate ? t.amUpdateNeedsManager : `${t.aboutVersion} ${versionLabel}`}
+              </div>
             </div>
-            {u.busy && <UpdateProgress progress={u.progress} color={accent} className="mt-2" />}
-            <p className={`mt-2 text-[12.5px] leading-snug ${u.error ? '' : muted}`} style={u.error ? { color: 'var(--bad)' } : undefined}>
-              {u.busy ? t.amSafeNote : u.ok ? t.amReloading : updateErrorText(t, u.error)}
-            </p>
           </div>
-        )}
 
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-          {hasUpdate && canAmUpdate && !u.busy && !u.ok ? (
+          {u.state && (
+            <div className="mt-4" data-self-update>
+              <div className="flex items-center gap-2 text-[14px] font-semibold" style={{ color: u.error ? 'var(--bad)' : u.ok ? 'var(--ok)' : undefined }}>
+                {u.busy ? <Loader2 size={16} className="animate-spin shrink-0" /> : u.ok ? <Check size={16} className="shrink-0" /> : null}
+                <span className="flex-1">{u.busy ? stageLabel(t, u.progress) : u.ok ? t.amUpdateDone : t.amUpdateFailed}</span>
+                {u.busy && <span className="tabular-nums opacity-70">{u.progress?.percent ?? 0}%</span>}
+              </div>
+              {u.busy && <UpdateProgress progress={u.progress} color={accent} className="mt-2" />}
+              <p className={`mt-2 text-[12.5px] leading-snug ${u.error ? '' : muted}`} style={u.error ? { color: 'var(--bad)' } : undefined}>
+                {u.busy ? t.amSafeNote : u.ok ? t.amReloading : updateErrorText(t, u.error)}
+              </p>
+            </div>
+          )}
+
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {hasUpdate && canAmUpdate && !u.busy && !u.ok ? (
+              <button
+                onClick={() => startAppUpdate(selfName)}
+                className="inline-flex h-11 px-6 rounded-full items-center gap-2 font-semibold text-[15px] text-white shadow-lg"
+                style={{ background: 'linear-gradient(180deg,#f0a640,#d9771f)', boxShadow: '0 10px 24px -10px rgba(217,119,31,.7)' }}
+                data-self-update-go
+              >
+                <ArrowUpCircle size={18} />
+                {u.error ? t.amRetry : t.amUpdate}
+              </button>
+            ) : u.busy || u.ok ? null : hasUpdate ? (
+              <a
+                href={latest?.url || `https://github.com/${REPO}/releases`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-11 px-6 rounded-full items-center font-semibold text-[15px] text-white shadow-lg"
+                style={{ background: 'linear-gradient(180deg,#f0a640,#d9771f)', boxShadow: '0 10px 24px -10px rgba(217,119,31,.7)' }}
+              >
+                {t.viewUpdate}
+              </a>
+            ) : (
+              <button onClick={check} disabled={checking} className={pillBtn}>
+                <RefreshCw size={16} className={checking ? 'animate-spin' : ''} />
+                {checking
+                  ? t.checking
+                  : latest && !isRelease && latest !== 'error'
+                  ? t.latestRelease.replace('{v}', latest.tag.replace(/^v/, ''))
+                  : t.checkUpdates}
+              </button>
+            )}
             <button
-              onClick={() => startAppUpdate(selfName)}
-              className="inline-flex h-12 px-7 rounded-full items-center gap-2 font-semibold text-[16px] text-white shadow-lg"
-              style={{ background: 'linear-gradient(180deg,#f0a640,#d9771f)', boxShadow: '0 10px 24px -10px rgba(217,119,31,.7)' }}
-              data-self-update-go
+              onClick={async () => {
+                setClearing(true);
+                await clearAppCache();
+              }}
+              disabled={clearing}
+              className={pillBtn}
+              title={t.clearCacheHint}
             >
-              <ArrowUpCircle size={18} />
-              {u.error ? t.amRetry : t.amUpdate}
+              {clearing ? <Loader2 size={16} className="animate-spin" /> : <Eraser size={16} />}
+              {clearing ? t.clearingCache : t.clearCache}
             </button>
-          ) : u.busy || u.ok ? null : hasUpdate ? (
+          </div>
+          <p className={`mt-2.5 text-[12.5px] ${muted}`}>{t.clearCacheHint}</p>
+        </div>
+      </Section>
+
+      {isRelease && (
+        <Section title={t.aboutWhatsNew.replace('{v}', versionLabel)} t={t}>
+          <div className={`liquid-glass border px-4 py-4 text-[14.5px] leading-relaxed ${cardBg}`} data-release-notes>
+            {notes === null ? (
+              <div className={`flex items-center gap-2 ${muted}`}>
+                <Loader2 size={16} className="animate-spin" /> {t.checking}
+              </div>
+            ) : notes === 'error' || !shownNotes.length ? (
+              <p className={muted}>{t.aboutNotesEmpty}</p>
+            ) : (
+              <div className="space-y-1.5">
+                {shownNotes.map((b, i) =>
+                  b.h ? (
+                    <div key={i} className={`pt-1.5 first:pt-0 text-[12px] font-semibold uppercase tracking-[0.14em] ${muted}`}>{b.h}</div>
+                  ) : (
+                    <div key={i} className="flex gap-2.5">
+                      <span className="mt-[9px] w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: accent }} />
+                      <span className="min-w-0 line-clamp-3">{b.li}</span>
+                    </div>
+                  )
+                )}
+              </div>
+            )}
             <a
-              href={latest?.url || `https://github.com/${REPO}/releases`}
+              href={notes && notes !== 'error' ? notes.url : `https://github.com/${REPO}/releases`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-12 px-7 rounded-full items-center font-semibold text-[16px] text-white shadow-lg"
-              style={{ background: 'linear-gradient(180deg,#f0a640,#d9771f)', boxShadow: '0 10px 24px -10px rgba(217,119,31,.7)' }}
+              className="mt-3 inline-flex items-center gap-1.5 text-[14.5px] font-semibold"
+              style={{ color: accent }}
             >
-              {t.viewUpdate}
+              {t.aboutAllNotes}
+              {noteItems > 8 && <span className="opacity-70">(+{noteItems - 8})</span>}
+              <ExternalLink size={14} />
             </a>
-          ) : (
-            <button
-              onClick={check}
-              disabled={checking}
-              className={`inline-flex h-11 px-5 rounded-full items-center gap-2 text-[15px] font-medium border ${
-                isLight ? 'bg-white border-slate-900/10' : 'bg-white/[0.06] border-white/12'
-              }`}
-            >
-              <RefreshCw size={16} className={checking ? 'animate-spin' : ''} />
-              {checking
-                ? t.checking
-                : latest === 'error'
-                ? t.checkFailed
-                : latest && !isRelease
-                ? t.latestRelease.replace('{v}', latest.tag.replace(/^v/, ''))
-                : latest
-                ? t.upToDate
-                : t.checkUpdates}
-            </button>
-          )}
-          <button
-            onClick={async () => {
-              setClearing(true);
-              await clearAppCache();
-            }}
-            disabled={clearing}
-            className={`inline-flex h-11 px-5 rounded-full items-center gap-2 text-[15px] font-medium border ${
-              isLight ? 'bg-white border-slate-900/10' : 'bg-white/[0.06] border-white/12'
-            }`}
-            title={t.clearCacheHint}
-          >
-            {clearing ? <Loader2 size={16} className="animate-spin" /> : <Eraser size={16} />}
-            {clearing ? t.clearingCache : t.clearCache}
-          </button>
-        </div>
-        {hasUpdate && !canAmUpdate && <p className={`mt-2.5 text-[12.5px] max-w-sm mx-auto ${muted}`}>{t.amUpdateNeedsManager}</p>}
-        <p className={`mt-2.5 text-[12.5px] max-w-sm mx-auto ${muted}`}>{t.clearCacheHint}</p>
-      </div>
+          </div>
+        </Section>
+      )}
 
-      <div className={`liquid-glass border divide-y overflow-hidden text-[14px] ${cardBg} ${rowDivider}`}>
-        <InfoRow label="Docker" value={health?.dockerAvailable ? t.connected : t.offline} muted={muted} />
-        <InfoRow label={t.serverLanIp} value={health?.lanIp || '—'} muted={muted} />
-        <InfoRow label={t.openedVia} value={browserHost || '—'} muted={muted} />
-      </div>
+      <Section title={t.aboutSoftware} t={t}>{rows(software)}</Section>
+      <Section title={t.aboutServer} t={t}>{rows(serverRows)}</Section>
       {(lanMismatch || lanUnset) && (
         <div
           className="r-tile border px-4 py-3 text-[14px] leading-relaxed"
           style={{ borderColor: 'rgba(245,181,70,.45)', background: 'rgba(245,181,70,.1)' }}
         >
-          <div className="font-semibold text-amber-400">{t.lanWarnTitle}</div>
+          <div className="font-semibold text-amber-500">{t.lanWarnTitle}</div>
           <p className="mt-1 opacity-85">
             {(lanUnset ? t.lanUnsetDesc : t.lanMismatchDesc)
               .replace('{server}', health?.lanIp || '')
@@ -1635,36 +1808,48 @@ function AboutPage({ t, health, isLight, accent, iconSrc, network, cardBg, rowDi
           </p>
         </div>
       )}
-
-      <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`}>
-        {links.map((l) => (
-          <a
-            key={l.title}
-            href={l.href}
-            target="_blank"
-            rel="noreferrer"
-            className={`flex items-center gap-4 px-4 py-3.5 ${isLight ? 'hover:bg-slate-900/[0.03]' : 'hover:bg-white/5'}`}
-          >
-            <span style={{ color: l.color }} className="shrink-0">{l.icon}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[16px] font-medium">{l.title}</span>
-              <span className={`block text-[13px] truncate ${muted} ${mono}`}>{l.sub}</span>
-            </span>
-            <ExternalLink size={18} className="opacity-50 shrink-0" />
-          </a>
-        ))}
+      <Section title={t.aboutThisDevice} t={t}>{rows(deviceRows)}</Section>
+      <div className="flex justify-center">
+        <button onClick={copyInfo} className={pillBtn} data-copy-info>
+          {copied ? <Check size={16} style={{ color: 'var(--ok)' }} /> : <Copy size={16} />}
+          {copied ? t.aboutCopied : t.aboutCopy}
+        </button>
       </div>
+
+      <Section title={t.aboutLinks} t={t}>
+        <div className={`liquid-glass border divide-y overflow-hidden ${cardBg} ${rowDivider}`}>
+          {links.map((l) => (
+            <a
+              key={l.title}
+              href={l.href}
+              target="_blank"
+              rel="noreferrer"
+              className="settings-row flex items-center gap-3.5 px-4 py-3.5"
+            >
+              <span style={{ color: l.color }} className="shrink-0">{l.icon}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[16.5px] font-semibold">{l.title}</span>
+                <span className={`block text-[13px] truncate ${muted} ${mono}`}>{l.sub}</span>
+              </span>
+              <ExternalLink size={18} className="opacity-40 shrink-0" />
+            </a>
+          ))}
+        </div>
+      </Section>
+      <p className={`text-center text-[12.5px] ${muted}`}>© {new Date().getFullYear()} Home OS · github.com/{REPO}</p>
     </>
   );
 }
 
 function Section({ title, children, changed, t, accent }) {
   return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-2 px-1">
-        <span className="text-[13px] font-medium opacity-60">{title}</span>
-        {changed && <ChangedTag t={t} accent={accent} />}
-      </div>
+    <div className="space-y-2.5">
+      {title && (
+        <div className="flex items-center gap-2 px-5">
+          <span className="text-[12.5px] font-semibold uppercase tracking-[0.16em] opacity-55">{title}</span>
+          {changed && <ChangedTag t={t} accent={accent} />}
+        </div>
+      )}
       {children}
     </div>
   );
@@ -1684,7 +1869,7 @@ function ChangedTag({ t, accent }) {
 function PreviewCard({ t, cardBg, children }) {
   return (
     <div className="space-y-2">
-      <div className="text-[13px] font-medium opacity-60 px-1">{t.preview}</div>
+      <div className="text-[12.5px] font-semibold uppercase tracking-[0.16em] opacity-55 px-5">{t.preview}</div>
       <div className={`liquid-glass border p-4 ${cardBg}`}>{children}</div>
     </div>
   );
@@ -1770,38 +1955,42 @@ function GridPreview({ cols, accent, isLight }) {
   );
 }
 
-function InfoRow({ label, value, muted }) {
+function InfoRow({ label, value, muted, mono = '' }) {
   return (
-    <div className="px-4 py-3 flex items-center justify-between gap-3">
-      <span className={muted}>{label}</span>
-      <span className="font-medium tabular-nums truncate">{value}</span>
+    <div className="px-4 py-3 flex items-center justify-between gap-4">
+      <span className={`shrink-0 ${muted}`}>{label}</span>
+      <span className={`font-medium tabular-nums truncate text-right ${mono}`}>{value}</span>
     </div>
   );
 }
 
-function SettingsRow({ icon, iconColor, title, subtitle, onClick, changed, accent }) {
+// A row like AppManager / OmniDrive Settings: tinted outline icon, title and a
+// muted summary, an optional value on the right, a chevron.
+function SettingsRow({ icon, iconColor, title, subtitle, value, onClick, changed, accent }) {
   return (
-    <button
-      onClick={onClick}
-      className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-white/5 transition"
-    >
-      <div className="flex items-center gap-3 min-w-0">
-        <div
-          className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-white"
-          style={{ backgroundColor: iconColor }}
-        >
-          {icon}
-        </div>
+    <button onClick={onClick} className="settings-row w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left">
+      <div className="flex items-center gap-3.5 min-w-0">
+        <SolidIcon color={iconColor}>{icon}</SolidIcon>
         <div className="min-w-0">
-          <div className="text-[15px] font-medium truncate">{title}</div>
-          {subtitle && <div className="text-[13px] opacity-55 truncate">{subtitle}</div>}
+          <div className="text-[16.5px] font-semibold tracking-[-0.005em] truncate">{title}</div>
+          {subtitle && <div className="mt-0.5 text-[14px] opacity-60 truncate">{subtitle}</div>}
         </div>
       </div>
       <div className="flex items-center gap-2 shrink-0">
+        {value && <span className="text-[15px] opacity-55 tabular-nums">{value}</span>}
         {changed && <span className="w-2 h-2 rounded-full" style={{ backgroundColor: accent }} aria-label="changed" />}
-        <ChevronRight size={17} className="opacity-45" />
+        <ChevronRight size={19} className="opacity-40" />
       </div>
     </button>
+  );
+}
+
+// The original Settings icon: a solid coloured rounded square with a white glyph.
+function SolidIcon({ color, children }) {
+  return (
+    <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-white" style={{ backgroundColor: color }}>
+      {children}
+    </span>
   );
 }
 
@@ -1810,7 +1999,7 @@ function IconTile({ color, isLight, children }) {
   return (
     <span
       className="w-11 h-11 rounded-[13px] grid place-items-center shrink-0 border"
-      style={{ color, backgroundColor: `${color}${isLight ? '14' : '26'}`, borderColor: `${color}${isLight ? '40' : '55'}` }}
+      style={{ color, backgroundColor: `${color}${isLight === false ? '24' : '17'}`, borderColor: `${color}${isLight === false ? '50' : '3d'}` }}
     >
       {children}
     </span>
