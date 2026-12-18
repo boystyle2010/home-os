@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.2] - 2026-12-18
+
+### Added
+- Settings → Appearance → Home-screen app → **Allow zoom** (off by default): pinch / double-tap zoom in the home-screen app when you want it.
+- About ends with the copyright block of the Home OS family (© boystyle2010 (Minh Hua), all rights reserved, open-source parts and data sources) and a "Made with ♥" line.
+
+### Fixed
+- Opening Home OS through Cloudflare Access no longer skips the PIN: Access stands in for the password only, an account with a PIN still has to enter it.
+- After 5 wrong PINs, Cloudflare Access no longer signs the account straight back in; a password or SSO sign-in is needed first.
+
 ## [0.18.1] - 2026-12-18
 
 ### Changed
