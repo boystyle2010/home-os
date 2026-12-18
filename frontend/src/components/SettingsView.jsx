@@ -39,6 +39,7 @@ import {
   Terminal,
   ArchiveRestore,
   Sparkles,
+  Heart,
   ZoomIn,
   PlayCircle,
   Sun,
@@ -1902,7 +1903,21 @@ function AboutPage({ t, lang, authStatus, health, isLight, accent, iconSrc, netw
           ))}
         </div>
       </Section>
-      <p className={`text-center text-[12.5px] ${muted}`}>© {new Date().getFullYear()} Home OS · github.com/{REPO}</p>
+      {/* Copyright: same wording as the rest of the family (OmniDrive Pro, Backup Manager Pro, AppManager Pro) */}
+      <Section title={t.aboutCopyright} t={t}>
+        <div className={`liquid-glass border p-5 space-y-2.5 text-[14px] leading-relaxed ${cardBg} ${muted}`}>
+          <p>
+            Copyright © {Math.max(2026, new Date().getFullYear())}{' '}
+            <a href="https://github.com/boystyle2010" target="_blank" rel="noreferrer" className="font-semibold" style={{ color: accent }}>boystyle2010</a>
+            {' '}(Minh Hua). {t.aboutRights}
+          </p>
+          <p>{t.aboutLegalText}</p>
+          <p>{t.aboutOssText}</p>
+        </div>
+      </Section>
+      <p className={`text-center text-[13px] leading-relaxed px-4 ${muted}`}>
+        {t.aboutLoveBy} <Heart size={14} className="inline -mt-0.5 text-rose-500 fill-current" /> {t.aboutCredit}
+      </p>
     </>
   );
 }
