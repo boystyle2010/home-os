@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS = {
   iconStyle: 'ios', // 'ios' | 'tinted' | 'solid' | 'mono'
   glassBlur: 40,
   glassOpacity: 10,
+  pwaZoom: false, // home-screen app may pinch-zoom (index.html window.HOS_ZOOM; mirrored to localStorage homeos_zoom)
   splash: true, // splash screen at app start (index.html; mirrored to localStorage homeos_splash)
   wallpaper: 'aurora',
   appIcon: 'aurora', // colour

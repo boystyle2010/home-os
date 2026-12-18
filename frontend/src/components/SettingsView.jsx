@@ -39,6 +39,7 @@ import {
   Terminal,
   ArchiveRestore,
   Sparkles,
+  ZoomIn,
   PlayCircle,
   Sun,
   Moon,
@@ -82,7 +83,7 @@ const LANGUAGES = [
 
 // Which settings keys live on which sub-page (used for "changed" markers).
 const PAGE_KEYS = {
-  appearance: ['accent', 'fontScale', 'uiStyle', 'iconStyle', 'glassBlur', 'glassOpacity', 'splash'],
+  appearance: ['accent', 'fontScale', 'uiStyle', 'iconStyle', 'glassBlur', 'glassOpacity', 'splash', 'pwaZoom'],
   wallpaper: ['wallpaper', 'appIcon', 'appIconShape', 'customWallpaper', 'wallpaperDim'],
   widgets: ['widgetBg'],
   navbar: ['navStyle', 'navPosition', 'navContent', 'dockApps'],
@@ -165,6 +166,8 @@ function describe(key, value, t) {
       return [t.motionLabel, onOff(value !== false)];
     case 'splash':
       return [t.splashLabel, onOff(value !== false)];
+    case 'pwaZoom':
+      return [t.pwaZoomLabel, onOff(value === true)];
     case 'searchEngine':
       return [t.searchEngineLabel, value === 'custom' ? t.searchEngineCustom : SEARCH_ENGINES.find((e) => e.id === value)?.name || 'Google'];
     case 'searchUrl':
@@ -806,6 +809,21 @@ export default function SettingsView({
                   </button>
                 </div>
                 <p className={`text-[13px] px-1 ${muted}`}>{t.splashHelp}</p>
+              </Section>
+
+              {/* Home-screen app (PWA): pinch / double-tap zoom, blocked by default */}
+              <Section title={t.pwaSection} changed={isChanged('pwaZoom')} t={t} accent={accent}>
+                <div className={`liquid-glass border overflow-hidden ${cardBg}`}>
+                  <div className="px-4 py-3.5 flex items-center gap-3.5">
+                    <IconTile color="#14b8a6" isLight={isLight}><ZoomIn size={22} /></IconTile>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[16px] font-semibold">{t.pwaZoomLabel}</span>
+                      <span className={`block text-[13.5px] ${muted}`}>{t.pwaZoomSub}</span>
+                    </span>
+                    <Switch checked={draft.pwaZoom === true} accent={accent} label={t.pwaZoomLabel} onToggle={() => update({ pwaZoom: draft.pwaZoom !== true })} />
+                  </div>
+                </div>
+                <p className={`text-[13px] px-1 ${muted}`}>{t.pwaZoomHelp}</p>
               </Section>
             </>
           )}

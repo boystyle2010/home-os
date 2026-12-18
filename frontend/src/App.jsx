@@ -334,10 +334,12 @@ export default function App() {
       localStorage.setItem('homeos_base', bg);
       // read by index.html before the app loads (splash screen on / off)
       localStorage.setItem('homeos_splash', settings.splash === false ? '0' : '1');
+      localStorage.setItem('homeos_zoom', settings.pwaZoom === true ? '1' : '0');
       localStorage.setItem(LOOK_CACHE, JSON.stringify(Object.fromEntries(LOOK_KEYS.map((k) => [k, savedSettings[k]]))));
     } catch {
       // storage unavailable (private mode)
     }
+    window.HOS_ZOOM?.(settings.pwaZoom === true); // home-screen app zoom on / off, at once
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', pageBg);
     // "Add to Home Screen" on iOS uses this PNG; follow the chosen Home OS icon.

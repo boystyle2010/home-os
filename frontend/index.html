@@ -18,17 +18,27 @@
       // the Dynamic Island, where iOS blurs page content.
       (function () {
         var d = document.documentElement;
-        if (window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) {
-          d.classList.add('pwa');
-          // Home-screen app: a fixed phone layout, no pinch / double-tap / focus zoom.
-          // (Maps and apps in frames handle their own gestures.)
-          document.querySelector('meta[name="viewport"]').setAttribute('content',
-            'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
-          var stop = function (e) { e.preventDefault(); };
-          document.addEventListener('gesturestart', stop, { passive: false });
-          document.addEventListener('gesturechange', stop, { passive: false });
-          document.addEventListener('touchmove', function (e) { if (e.scale !== undefined && e.scale !== 1) e.preventDefault(); }, { passive: false });
-        }
+        if (window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) d.classList.add('pwa');
+        // Home-screen app: a fixed phone layout, no pinch / double-tap / focus zoom,
+        // unless Settings → Appearance → Allow zoom is on (mirrored to localStorage
+        // homeos_zoom). Maps and apps in frames handle their own gestures.
+        var vp = document.querySelector('meta[name="viewport"]');
+        var vpBase = 'width=device-width, initial-scale=1.0, viewport-fit=cover';
+        var stop = function (e) { e.preventDefault(); };
+        var stopPinch = function (e) { if (e.scale !== undefined && e.scale !== 1) e.preventDefault(); };
+        var zoomBlocked = false;
+        window.HOS_ZOOM = function (allow) {
+          var block = d.classList.contains('pwa') && !allow;
+          if (block === zoomBlocked) return;
+          zoomBlocked = block;
+          vp.setAttribute('content', block ? vpBase + ', maximum-scale=1.0, user-scalable=no' : vpBase);
+          d.classList.toggle('no-zoom', block);
+          var fn = block ? 'addEventListener' : 'removeEventListener';
+          document[fn]('gesturestart', stop, { passive: false });
+          document[fn]('gesturechange', stop, { passive: false });
+          document[fn]('touchmove', stopPinch, { passive: false });
+        };
+        try { window.HOS_ZOOM(localStorage.getItem('homeos_zoom') === '1'); } catch (e) { window.HOS_ZOOM(false); }
         try {
           var theme = localStorage.getItem('homeos_theme');
           var bg = localStorage.getItem('homeos_base') || (theme === 'light' ? '#eef2f8' : theme === 'amoled' ? '#000000' : '#0a0f1c');
