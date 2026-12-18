@@ -283,7 +283,7 @@ func (o *oidcManager) handleCallback(w http.ResponseWriter, r *http.Request) {
 		back(w, r, "account_disabled")
 		return
 	}
-	if err := o.m.startSession(w, r, u, flow.remember); err != nil {
+	if err := o.m.startSession(w, r, u, flow.remember, false); err != nil {
 		back(w, r, "server_error")
 		return
 	}

@@ -60,6 +60,9 @@ CREATE INDEX IF NOT EXISTS auth_events_user ON auth_events(user_id, at);
 var migrations = []string{
 	`ALTER TABLE users ADD COLUMN pin_len INTEGER NOT NULL DEFAULT 0`,
 	`ALTER TABLE users ADD COLUMN pin_auto INTEGER NOT NULL DEFAULT 0`,
+	// Set by a PIN lockout: Cloudflare Access no longer signs this account in on
+	// its own until a password / SSO sign-in (else every lockout is undone by it).
+	`ALTER TABLE users ADD COLUMN cf_blocked INTEGER NOT NULL DEFAULT 0`,
 }
 
 const (
@@ -93,6 +96,7 @@ type User struct {
 	backupCodes  string
 	oidcSubject  string
 	pinLen       int
+	cfBlocked    bool
 }
 
 var (
@@ -107,13 +111,13 @@ func validPIN(p string) bool      { return pinRE.MatchString(p) }
 func validPassword(p string) bool { return len(p) >= minPasswordLn && len(p) <= 256 }
 
 const userCols = `id, username, password_hash, role, disabled, pin_hash, totp_secret, totp_pending,
-	totp_enabled, totp_last, backup_codes, oidc_subject, email, created_at, last_login, pin_len, pin_auto`
+	totp_enabled, totp_last, backup_codes, oidc_subject, email, created_at, last_login, pin_len, pin_auto, cf_blocked`
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	u := &User{}
-	var disabled, totp, pinLen, pinAuto int
+	var disabled, totp, pinLen, pinAuto, cfBlocked int
 	err := row.Scan(&u.ID, &u.Username, &u.passwordHash, &u.Role, &disabled, &u.pinHash, &u.totpSecret,
-		&u.totpPending, &totp, &u.totpLast, &u.backupCodes, &u.oidcSubject, &u.Email, &u.CreatedAt, &u.LastLogin, &pinLen, &pinAuto)
+		&u.totpPending, &totp, &u.totpLast, &u.backupCodes, &u.oidcSubject, &u.Email, &u.CreatedAt, &u.LastLogin, &pinLen, &pinAuto, &cfBlocked)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, errNotFound
 	}
@@ -126,6 +130,7 @@ func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	u.HasPassword = u.passwordHash != ""
 	u.SSO = u.oidcSubject != ""
 	u.pinLen = pinLen
+	u.cfBlocked = cfBlocked != 0
 	u.PinAuto = pinAuto != 0 && u.PinEnabled
 	if u.PinAuto && pinLen > 0 {
 		u.PinLength = pinLen

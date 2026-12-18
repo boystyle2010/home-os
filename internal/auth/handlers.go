@@ -51,7 +51,8 @@ func (m *Manager) Register(mux *http.ServeMux) {
 		st := m.Status(r)
 		if !st.SignedIn && !st.Setup {
 			if u := m.cfSignIn(w, r); u != nil {
-				st.SignedIn, st.Authenticated, st.Locked, st.User, st.PinEnabled = true, true, false, u, u.PinEnabled
+				// Cloudflare replaces the password, not the PIN.
+				st.SignedIn, st.Authenticated, st.Locked, st.User, st.PinEnabled = true, !u.PinEnabled, u.PinEnabled, u, u.PinEnabled
 			}
 		}
 		writeJSON(w, http.StatusOK, m.statusPayload(st))
@@ -171,7 +172,7 @@ func (m *Manager) handleSetup(w http.ResponseWriter, r *http.Request) {
 		_ = db.SetKV(m.conn, legacyPinHashKey, "")
 	}
 	m.lim.reset(ip)
-	if err := m.startSession(w, r, u, true); err != nil {
+	if err := m.startSession(w, r, u, true, false); err != nil {
 		fail(w, http.StatusInternalServerError, "server_error")
 		return
 	}
@@ -231,7 +232,7 @@ func (m *Manager) handleLogin(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	m.lim.reset(ip, uk)
-	if err := m.startSession(w, r, u, body.Remember); err != nil {
+	if err := m.startSession(w, r, u, body.Remember, false); err != nil {
 		fail(w, http.StatusInternalServerError, "server_error")
 		return
 	}
@@ -286,6 +287,7 @@ func (m *Manager) handlePin(w http.ResponseWriter, r *http.Request) {
 			// Too many wrong PINs: this device must sign in with the password again.
 			_ = m.st.deleteSession(sess.ID)
 			m.clearCookies(w, r)
+			_ = m.st.set(u.ID, "cf_blocked", 1) // and Cloudflare Access must not sign it straight back in
 			m.logEvent(r, u, "", evPinLockout, false, "")
 			fail(w, http.StatusUnauthorized, "pin_locked_out")
 			return

@@ -174,3 +174,55 @@ func TestCFAccessSignsInLinkedAccount(t *testing.T) {
 		t.Fatalf("password sign-in after sign-out: %v", s)
 	}
 }
+
+// Cloudflare Access stands in for the password only: an account with a PIN is
+// signed in locked, and a PIN lockout is not undone by Access signing it back in.
+func TestCFAccessStillAsksForThePIN(t *testing.T) {
+	cf, good, _ := setup(t, "")
+	m := newManager(t, cf)
+	mux := http.NewServeMux()
+	m.Register(mux)
+	tok := good.token(t, claims(nil))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Set("Cf-Access-Jwt-Assertion", tok)
+		mux.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+
+	admin := newClient(t, srv)
+	admin.do("POST", "/api/auth/setup", map[string]string{"username": "boss", "password": "longpassword", "confirm": "longpassword"})
+	if code, _ := admin.do("PUT", "/api/account/pin", map[string]string{"password": "longpassword", "pin": "2468"}); code != 200 {
+		t.Fatalf("set PIN: %d", code)
+	}
+
+	b := newClient(t, srv) // a new browser behind Access
+	if s := b.status(); s["signedIn"] != true || s["locked"] != true || s["authenticated"] != false {
+		t.Fatalf("Access sign-in must still ask for the PIN: %v", s)
+	}
+	if code, _ := b.do("GET", "/api/account", nil); code != 401 {
+		t.Fatalf("API open before the PIN: %d", code)
+	}
+	if code, _ := b.do("POST", "/api/auth/pin", map[string]string{"pin": "2468"}); code != 200 {
+		t.Fatalf("PIN after Access sign-in: %d", code)
+	}
+	if s := b.status(); s["authenticated"] != true {
+		t.Fatalf("PIN should unlock: %v", s)
+	}
+
+	// Five wrong PINs on another browser: Access must not sign it straight back in.
+	x := newClient(t, srv)
+	x.status()
+	for i := 0; i < maxPinFailures; i++ {
+		x.do("POST", "/api/auth/pin", map[string]string{"pin": "0000"})
+	}
+	if s := x.status(); s["signedIn"] != false {
+		t.Fatalf("after a PIN lockout Access must not sign in again: %v", s)
+	}
+	if s := newClient(t, srv).status(); s["signedIn"] != false {
+		t.Fatalf("lockout must hold for new browsers too: %v", s)
+	}
+	x.do("POST", "/api/auth/login", map[string]any{"username": "boss", "password": "longpassword"})
+	if s := newClient(t, srv).status(); s["signedIn"] != true || s["locked"] != true {
+		t.Fatalf("a password sign-in lifts the block: %v", s)
+	}
+}

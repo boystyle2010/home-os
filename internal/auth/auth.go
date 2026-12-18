@@ -223,8 +223,9 @@ func (m *Manager) clearCookies(w http.ResponseWriter, r *http.Request) {
 }
 
 // startSession signs the user in on this browser. The PIN is not asked right
-// after a password or SSO sign-in.
-func (m *Manager) startSession(w http.ResponseWriter, r *http.Request, u *User, remember bool) error {
+// after a password or SSO sign-in. A Cloudflare Access sign-in (fromCF) only
+// stands in for the password: an account with a PIN still has to enter it.
+func (m *Manager) startSession(w http.ResponseWriter, r *http.Request, u *User, remember, fromCF bool) error {
 	ttl, maxAge := sessionTTL, 0 // 0 = browser-session cookie
 	if remember {
 		ttl, maxAge = rememberTTL, int(rememberTTL.Seconds())
@@ -235,7 +236,14 @@ func (m *Manager) startSession(w http.ResponseWriter, r *http.Request, u *User, 
 	}
 	_ = m.st.set(u.ID, "last_login", time.Now().Unix())
 	m.setCookie(w, r, sessionCookie, tok, maxAge)
-	m.setUnlock(w, r, sess.ID)
+	if !fromCF || !u.PinEnabled {
+		m.setUnlock(w, r, sess.ID)
+	} else {
+		m.setCookie(w, r, unlockCookie, "", -1)
+	}
+	if !fromCF && u.cfBlocked {
+		_ = m.st.set(u.ID, "cf_blocked", 0)
+	}
 	if _, err := r.Cookie(cfSkipCookie); err == nil {
 		m.setCookie(w, r, cfSkipCookie, "", -1)
 	}
@@ -257,10 +265,10 @@ func (m *Manager) cfSignIn(w http.ResponseWriter, r *http.Request) *User {
 		return nil
 	}
 	u, err := m.st.userByEmailOrName(email)
-	if err != nil || u.Disabled {
+	if err != nil || u.Disabled || u.cfBlocked {
 		return nil
 	}
-	if m.startSession(w, r, u, false) != nil {
+	if m.startSession(w, r, u, false, true) != nil {
 		return nil
 	}
 	m.logEvent(r, u, "", evLogin, true, "cloudflare")
