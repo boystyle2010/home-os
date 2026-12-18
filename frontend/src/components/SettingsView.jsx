@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   Cloud,
@@ -212,10 +212,34 @@ export default function SettingsView({
   const server = useServerConfig();
   const [page, setPage] = useState(initialPage);
   const scrollRef = useRef(null);
-  // Every page starts at the top (the scroll container is shared between pages).
-  useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  // The scroll container is shared between pages: a page opened forward starts at
+  // the top, going Back returns to where the parent page was left. Content can
+  // arrive a moment later (account data), so the restore retries for ~1 s.
+  const scrollMemo = useRef({});
+  const prevPage = useRef(page);
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    const from = prevPage.current;
+    prevPage.current = page;
+    if (!el || from === page) return undefined;
+    const back = (PARENT_PAGE[from] || 'root') === page;
+    const target = back ? scrollMemo.current[page] || 0 : 0;
+    if (!back) delete scrollMemo.current[page];
+    el.scrollTop = target;
+    if (!target) return undefined;
+    let raf = 0;
+    const until = performance.now() + 1200;
+    const tick = () => {
+      if (el.scrollTop >= target - 1 || performance.now() > until) return;
+      el.scrollTop = target;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
   }, [page]);
+  const rememberScroll = () => {
+    if (scrollRef.current) scrollMemo.current[page] = scrollRef.current.scrollTop;
+  };
   const [statusMsg, setStatusMsg] = useState('');
   const [saveState, setSaveState] = useState('idle'); // idle | saving | saved | error
   const [confirmClose, setConfirmClose] = useState(false);
@@ -377,7 +401,7 @@ export default function SettingsView({
       )}
 
       {/* Content */}
-      <div ref={scrollRef} className="relative flex-1 overflow-y-auto">
+      <div ref={scrollRef} onScroll={rememberScroll} className="relative flex-1 overflow-y-auto">
         <div className={`px-4 py-5 max-w-xl w-full mx-auto space-y-6 ${docked ? 'pb-60' : 'pb-40'}`}>
           {page === 'root' && (
             <>

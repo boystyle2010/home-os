@@ -110,12 +110,16 @@ function BackupCodes({ codes, t, ui }) {
 // The page is a list (like the rest of Settings); password, PIN, 2-step verification,
 // sign-in history and activity each open their own page.
 
+// Kept between pages so going Back draws the Security page at once (and the
+// scroll position can be restored) while a fresh copy loads.
+let accountCache = null;
+
 function useAccount() {
-  const [account, setAccount] = useState(null);
+  const [account, setAccount] = useState(accountCache);
   const [noAccount, setNoAccount] = useState(false);
   const load = useCallback(async () => {
     const { ok, data } = await api('GET', '/api/account');
-    if (ok) setAccount(data);
+    if (ok) { accountCache = data; setAccount(data); }
     else if (data.error === 'no_account') setNoAccount(true);
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -150,7 +154,7 @@ function SwitchRow({ ui, icon, iconColor, title, subtitle, checked, disabled, on
       <div className="flex items-center gap-3.5 min-w-0">
         <SolidIcon color={iconColor}>{icon}</SolidIcon>
         <div className="min-w-0">
-          <div className="text-[16.5px] font-semibold tracking-[-0.005em]">{title}</div>
+          <div className="text-[16.5px] font-semibold tracking-[-0.005em] truncate">{title}</div>
           {subtitle && <div className="mt-0.5 text-[13.5px] opacity-60 leading-snug">{subtitle}</div>}
         </div>
       </div>
@@ -633,6 +637,7 @@ export function UsersPage({ t, accent, isLight, authStatus }) {
           u={u}
           t={t}
           ui={ui}
+          isLight={isLight}
           self={authStatus?.user?.id === u.id}
           open={open === u.id}
           onToggle={() => setOpen(open === u.id ? null : u.id)}
@@ -667,12 +672,46 @@ function fmtDate(sec, t) {
   return new Date(sec * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-function UserRow({ u, t, ui, self, open, onToggle, onChanged }) {
+// A row with a status on the right and, when it can be undone by an admin, a small
+// action pill that needs a second tap (turn off 2-step, remove PIN).
+function StatusRow({ ui, icon, iconColor, title, subtitle, value, action, danger = true, busy, onAction }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return undefined;
+    const id = setTimeout(() => setArmed(false), 3500);
+    return () => clearTimeout(id);
+  }, [armed]);
+  return (
+    <div className="w-full px-4 py-3.5 flex items-center gap-3.5">
+      <SolidIcon color={iconColor}>{icon}</SolidIcon>
+      <div className="min-w-0 flex-1">
+        <div className="text-[16px] font-semibold tracking-[-0.005em] truncate">{title}</div>
+        {subtitle && <div className="mt-0.5 text-[13px] opacity-60 leading-snug">{subtitle}</div>}
+      </div>
+      {action ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => (armed ? (setArmed(false), onAction()) : setArmed(true))}
+          className={`shrink-0 h-9 px-3.5 r-control text-[13.5px] font-semibold whitespace-nowrap transition disabled:opacity-50 ${
+            armed ? 'bg-rose-500 text-white' : danger ? 'text-rose-500 bg-rose-500/10' : ui.sub}`}
+        >
+          {busy ? <Loader2 size={14} className="animate-spin" /> : armed ? action.confirm : action.label}
+        </button>
+      ) : (
+        value && <span className={`shrink-0 text-[14.5px] ${ui.muted}`}>{value}</span>
+      )}
+    </div>
+  );
+}
+
+function UserRow({ u, t, ui, isLight, self, open, onToggle, onChanged }) {
   const [pw, setPw] = useState('');
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
   const { busy, msg, run } = useAction(t);
   const change = async (body, okText) => {
     if (await run(() => api('PUT', `/api/users/${u.id}`, body), okText)) onChanged();
+    return true;
   };
   const badges = [
     u.role === 'admin' ? t.roleAdmin : t.roleUser,
@@ -681,44 +720,89 @@ function UserRow({ u, t, ui, self, open, onToggle, onChanged }) {
     u.pinEnabled && 'PIN',
     u.sso && 'SSO',
   ].filter(Boolean);
+  const segBg = isLight ? 'bg-slate-900/[0.06]' : 'bg-white/[0.06]';
+  // Plain inset group inside the card (a second glass layer looked heavy).
+  const inset = `r-tile overflow-hidden divide-y ${isLight ? 'bg-slate-900/[0.035] divide-slate-900/[0.06]' : 'bg-white/[0.045] divide-white/[0.06]'}`;
 
   return (
-    <div className={`liquid-glass border ${ui.card}`}>
+    <div className={`liquid-glass border overflow-hidden ${ui.card}`}>
       <button type="button" onClick={onToggle} className="w-full p-4 flex items-center gap-3 text-left">
-        <span className="w-9 h-9 shrink-0 rounded-full grid place-items-center font-bold text-white" style={{ backgroundColor: u.disabled ? '#64748b' : ui.accent }}>
+        <span className="w-10 h-10 shrink-0 rounded-full grid place-items-center font-bold text-white" style={{ backgroundColor: u.disabled ? '#64748b' : ui.accent }}>
           {u.username.slice(0, 1).toUpperCase()}
         </span>
         <span className="flex-1 min-w-0">
-          <span className="block font-semibold text-[15px] truncate">{u.username}{self && <span className={`font-normal ${ui.muted}`}> · {t.you}</span>}</span>
-          <span className={`block text-[12px] ${ui.muted}`}>{badges.join(' · ')} · {t.lastLogin}: {fmtDate(u.lastLogin, t)}</span>
+          <span className="block font-semibold text-[16px] truncate">{u.username}{self && <span className={`font-normal ${ui.muted}`}> · {t.you}</span>}</span>
+          <span className={`block text-[12.5px] truncate ${ui.muted}`}>{badges.join(' · ')}</span>
+          <span className={`block text-[12.5px] truncate ${ui.muted}`}>{t.lastLogin}: {fmtDate(u.lastLogin, t)}</span>
         </span>
-        <UserCog size={18} className={ui.muted} />
+        <UserCog size={18} className={`shrink-0 transition ${open ? '' : ui.muted}`} style={open ? { color: ui.accent } : undefined} />
       </button>
       {open && (
         <div className="px-4 pb-4 space-y-3">
-          <RolePicker t={t} ui={ui} value={u.role} onChange={(role) => role !== u.role && change({ role }, t.saved)} />
-          <div className="flex gap-2">
-            <Input ui={ui} type="password" autoComplete="new-password" placeholder={t.resetPasswordPh} value={pw} onChange={(e) => setPw(e.target.value)} />
-            <Btn ui={ui} busy={busy} disabled={pw.length < 8} onClick={() => change({ password: pw }, t.passwordReset).then(() => setPw(''))}>{t.reset}</Btn>
+          <div>
+            <div className={`text-[12px] font-semibold uppercase tracking-[0.12em] px-1 pb-1.5 ${ui.muted}`}>{t.userRole}</div>
+            <div className={`grid grid-cols-2 gap-1 p-1 r-control ${segBg}`} role="radiogroup">
+              {[['user', t.roleUser], ['admin', t.roleAdmin]].map(([r, label]) => (
+                <button key={r} type="button" role="radio" aria-checked={u.role === r} disabled={busy}
+                  onClick={() => r !== u.role && change({ role: r }, t.saved)}
+                  className={`h-10 r-inner text-[14px] transition ${u.role === r ? `font-semibold ${isLight ? 'glass-pill-light' : 'glass-pill'}` : 'font-medium opacity-70'}`}
+                  style={u.role === r ? { color: ui.accent } : undefined}>
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="flex gap-2 flex-wrap">
-            {!self && (
-              <Btn ui={ui} kind="ghost" onClick={() => change({ disabled: !u.disabled }, u.disabled ? t.enabledDone : t.disabledDone)}>
-                {u.disabled ? t.enable : t.disable}
-              </Btn>
-            )}
-            {u.totpEnabled && <Btn ui={ui} kind="ghost" onClick={() => change({ resetTotp: true }, t.totpOffDone)}>{t.reset2fa}</Btn>}
-            {u.pinEnabled && <Btn ui={ui} kind="ghost" onClick={() => change({ resetPin: true }, t.pinRemoved)}>{t.resetPin}</Btn>}
-            {!self && (
-              confirmDelete ? (
-                <Btn ui={ui} kind="danger" busy={busy} onClick={async () => { if (await run(() => api('DELETE', `/api/users/${u.id}`))) onChanged(); }}>
-                  <Trash2 size={15} /> {t.confirmDeleteUser}
-                </Btn>
-              ) : (
-                <Btn ui={ui} kind="danger" onClick={() => setConfirmDelete(true)}><Trash2 size={15} /> {t.delete}</Btn>
-              )
+
+          <div className={inset}>
+            {self ? (
+              <>
+                <StatusRow ui={ui} icon={<ShieldCheck size={17} />} iconColor="#10b981" title={t.twoStepTitle} value={u.totpEnabled ? t.on : t.off} />
+                <StatusRow ui={ui} icon={<Lock size={17} />} iconColor="#f59e0b" title={t.secPin} value={u.pinEnabled ? t.on : t.off} />
+              </>
+            ) : (
+              <>
+                <div>
+                  <button type="button" onClick={() => setPwOpen(!pwOpen)} className="settings-row w-full px-4 py-3.5 flex items-center gap-3.5 text-left">
+                    <SolidIcon color="#6366f1"><KeyRound size={17} /></SolidIcon>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[16px] font-semibold tracking-[-0.005em] truncate">{t.userNewPw}</span>
+                      <span className="block mt-0.5 text-[13px] opacity-60 leading-snug">{t.userNewPwSub}</span>
+                    </span>
+                  </button>
+                  {pwOpen && (
+                    <div className="px-4 pb-4 space-y-2.5">
+                      <Input ui={ui} type="password" autoComplete="new-password" placeholder={t.resetPasswordPh} value={pw} onChange={(e) => setPw(e.target.value)} />
+                      <Btn ui={ui} busy={busy} disabled={pw.length < 8} className="w-full"
+                        onClick={() => change({ password: pw }, t.passwordReset).then(() => { setPw(''); setPwOpen(false); })}>
+                        {t.userNewPwSave}
+                      </Btn>
+                    </div>
+                  )}
+                </div>
+                <StatusRow ui={ui} icon={<ShieldCheck size={17} />} iconColor="#10b981" title={t.twoStepTitle} busy={busy}
+                  subtitle={u.totpEnabled ? t.userTotpOnSub : t.userTotpOffSub} value={t.off}
+                  action={u.totpEnabled && { label: t.pillOff, confirm: t.tapAgain }}
+                  onAction={() => change({ resetTotp: true }, t.totpOffDone)} />
+                <StatusRow ui={ui} icon={<Lock size={17} />} iconColor="#f59e0b" title={t.secPin} busy={busy}
+                  subtitle={u.pinEnabled ? t.userPinOnSub : t.userPinOffSub} value={t.off}
+                  action={u.pinEnabled && { label: t.pillRemove, confirm: t.tapAgain }}
+                  onAction={() => change({ resetPin: true }, t.pinRemoved)} />
+              </>
             )}
           </div>
+
+          {self ? (
+            <p className={`text-[12.5px] leading-relaxed px-1 ${ui.muted}`}>{t.userSelfSub}</p>
+          ) : (
+            <div className={inset}>
+              <SwitchRow ui={ui} icon={<UserMinus size={17} />} iconColor="#64748b" title={t.userActive} subtitle={t.userActiveSub}
+                checked={!u.disabled} disabled={busy}
+                onChange={(on) => change({ disabled: !on }, on ? t.enabledDone : t.disabledDone)} />
+              <StatusRow ui={ui} icon={<Trash2 size={17} />} iconColor="#f43f5e" title={t.userDelete} subtitle={t.userDeleteSub} busy={busy}
+                action={{ label: t.delete, confirm: t.tapAgain }}
+                onAction={async () => { if (await run(() => api('DELETE', `/api/users/${u.id}`))) onChanged(); }} />
+            </div>
+          )}
           <Msg msg={msg} />
         </div>
       )}

@@ -18,7 +18,17 @@
       // the Dynamic Island, where iOS blurs page content.
       (function () {
         var d = document.documentElement;
-        if (window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) d.classList.add('pwa');
+        if (window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) {
+          d.classList.add('pwa');
+          // Home-screen app: a fixed phone layout, no pinch / double-tap / focus zoom.
+          // (Maps and apps in frames handle their own gestures.)
+          document.querySelector('meta[name="viewport"]').setAttribute('content',
+            'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
+          var stop = function (e) { e.preventDefault(); };
+          document.addEventListener('gesturestart', stop, { passive: false });
+          document.addEventListener('gesturechange', stop, { passive: false });
+          document.addEventListener('touchmove', function (e) { if (e.scale !== undefined && e.scale !== 1) e.preventDefault(); }, { passive: false });
+        }
         try {
           var theme = localStorage.getItem('homeos_theme');
           var bg = localStorage.getItem('homeos_base') || (theme === 'light' ? '#eef2f8' : theme === 'amoled' ? '#000000' : '#0a0f1c');

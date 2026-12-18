@@ -1411,3 +1411,6 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
   .lock-dots { padding: 10px 0 2px; }
   .lock-pin-error { margin: 2px 0 4px; height: 14px; }
 }
+
+/* Home-screen app: no double-tap zoom (pinch is blocked in index.html) */
+html.pwa, html.pwa body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
