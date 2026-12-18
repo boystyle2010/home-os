@@ -287,6 +287,7 @@ func (o *oidcManager) handleCallback(w http.ResponseWriter, r *http.Request) {
 		back(w, r, "server_error")
 		return
 	}
+	o.m.logEvent(r, u, "", evLogin, true, "sso")
 	back(w, r, "")
 }
 

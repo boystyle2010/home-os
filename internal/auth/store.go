@@ -42,7 +42,25 @@ CREATE TABLE IF NOT EXISTS sessions (
 	ip           TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+CREATE TABLE IF NOT EXISTS auth_events (
+	id         INTEGER PRIMARY KEY AUTOINCREMENT,
+	user_id    INTEGER NOT NULL DEFAULT 0,
+	username   TEXT NOT NULL DEFAULT '',
+	kind       TEXT NOT NULL,
+	ok         INTEGER NOT NULL DEFAULT 1,
+	ip         TEXT NOT NULL DEFAULT '',
+	user_agent TEXT NOT NULL DEFAULT '',
+	detail     TEXT NOT NULL DEFAULT '',
+	at         INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS auth_events_user ON auth_events(user_id, at);
 `
+
+// Columns added after the first release of accounts (ALTER fails harmlessly when they exist).
+var migrations = []string{
+	`ALTER TABLE users ADD COLUMN pin_len INTEGER NOT NULL DEFAULT 0`,
+	`ALTER TABLE users ADD COLUMN pin_auto INTEGER NOT NULL DEFAULT 0`,
+}
 
 const (
 	RoleAdmin = "admin"
@@ -62,6 +80,10 @@ type User struct {
 	Email       string `json:"email,omitempty"`
 	CreatedAt   int64  `json:"createdAt"`
 	LastLogin   int64  `json:"lastLogin"`
+	// PinAuto: unlock as soon as the last digit of the PIN is typed (no OK). PinLength is
+	// only sent with it, so the lock screen knows when the PIN is complete.
+	PinAuto   bool `json:"pinAuto"`
+	PinLength int  `json:"pinLength,omitempty"`
 
 	passwordHash string
 	pinHash      string
@@ -70,6 +92,7 @@ type User struct {
 	totpLast     int64
 	backupCodes  string
 	oidcSubject  string
+	pinLen       int
 }
 
 var (
@@ -84,13 +107,13 @@ func validPIN(p string) bool      { return pinRE.MatchString(p) }
 func validPassword(p string) bool { return len(p) >= minPasswordLn && len(p) <= 256 }
 
 const userCols = `id, username, password_hash, role, disabled, pin_hash, totp_secret, totp_pending,
-	totp_enabled, totp_last, backup_codes, oidc_subject, email, created_at, last_login`
+	totp_enabled, totp_last, backup_codes, oidc_subject, email, created_at, last_login, pin_len, pin_auto`
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	u := &User{}
-	var disabled, totp int
+	var disabled, totp, pinLen, pinAuto int
 	err := row.Scan(&u.ID, &u.Username, &u.passwordHash, &u.Role, &disabled, &u.pinHash, &u.totpSecret,
-		&u.totpPending, &totp, &u.totpLast, &u.backupCodes, &u.oidcSubject, &u.Email, &u.CreatedAt, &u.LastLogin)
+		&u.totpPending, &totp, &u.totpLast, &u.backupCodes, &u.oidcSubject, &u.Email, &u.CreatedAt, &u.LastLogin, &pinLen, &pinAuto)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, errNotFound
 	}
@@ -102,14 +125,26 @@ func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	u.PinEnabled = u.pinHash != ""
 	u.HasPassword = u.passwordHash != ""
 	u.SSO = u.oidcSubject != ""
+	u.pinLen = pinLen
+	u.PinAuto = pinAuto != 0 && u.PinEnabled
+	if u.PinAuto && pinLen > 0 {
+		u.PinLength = pinLen
+	}
 	return u, nil
 }
 
 type store struct{ db *sql.DB }
 
 func (s *store) init() error {
-	_, err := s.db.Exec(schema)
-	return err
+	if _, err := s.db.Exec(schema); err != nil {
+		return err
+	}
+	for _, q := range migrations {
+		if _, err := s.db.Exec(q); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *store) countUsers() (int, error) {

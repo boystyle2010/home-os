@@ -13,6 +13,8 @@ type LockLook struct {
 	LockStyle string `json:"lockStyle,omitempty"`
 	Lang      string `json:"lang,omitempty"`
 	Accent    string `json:"accent,omitempty"`
+	// UIStyle: the corner style (rounded / soft / crisp), so the sign-in card matches the app.
+	UIStyle string `json:"uiStyle,omitempty"`
 }
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{3,8}$`)
@@ -41,6 +43,9 @@ func parseLockLook(raw string) LockLook {
 	}
 	if hexColor.MatchString(s.Accent) {
 		out.Accent = s.Accent
+	}
+	if s.UIStyle == "rounded" || s.UIStyle == "soft" || s.UIStyle == "crisp" {
+		out.UIStyle = s.UIStyle
 	}
 	return out
 }

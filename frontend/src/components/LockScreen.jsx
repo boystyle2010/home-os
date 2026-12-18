@@ -1,4 +1,5 @@
 import { translations } from '../i18n';
+import { UI_STYLES } from '../constants';
 import LockScreenClassic from './LockScreenClassic';
 import LockScreenHologram from './LockScreenHologram';
 
@@ -26,6 +27,17 @@ export default function LockScreen({ onUnlock, settings, status = {}, iconSrc })
   const style = LOCK_STYLES.includes(look?.lockStyle) ? look.lockStyle
     : LOCK_STYLES.includes(settings.lockStyle) ? settings.lockStyle : 'hologram';
   const accent = look?.accent || settings.accent;
+  // Same corners as the app (Settings → Appearance: Rounded / Soft / Crisp).
+  const uiStyle = UI_STYLES[look?.uiStyle] ? look.uiStyle : UI_STYLES[settings.uiStyle] ? settings.uiStyle : 'rounded';
+  const r = UI_STYLES[uiStyle];
+  const vars = {
+    '--radius-control': `${r.controlRadius}px`, '--radius-inner': `${r.innerRadius}px`,
+    '--radius-sheet': `${r.sheetRadius}px`, '--radius-tile': `${r.tileRadius}px`, '--radius-card': `${r.radius}px`,
+  };
   const Screen = style === 'classic' ? LockScreenClassic : LockScreenHologram;
-  return <Screen onUnlock={onUnlock} accent={accent} iconSrc={iconSrc} t={t} lang={lang} mascot={style === 'robot'} mode={mode} status={status} />;
+  return (
+    <div className={`lock-ui ui-${uiStyle}`} style={vars}>
+      <Screen onUnlock={onUnlock} accent={accent} iconSrc={iconSrc} t={t} lang={lang} mascot={style === 'robot'} mode={mode} status={status} />
+    </div>
+  );
 }

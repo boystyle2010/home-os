@@ -60,8 +60,9 @@ func (m *Manager) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/auth/login", m.handleLogin)
 	mux.HandleFunc("POST /api/auth/pin", m.handlePin)
 	mux.HandleFunc("POST /api/auth/logout", func(w http.ResponseWriter, r *http.Request) {
-		if sess, _ := m.current(r); sess != nil {
+		if sess, u := m.current(r); sess != nil {
 			_ = m.st.deleteSession(sess.ID)
+			m.logEvent(r, u, "", evLogout, true, "")
 		}
 		m.clearCookies(w, r)
 		if m.cf != nil { // stay signed out even though Cloudflare Access still vouches for this browser
@@ -92,8 +93,11 @@ func (m *Manager) Register(mux *http.ServeMux) {
 			return
 		}
 		_ = m.st.deleteUserSessions(id.user.ID, id.sess.ID)
+		m.logEvent(r, id.user, "", evSignoutOther, true, "")
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	}))
+	mux.HandleFunc("PUT /api/account/pin-auto", m.Protect(m.handlePinAuto))
+	mux.HandleFunc("GET /api/account/activity", m.Protect(m.handleActivity))
 
 	// Administrators: accounts
 	mux.HandleFunc("GET /api/users", m.Admin(m.handleListUsers))
@@ -171,6 +175,7 @@ func (m *Manager) handleSetup(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "server_error")
 		return
 	}
+	m.logEvent(r, u, "", evLogin, true, "setup")
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -204,10 +209,12 @@ func (m *Manager) handleLogin(w http.ResponseWriter, r *http.Request) {
 	// Always one hash (dummy for unknown users or SSO-only accounts): same timing.
 	if !checkSecret(stored, body.Password) || u == nil {
 		m.lim.fail(ip, uk)
+		m.logEvent(r, u, body.Username, evLoginFail, false, "password")
 		fail(w, http.StatusUnauthorized, "invalid_credentials")
 		return
 	}
 	if u.Disabled {
+		m.logEvent(r, u, "", evLoginFail, false, "disabled")
 		fail(w, http.StatusForbidden, "account_disabled")
 		return
 	}
@@ -218,6 +225,7 @@ func (m *Manager) handleLogin(w http.ResponseWriter, r *http.Request) {
 		}
 		if !m.checkSecondFactor(u, body.OTP) {
 			m.lim.fail(ip, uk)
+			m.logEvent(r, u, "", evLoginFail, false, "otp")
 			fail(w, http.StatusUnauthorized, "invalid_otp")
 			return
 		}
@@ -227,6 +235,7 @@ func (m *Manager) handleLogin(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "server_error")
 		return
 	}
+	m.logEvent(r, u, "", evLogin, true, "password")
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -277,16 +286,22 @@ func (m *Manager) handlePin(w http.ResponseWriter, r *http.Request) {
 			// Too many wrong PINs: this device must sign in with the password again.
 			_ = m.st.deleteSession(sess.ID)
 			m.clearCookies(w, r)
+			m.logEvent(r, u, "", evPinLockout, false, "")
 			fail(w, http.StatusUnauthorized, "pin_locked_out")
 			return
 		}
 		_ = m.st.setPinFailures(sess.ID, n)
+		m.logEvent(r, u, "", evPinUnlock, false, "")
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "wrong_pin", "attemptsLeft": maxPinFailures - n})
 		return
 	}
 	_ = m.st.setPinFailures(sess.ID, 0)
 	m.lim.reset(key)
 	m.setUnlock(w, r, sess.ID)
+	if u.pinLen != len(body.Pin) { // PINs set before 0.18 did not keep their length
+		_ = m.st.set(u.ID, "pin_len", len(body.Pin))
+	}
+	m.logEvent(r, u, "", evPinUnlock, true, "")
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -367,6 +382,7 @@ func (m *Manager) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = m.st.deleteUserSessions(u.ID, sess.ID) // sign out your other devices
+	m.logEvent(r, u, "", evPassword, true, "")
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -402,7 +418,13 @@ func (m *Manager) handleSetPin(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "server_error")
 		return
 	}
+	_ = m.st.set(u.ID, "pin_len", len(body.Pin))
 	m.setUnlock(w, r, sess.ID) // you just proved who you are: stay unlocked here
+	if hash != "" {
+		m.logEvent(r, u, "", evPinSet, true, "")
+	} else {
+		m.logEvent(r, u, "", evPinOff, true, "")
+	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true, "pinEnabled": hash != ""})
 }
 
@@ -465,6 +487,7 @@ func (m *Manager) handleTOTPEnable(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	m.lim.reset(key)
+	m.logEvent(r, u, "", evTOTPOn, true, "")
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "backupCodes": codes})
 }
 
@@ -485,6 +508,7 @@ func (m *Manager) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 	for col, v := range map[string]any{"totp_secret": "", "totp_pending": "", "totp_enabled": 0, "totp_last": 0, "backup_codes": ""} {
 		_ = m.st.set(u.ID, col, v)
 	}
+	m.logEvent(r, u, "", evTOTPOff, true, "")
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -506,6 +530,7 @@ func (m *Manager) handleBackupCodes(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "server_error")
 		return
 	}
+	m.logEvent(r, u, "", evBackupCodes, true, "")
 	writeJSON(w, http.StatusOK, map[string]any{"backupCodes": codes})
 }
 
@@ -559,6 +584,7 @@ func (m *Manager) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "server_error")
 		return
 	}
+	m.logEvent(r, identityFrom(r).user, "", evUserCreate, true, u.Username+" ("+u.Role+")")
 	writeJSON(w, http.StatusOK, u)
 }
 
@@ -603,6 +629,12 @@ func (m *Manager) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	self := identityFrom(r).user
 	isSelf := self != nil && self.ID == u.ID
+	var changes []string
+	defer func() {
+		if len(changes) > 0 {
+			m.logEvent(r, self, "", evUserUpdate, true, u.Username+": "+strings.Join(changes, ", "))
+		}
+	}()
 	if body.Role != nil && *body.Role != u.Role {
 		if *body.Role != RoleAdmin && *body.Role != RoleUser {
 			fail(w, http.StatusBadRequest, "invalid_role")
@@ -613,6 +645,7 @@ func (m *Manager) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		_ = m.st.set(u.ID, "role", *body.Role)
+		changes = append(changes, "role="+*body.Role)
 	}
 	if body.Disabled != nil && *body.Disabled != u.Disabled {
 		if *body.Disabled && (isSelf || m.wouldRemoveLastAdmin(u)) {
@@ -620,6 +653,11 @@ func (m *Manager) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		_ = m.st.set(u.ID, "disabled", *body.Disabled)
+		if *body.Disabled {
+			changes = append(changes, "disabled")
+		} else {
+			changes = append(changes, "enabled")
+		}
 		if *body.Disabled {
 			_ = m.st.deleteUserSessions(u.ID, "")
 		}
@@ -639,14 +677,17 @@ func (m *Manager) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 			keep = identityFrom(r).sess.ID
 		}
 		_ = m.st.deleteUserSessions(u.ID, keep)
+		changes = append(changes, "password")
 	}
 	if body.ResetTOTP {
 		for col, v := range map[string]any{"totp_secret": "", "totp_pending": "", "totp_enabled": 0, "totp_last": 0, "backup_codes": ""} {
 			_ = m.st.set(u.ID, col, v)
 		}
+		changes = append(changes, "2fa reset")
 	}
 	if body.ResetPin {
 		_ = m.st.set(u.ID, "pin_hash", "")
+		changes = append(changes, "pin reset")
 	}
 	fresh, _ := m.st.userByID(u.ID)
 	writeJSON(w, http.StatusOK, fresh)
@@ -669,5 +710,32 @@ func (m *Manager) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "server_error")
 		return
 	}
+	m.logEvent(r, identityFrom(r).user, "", evUserDelete, true, u.Username)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// handlePinAuto turns "unlock as soon as the PIN is complete" on or off for your account.
+func (m *Manager) handlePinAuto(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		fail(w, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	u, _ := m.me(w, r)
+	if u == nil {
+		return
+	}
+	if err := m.st.set(u.ID, "pin_auto", body.Enabled); err != nil {
+		fail(w, http.StatusInternalServerError, "server_error")
+		return
+	}
+	detail := "off"
+	if body.Enabled {
+		detail = "on"
+	}
+	m.logEvent(r, u, "", evPinAuto, true, detail)
+	fresh, _ := m.st.userByID(u.ID)
+	writeJSON(w, http.StatusOK, fresh)
 }

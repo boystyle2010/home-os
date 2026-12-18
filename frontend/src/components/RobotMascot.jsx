@@ -1,3 +1,5 @@
+import { memo } from 'react';
+
 // Home OS mascot robot for the "Robot" lock screen. Pure SVG; its pose comes from
 // the `mood` class (rise / wave / point / watch / poke / sad / happy) and CSS in index.css.
 // It enters by rising out of a glowing hole at its feet (clipped at the hole's rim).
@@ -26,7 +28,7 @@ const HEART = 'M0 6 C-3 -1 -12 0 -12 7 C-12 13 -4 17 0 22 C4 17 12 13 12 7 C12 0
 // `react`: a short reaction to a tap (love / surprise / giggle / wink / dizzy); only the face and head change.
 // `parts`: 'all' (one SVG), or one layer of three stacked by the lock screen so the robot can rise on its
 // own HTML layer: 'back' (shadow, hole, beam, sparks), 'robot', 'front' (the hole's front rim).
-export default function RobotMascot({ mood = 'watch', className = '', sit = false, mini = false, box = null, react = null, parts = 'all', style, onClick }) {
+function RobotMascot({ mood = 'watch', className = '', sit = false, mini = false, box = null, react = null, parts = 'all', style, onClick }) {
   const back = parts === 'all' || parts === 'back';
   const robot = parts === 'all' || parts === 'robot';
   const front = parts === 'all' || parts === 'front';
@@ -215,3 +217,6 @@ export default function RobotMascot({ mood = 'watch', className = '', sit = fals
     </svg>
   );
 }
+
+// Memoised: the lock screen re-renders on every key press; the robot only redraws when its props change.
+export default memo(RobotMascot);

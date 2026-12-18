@@ -7,7 +7,9 @@ func TestParseLockLook(t *testing.T) {
 		raw  string
 		want LockLook
 	}{
-		{`{"lockStyle":"hologram","lang":"en","accent":"#ec4899","other":1}`, LockLook{"hologram", "en", "#ec4899"}},
+		{`{"lockStyle":"hologram","lang":"en","accent":"#ec4899","other":1}`, LockLook{LockStyle: "hologram", Lang: "en", Accent: "#ec4899"}},
+		{`{"lockStyle":"robot","uiStyle":"crisp"}`, LockLook{LockStyle: "robot", UIStyle: "crisp"}},
+		{`{"uiStyle":"weird"}`, LockLook{}},
 		{`{"lockStyle":"classic","lang":"vi"}`, LockLook{LockStyle: "classic", Lang: "vi"}},
 		{`{"lockStyle":"robot"}`, LockLook{LockStyle: "robot"}},
 		{`{"lockStyle":"<script>","lang":"fr","accent":"red; x"}`, LockLook{}},

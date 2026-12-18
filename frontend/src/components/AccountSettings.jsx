@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  Check, Copy, KeyRound, Loader2, Lock, LogOut, MonitorSmartphone, Plus, ShieldCheck, ShieldOff, Trash2, UserCog, UserRound,
+  Activity, Check, Copy, History, KeyRound, ListChecks, Loader2, Lock, LogIn, LogOut, MonitorSmartphone, Plus, ShieldAlert,
+  ShieldCheck, ShieldOff, Trash2, Unlock, UserCog, UserMinus, UserPlus, Zap,
 } from 'lucide-react';
 import { authError } from './AuthForm';
+import { Section, SettingsRow, SolidIcon } from './SettingsBits';
 
 async function api(method, url, body) {
   try {
@@ -104,44 +106,212 @@ function BackupCodes({ codes, t, ui }) {
   );
 }
 
-// ---- Your account: password, PIN, 2-step verification, sessions ----
+// ---- Your account: Settings → Account & security ----
+// The page is a list (like the rest of Settings); password, PIN, 2-step verification,
+// sign-in history and activity each open their own page.
 
-export function AccountPanel({ t, accent, isLight, authStatus, onRefreshAll, onLock, onSignOut }) {
-  const ui = useUi({ isLight, accent });
+function useAccount() {
   const [account, setAccount] = useState(null);
   const [noAccount, setNoAccount] = useState(false);
-
   const load = useCallback(async () => {
     const { ok, data } = await api('GET', '/api/account');
     if (ok) setAccount(data);
     else if (data.error === 'no_account') setNoAccount(true);
   }, []);
   useEffect(() => { load(); }, [load]);
+  return { account, noAccount, load };
+}
+
+function Loading({ ui }) {
+  return <div className={`liquid-glass border p-6 flex justify-center ${ui.card}`}><Loader2 size={18} className="animate-spin" /></div>;
+}
+
+// iOS-style switch on the right of a row.
+function Switch({ ui, checked, disabled, onChange, label }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className="w-[51px] h-[31px] shrink-0 rounded-full p-[2px] transition-colors disabled:opacity-40"
+      style={{ backgroundColor: checked ? ui.accent : 'rgba(148,163,184,.38)' }}
+    >
+      <span className="block w-[27px] h-[27px] rounded-full bg-white shadow-md transition-transform" style={{ transform: checked ? 'translateX(20px)' : 'none' }} />
+    </button>
+  );
+}
+
+function SwitchRow({ ui, icon, iconColor, title, subtitle, checked, disabled, onChange }) {
+  return (
+    <div className="w-full px-4 py-3.5 flex items-center justify-between gap-3">
+      <div className="flex items-center gap-3.5 min-w-0">
+        <SolidIcon color={iconColor}>{icon}</SolidIcon>
+        <div className="min-w-0">
+          <div className="text-[16.5px] font-semibold tracking-[-0.005em]">{title}</div>
+          {subtitle && <div className="mt-0.5 text-[13.5px] opacity-60 leading-snug">{subtitle}</div>}
+        </div>
+      </div>
+      <Switch ui={ui} checked={checked} disabled={disabled} onChange={onChange} label={title} />
+    </div>
+  );
+}
+
+// A full-width action row (no chevron): sign out other devices, lock now…
+function ActionRow({ icon, iconColor, title, subtitle, danger, busy, onClick }) {
+  return (
+    <button type="button" onClick={onClick} disabled={busy} className="settings-row w-full px-4 py-3.5 flex items-center gap-3.5 text-left disabled:opacity-60">
+      <SolidIcon color={iconColor}>{busy ? <Loader2 size={18} className="animate-spin" /> : icon}</SolidIcon>
+      <div className="min-w-0">
+        <div className={`text-[16.5px] font-semibold tracking-[-0.005em] ${danger ? 'text-rose-500' : ''}`}>{title}</div>
+        {subtitle && <div className="mt-0.5 text-[13.5px] opacity-60 leading-snug">{subtitle}</div>}
+      </div>
+    </button>
+  );
+}
+
+const rowsBox = (ui, isLight) => `liquid-glass border divide-y overflow-hidden ${ui.card} ${isLight ? 'divide-slate-900/[0.06]' : 'divide-white/[0.06]'}`;
+
+export function SecurityPage({ t, accent, isLight, authStatus, onOpen, onLock, onSignOut, lockStyles, admin, cfInfo, onRefreshAll }) {
+  const ui = useUi({ isLight, accent });
+  const { account, noAccount, load } = useAccount();
+  const [lastLogin, setLastLogin] = useState(null);
+  const [confirmOthers, setConfirmOthers] = useState(false);
+  const { busy, msg, setMsg, run } = useAction(t);
+
+  useEffect(() => {
+    api('GET', '/api/account/activity?type=logins&limit=1').then(({ ok, data }) => ok && setLastLogin(data[0] || null));
+  }, []);
 
   if (noAccount) {
-    return <div className={`liquid-glass border p-4 text-[14px] ${ui.card}`}>{t.cfNoAccount}</div>;
+    return (
+      <div className="space-y-6">
+        <div className={`liquid-glass border p-4 text-[14px] ${ui.card}`}>{t.cfNoAccount}</div>
+        {cfInfo}
+        {lockStyles}
+      </div>
+    );
   }
-  if (!account) {
-    return <div className={`liquid-glass border p-4 flex justify-center ${ui.card}`}><Loader2 size={18} className="animate-spin" /></div>;
-  }
+  if (!account) return <Loading ui={ui} />;
   const user = account.user;
-  const refresh = () => { load(); onRefreshAll?.(); };
+
+  const setAuto = async (on) => {
+    if (await run(() => api('PUT', '/api/account/pin-auto', { enabled: on }))) { load(); onRefreshAll?.(); }
+  };
+  const signOutOthers = async () => {
+    if (!confirmOthers) { setConfirmOthers(true); setMsg(null); return; }
+    setConfirmOthers(false);
+    await run(() => api('POST', '/api/account/signout-others'), t.signedOutOthers);
+  };
 
   return (
-    <div className="space-y-3">
-      <div className={`liquid-glass border p-4 ${ui.card}`}>
-        <CardTitle
-          ui={ui}
-          icon={<UserRound size={18} />}
-          title={user.username}
-          subtitle={`${user.role === 'admin' ? t.roleAdmin : t.roleUser}${user.sso ? ' · SSO' : ''}${user.email ? ` · ${user.email}` : ''}`}
-          right={<Btn ui={ui} kind="ghost" onClick={onSignOut}><LogOut size={15} /> {t.signOut}</Btn>}
-        />
+    <div className="space-y-6">
+      {/* who you are */}
+      <div className={`liquid-glass border p-4 flex items-center gap-4 ${ui.card}`}>
+        <span
+          className="w-14 h-14 shrink-0 rounded-full grid place-items-center text-[22px] font-bold text-white shadow-lg"
+          style={{ background: `linear-gradient(135deg, ${accent}, #a855f7)` }}
+        >
+          {user.username.slice(0, 1).toUpperCase()}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[19px] font-bold truncate">{user.username}</div>
+          <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+            <span className="text-[11.5px] font-semibold px-2 py-0.5 rounded-full" style={{ color: accent, backgroundColor: `${accent}1f` }}>
+              {user.role === 'admin' ? t.roleAdmin : t.roleUser}
+            </span>
+            {user.sso && <span className={`text-[11.5px] font-semibold px-2 py-0.5 rounded-full ${ui.sub}`}>SSO</span>}
+            {user.email && <span className={`text-[13px] truncate ${ui.muted}`}>{user.email}</span>}
+          </div>
+        </div>
       </div>
-      <PasswordCard t={t} ui={ui} user={user} />
-      <PinCard t={t} ui={ui} user={user} onChanged={refresh} />
-      <TotpCard t={t} ui={ui} user={user} backupLeft={account.backupCodesLeft} onChanged={refresh} />
-      <SessionsCard t={t} ui={ui} pinEnabled={authStatus?.pinEnabled} onLock={onLock} />
+
+      <Section title={t.secSignIn}>
+        <div className={rowsBox(ui, isLight)}>
+          <SettingsRow icon={<KeyRound size={18} />} iconColor="#6366f1" title={t.secPassword}
+            subtitle={user.hasPassword ? t.secPasswordSub : t.secPasswordNone} onClick={() => onOpen('sec-password')} />
+          <SettingsRow icon={<Lock size={18} />} iconColor="#f59e0b" title={t.secPin}
+            subtitle={t.secPinSub} value={user.pinEnabled ? t.on : t.off} onClick={() => onOpen('sec-pin')} />
+          <SettingsRow icon={<ShieldCheck size={18} />} iconColor="#10b981" title={t.twoStepTitle}
+            subtitle={user.totpEnabled ? t.secTotpCodes.replace('{n}', account.backupCodesLeft) : t.secTotpSub}
+            value={user.totpEnabled ? t.on : t.off} onClick={() => onOpen('sec-2fa')} />
+        </div>
+      </Section>
+
+      <Section title={t.secLockScreen}>
+        <div className={rowsBox(ui, isLight)}>
+          <SwitchRow ui={ui} icon={<Zap size={18} />} iconColor="#ec4899" title={t.pinAutoTitle}
+            subtitle={user.pinEnabled ? t.pinAutoHelp : t.pinAutoNeedsPin}
+            checked={!!user.pinAuto} disabled={!user.pinEnabled || busy} onChange={setAuto} />
+          {user.pinEnabled && (
+            <ActionRow icon={<Lock size={18} />} iconColor="#64748b" title={t.lockNow} subtitle={t.lockNowSub} onClick={onLock} />
+          )}
+        </div>
+        {lockStyles && <div className="pt-3">{lockStyles}</div>}
+      </Section>
+
+      <Section title={t.secDevices}>
+        <div className={rowsBox(ui, isLight)}>
+          <SettingsRow icon={<History size={18} />} iconColor="#0ea5e9" title={t.loginHistory}
+            subtitle={lastLogin ? `${eventTitle(t, lastLogin)} · ${fmtWhen(lastLogin.at, t)}` : t.loginHistorySub}
+            onClick={() => onOpen('sec-logins')} />
+          <SettingsRow icon={<Activity size={18} />} iconColor="#8b5cf6" title={t.activityLog} subtitle={t.activityLogSub} onClick={() => onOpen('sec-activity')} />
+          <ActionRow icon={<MonitorSmartphone size={18} />} iconColor="#f43f5e" busy={busy && !confirmOthers}
+            title={confirmOthers ? t.signOutOthersConfirm : t.signOutOthers} subtitle={t.devicesHelp} danger={confirmOthers} onClick={signOutOthers} />
+        </div>
+        <Msg msg={msg} />
+      </Section>
+
+      {cfInfo}
+      {admin}
+
+      <div className={rowsBox(ui, isLight)}>
+        <button type="button" onClick={onSignOut} className="settings-row w-full py-3.5 flex items-center justify-center gap-2 text-[16.5px] font-semibold text-rose-500">
+          <LogOut size={18} /> {t.signOut}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Kept for older callers: the account page body without the extra sections.
+export function AccountPanel(props) {
+  return <SecurityPage {...props} onOpen={props.onOpen || (() => {})} />;
+}
+
+// Sub-pages: sec-password | sec-pin | sec-2fa | sec-logins | sec-activity
+export function SecuritySubPage({ id, t, accent, isLight, authStatus, onRefreshAll }) {
+  const ui = useUi({ isLight, accent });
+  const { account, load } = useAccount();
+  if (id === 'sec-logins' || id === 'sec-activity') {
+    return <EventsPage t={t} ui={ui} isLight={isLight} logins={id === 'sec-logins'} isAdmin={authStatus?.user?.role === 'admin'} />;
+  }
+  if (!account) return <Loading ui={ui} />;
+  const user = account.user;
+  const refresh = () => { load(); onRefreshAll?.(); };
+  if (id === 'sec-password') return <PasswordCard t={t} ui={ui} user={user} />;
+  if (id === 'sec-pin') return <PinCard t={t} ui={ui} user={user} isLight={isLight} onChanged={refresh} />;
+  if (id === 'sec-2fa') return <TotpCard t={t} ui={ui} user={user} backupLeft={account.backupCodesLeft} onChanged={refresh} />;
+  return null;
+}
+
+function Field({ ui, label, ...props }) {
+  return (
+    <label className="block space-y-1.5">
+      <span className={`block text-[13px] font-medium px-1 ${ui.muted}`}>{label}</span>
+      <Input ui={ui} {...props} />
+    </label>
+  );
+}
+
+function PageIntro({ ui, icon, color, title, text }) {
+  return (
+    <div className="flex flex-col items-center text-center px-6 pt-2 pb-1">
+      <span className="w-14 h-14 rounded-2xl grid place-items-center text-white shadow-lg" style={{ backgroundColor: color }}>{icon}</span>
+      <div className="mt-3 text-[19px] font-bold">{title}</div>
+      {text && <p className={`mt-1 text-[13.5px] leading-relaxed ${ui.muted}`}>{text}</p>}
     </div>
   );
 }
@@ -158,48 +328,54 @@ function PasswordCard({ t, ui, user }) {
     }
   };
   return (
-    <div className={`liquid-glass border p-4 space-y-3 ${ui.card}`}>
-      <CardTitle ui={ui} icon={<KeyRound size={18} />} title={user.hasPassword ? t.changePassword : t.setPassword} subtitle={t.changePasswordHelp} />
-      {user.hasPassword && <Input ui={ui} type="password" autoComplete="current-password" placeholder={t.currentPassword} value={current} onChange={(e) => setCurrent(e.target.value)} />}
-      <Input ui={ui} type="password" autoComplete="new-password" placeholder={t.newPassword} value={next} onChange={(e) => setNext(e.target.value)} />
-      <Input ui={ui} type="password" autoComplete="new-password" placeholder={t.confirmPassword} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+    <div className="space-y-4">
+      <PageIntro ui={ui} icon={<KeyRound size={26} />} color="#6366f1" title={user.hasPassword ? t.changePassword : t.setPassword} text={t.changePasswordHelp} />
+      <div className={`liquid-glass border p-4 space-y-3.5 ${ui.card}`}>
+        {user.hasPassword && <Field ui={ui} label={t.currentPassword} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />}
+        <Field ui={ui} label={t.newPassword} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+        <Field ui={ui} label={t.confirmPassword} type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+      </div>
       <Msg msg={msg} />
-      <Btn ui={ui} busy={busy} disabled={next.length < 8} onClick={save} className="w-full">{t.save}</Btn>
+      <Btn ui={ui} busy={busy} disabled={next.length < 8} onClick={save} className="w-full h-12">{t.save}</Btn>
     </div>
   );
 }
 
-function PinCard({ t, ui, user, onChanged }) {
-  const [open, setOpen] = useState(false);
+function PinCard({ t, ui, user, isLight, onChanged }) {
   const [password, setPassword] = useState('');
   const [pin, setPin] = useState('');
+  const [confirmOff, setConfirmOff] = useState(false);
   const { busy, msg, run } = useAction(t);
   const submit = async (value) => {
     const ok = await run(() => api('PUT', '/api/account/pin', { password, pin: value }), value ? t.pinUpdated : t.pinRemoved);
-    if (ok) { setPassword(''); setPin(''); setOpen(false); onChanged(); }
+    if (ok) { setPassword(''); setPin(''); setConfirmOff(false); onChanged(); }
+  };
+  const setAuto = async (on) => {
+    if (await run(() => api('PUT', '/api/account/pin-auto', { enabled: on }))) onChanged();
   };
   return (
-    <div className={`liquid-glass border p-4 space-y-3 ${ui.card}`}>
-      <CardTitle
-        ui={ui}
-        icon={<Lock size={18} />}
-        title={t.pinTitle}
-        subtitle={user.pinEnabled ? t.pinStatusOn : t.pinStatusOff}
-        right={!open && <Btn ui={ui} kind="ghost" onClick={() => setOpen(true)}>{user.pinEnabled ? t.change : t.turnOn}</Btn>}
-      />
-      <p className={`text-[13px] ${ui.muted}`}>{t.pinHelp}</p>
-      {open && (
-        <>
-          {user.hasPassword && <Input ui={ui} type="password" autoComplete="current-password" placeholder={t.currentPassword} value={password} onChange={(e) => setPassword(e.target.value)} />}
-          <Input ui={ui} type="password" inputMode="numeric" autoComplete="off" maxLength={6} placeholder={t.newPinDigits} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
-          <div className="flex gap-2">
-            <Btn ui={ui} busy={busy} disabled={pin.length < 4} onClick={() => submit(pin)} className="flex-1">{t.save}</Btn>
-            {user.pinEnabled && <Btn ui={ui} kind="danger" busy={busy} onClick={() => submit('')}>{t.turnOff}</Btn>}
-            <Btn ui={ui} kind="ghost" onClick={() => setOpen(false)}>{t.cancel}</Btn>
-          </div>
-        </>
+    <div className="space-y-4">
+      <PageIntro ui={ui} icon={<Lock size={26} />} color="#f59e0b" title={t.pinTitle} text={t.pinHelp} />
+      {user.pinEnabled && (
+        <div className={rowsBox(ui, isLight)}>
+          <SwitchRow ui={ui} icon={<Zap size={18} />} iconColor="#ec4899" title={t.pinAutoTitle} subtitle={t.pinAutoHelp}
+            checked={!!user.pinAuto} disabled={busy} onChange={setAuto} />
+        </div>
       )}
+      <Section title={user.pinEnabled ? t.pinChange : t.pinCreate}>
+        <div className={`liquid-glass border p-4 space-y-3.5 ${ui.card}`}>
+          {user.hasPassword && <Field ui={ui} label={t.currentPassword} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
+          <Field ui={ui} label={t.newPinDigits} type="password" inputMode="numeric" autoComplete="off" maxLength={6}
+            value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} className="tracking-[.4em]" />
+        </div>
+      </Section>
       <Msg msg={msg} />
+      <Btn ui={ui} busy={busy} disabled={pin.length < 4} onClick={() => submit(pin)} className="w-full h-12">{user.pinEnabled ? t.pinChange : t.turnOn}</Btn>
+      {user.pinEnabled && (
+        <Btn ui={ui} kind="danger" busy={busy} onClick={() => (confirmOff ? submit('') : setConfirmOff(true))} className="w-full h-12">
+          {confirmOff ? t.pinOffConfirm : t.pinTurnOff}
+        </Btn>
+      )}
     </div>
   );
 }
@@ -228,64 +404,61 @@ function TotpCard({ t, ui, user, backupLeft, onChanged }) {
     const data = await run(() => api('POST', '/api/account/totp/backup-codes', { password }));
     if (data) { setCodes(data.backupCodes); setMode('codes'); setPassword(''); onChanged(); }
   };
+  const pwField = user.hasPassword && (
+    <Field ui={ui} label={t.currentPassword} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+  );
 
   return (
-    <div className={`liquid-glass border p-4 space-y-3 ${ui.card}`}>
-      <CardTitle
-        ui={ui}
-        icon={<ShieldCheck size={18} />}
-        title={t.twoStepTitle}
-        subtitle={user.totpEnabled ? t.totpStatusOn.replace('{n}', backupLeft) : t.totpStatusOff}
-        right={!mode && !user.totpEnabled && <Btn ui={ui} kind="ghost" onClick={() => setMode('setup')}>{t.turnOn}</Btn>}
-      />
+    <div className="space-y-4">
+      <PageIntro ui={ui} icon={<ShieldCheck size={26} />} color="#10b981" title={t.twoStepTitle}
+        text={user.totpEnabled ? t.totpStatusOn.replace('{n}', backupLeft) : t.totpHelp} />
+
+      {!mode && !user.totpEnabled && <Btn ui={ui} onClick={() => setMode('setup')} className="w-full h-12">{t.turnOn}</Btn>}
       {!mode && user.totpEnabled && (
-        <div className="flex gap-2 flex-wrap">
-          <Btn ui={ui} kind="ghost" onClick={() => setMode('regen')}>{t.newBackupCodes}</Btn>
-          <Btn ui={ui} kind="danger" onClick={() => setMode('disable')}><ShieldOff size={15} /> {t.turnOff}</Btn>
-        </div>
+        <>
+          <Btn ui={ui} kind="ghost" onClick={() => setMode('regen')} className="w-full h-12">{t.newBackupCodes}</Btn>
+          <Btn ui={ui} kind="danger" onClick={() => setMode('disable')} className="w-full h-12"><ShieldOff size={16} /> {t.totpTurnOff}</Btn>
+        </>
       )}
-      {!mode && !user.totpEnabled && <p className={`text-[13px] ${ui.muted}`}>{t.totpHelp}</p>}
 
       {(mode === 'setup' || mode === 'regen') && (
         <>
-          {user.hasPassword && <Input ui={ui} type="password" autoComplete="current-password" placeholder={t.currentPassword} value={password} onChange={(e) => setPassword(e.target.value)} />}
-          <div className="flex gap-2">
-            <Btn ui={ui} busy={busy} onClick={mode === 'setup' ? start : regen} className="flex-1">{t.continue}</Btn>
-            <Btn ui={ui} kind="ghost" onClick={reset}>{t.cancel}</Btn>
-          </div>
+          {pwField && <div className={`liquid-glass border p-4 ${ui.card}`}>{pwField}</div>}
+          <Btn ui={ui} busy={busy} onClick={mode === 'setup' ? start : regen} className="w-full h-12">{t.continue}</Btn>
+          <Btn ui={ui} kind="ghost" onClick={reset} className="w-full h-12">{t.cancel}</Btn>
         </>
       )}
 
       {mode === 'verify' && setup && (
         <>
-          <p className={`text-[13px] ${ui.muted}`}>{t.totpScan}</p>
-          <div className="flex justify-center">
-            <div className="p-3 bg-white rounded-2xl"><QRCodeSVG value={setup.uri} size={176} level="M" title={t.twoStepTitle} /></div>
+          <div className={`liquid-glass border p-4 space-y-3 ${ui.card}`}>
+            <p className={`text-[13.5px] leading-relaxed ${ui.muted}`}>{t.totpScan}</p>
+            <div className="flex justify-center">
+              <div className="p-3 bg-white rounded-2xl"><QRCodeSVG value={setup.uri} size={176} level="M" title={t.twoStepTitle} /></div>
+            </div>
+            <div className={`text-center font-mono text-[13px] break-all select-all ${ui.muted}`}>{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</div>
+            <Input ui={ui} inputMode="numeric" autoComplete="one-time-code" maxLength={7} placeholder={t.totpCode} value={code} onChange={(e) => setCode(e.target.value)} className="text-center tracking-[.3em]" />
           </div>
-          <div className={`text-center font-mono text-[13px] break-all select-all ${ui.muted}`}>{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</div>
-          <Input ui={ui} inputMode="numeric" autoComplete="one-time-code" maxLength={7} placeholder={t.totpCode} value={code} onChange={(e) => setCode(e.target.value)} className="text-center tracking-[.3em]" />
-          <div className="flex gap-2">
-            <Btn ui={ui} busy={busy} disabled={code.replace(/\D/g, '').length < 6} onClick={enable} className="flex-1">{t.verify}</Btn>
-            <Btn ui={ui} kind="ghost" onClick={reset}>{t.cancel}</Btn>
-          </div>
+          <Btn ui={ui} busy={busy} disabled={code.replace(/\D/g, '').length < 6} onClick={enable} className="w-full h-12">{t.verify}</Btn>
+          <Btn ui={ui} kind="ghost" onClick={reset} className="w-full h-12">{t.cancel}</Btn>
         </>
       )}
 
       {mode === 'disable' && (
         <>
-          {user.hasPassword && <Input ui={ui} type="password" autoComplete="current-password" placeholder={t.currentPassword} value={password} onChange={(e) => setPassword(e.target.value)} />}
-          <Input ui={ui} autoComplete="one-time-code" placeholder={t.totpOrBackup} value={code} onChange={(e) => setCode(e.target.value)} />
-          <div className="flex gap-2">
-            <Btn ui={ui} kind="danger" busy={busy} onClick={disable} className="flex-1">{t.turnOff}</Btn>
-            <Btn ui={ui} kind="ghost" onClick={reset}>{t.cancel}</Btn>
+          <div className={`liquid-glass border p-4 space-y-3.5 ${ui.card}`}>
+            {pwField}
+            <Field ui={ui} label={t.totpOrBackup} autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
           </div>
+          <Btn ui={ui} kind="danger" busy={busy} onClick={disable} className="w-full h-12">{t.totpTurnOff}</Btn>
+          <Btn ui={ui} kind="ghost" onClick={reset} className="w-full h-12">{t.cancel}</Btn>
         </>
       )}
 
       {mode === 'codes' && (
         <>
           <BackupCodes codes={codes} t={t} ui={ui} />
-          <Btn ui={ui} onClick={reset} className="w-full">{t.done}</Btn>
+          <Btn ui={ui} onClick={reset} className="w-full h-12">{t.done}</Btn>
         </>
       )}
       <Msg msg={msg} />
@@ -293,18 +466,120 @@ function TotpCard({ t, ui, user, backupLeft, onChanged }) {
   );
 }
 
-function SessionsCard({ t, ui, pinEnabled, onLock }) {
-  const { busy, msg, run } = useAction(t);
+// ---- Sign-in history and activity ----
+
+const EVENT_ICON = {
+  login: LogIn, login_fail: ShieldAlert, pin_unlock: Unlock, pin_lockout: ShieldAlert, logout: LogOut,
+  password_change: KeyRound, pin_set: Lock, pin_off: Lock, pin_auto: Zap, totp_on: ShieldCheck, totp_off: ShieldOff,
+  backup_codes: ListChecks, signout_others: MonitorSmartphone, user_create: UserPlus, user_update: UserCog, user_delete: UserMinus,
+};
+
+export function eventTitle(t, e) {
+  let key = `evt_${e.kind}`;
+  if (e.kind === 'login' || e.kind === 'login_fail') key += `_${e.detail || 'password'}`;
+  else if (e.kind === 'pin_unlock') key += e.ok ? '' : '_fail';
+  else if (e.kind === 'pin_auto') key += `_${e.detail}`;
+  return t[key] || e.kind;
+}
+
+// "iPhone · Safari" from a user agent.
+export function deviceName(ua = '') {
+  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android'
+    : /Macintosh|Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'ChromeOS' : /Linux/.test(ua) ? 'Linux' : '';
+  const br = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\/|FxiOS/.test(ua) ? 'Firefox'
+    : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /AppleWebKit/.test(ua) ? 'Home Screen app' : '';
+  return [os, br].filter(Boolean).join(' · ') || ua.slice(0, 40) || '—';
+}
+
+function dayLabel(sec, t) {
+  const d = new Date(sec * 1000);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const diff = Math.round((today - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  if (diff === 0) return t.today;
+  if (diff === 1) return t.yesterday;
+  return d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
+}
+
+function fmtWhen(sec, t) {
+  return `${dayLabel(sec, t)} ${new Date(sec * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+function EventsPage({ t, ui, isLight, logins, isAdmin }) {
+  const [scope, setScope] = useState('me');
+  const [events, setEvents] = useState(null);
+  const [err, setErr] = useState(null);
+  useEffect(() => {
+    setEvents(null);
+    api('GET', `/api/account/activity?type=${logins ? 'logins' : 'all'}&scope=${scope}`).then(({ ok, data }) => {
+      if (ok) setEvents(data);
+      else setErr(authError(t, data));
+    });
+  }, [logins, scope, t]);
+
+  const groups = [];
+  for (const e of events || []) {
+    const label = dayLabel(e.at, t);
+    if (!groups.length || groups[groups.length - 1].label !== label) groups.push({ label, items: [] });
+    groups[groups.length - 1].items.push(e);
+  }
+  const fails = (events || []).filter((e) => !e.ok).length;
+
   return (
-    <div className={`liquid-glass border p-4 space-y-3 ${ui.card}`}>
-      <CardTitle ui={ui} icon={<MonitorSmartphone size={18} />} title={t.devices} subtitle={t.devicesHelp} />
-      <div className="flex gap-2 flex-wrap">
-        <Btn ui={ui} kind="ghost" busy={busy} onClick={() => run(() => api('POST', '/api/account/signout-others'), t.signedOutOthers)}>
-          {t.signOutOthers}
-        </Btn>
-        {pinEnabled && <Btn ui={ui} kind="danger" onClick={onLock}><Lock size={15} /> {t.lockNow}</Btn>}
-      </div>
-      <Msg msg={msg} />
+    <div className="space-y-5">
+      <p className={`text-[13.5px] leading-relaxed px-5 ${ui.muted}`}>{logins ? t.loginHistoryHelp : t.activityLogHelp}</p>
+      {isAdmin && (
+        <div className={`grid grid-cols-2 gap-1 p-1 r-control ${isLight ? 'bg-slate-900/[0.06]' : 'bg-white/[0.06]'}`} role="radiogroup">
+          {[['me', t.evtMine], ['all', t.evtAllUsers]].map(([id, label]) => (
+            <button key={id} type="button" role="radio" aria-checked={scope === id} onClick={() => setScope(id)}
+              className={`h-10 r-inner text-[14px] transition ${scope === id ? `font-semibold ${isLight ? 'glass-pill-light' : 'glass-pill'}` : 'font-medium opacity-70'}`}
+              style={scope === id ? { color: ui.accent } : undefined}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {logins && events && fails > 0 && (
+        <div className="liquid-glass border border-rose-500/30 p-3.5 flex items-center gap-3 text-[13.5px]" style={{ backgroundColor: 'rgba(244,63,94,.08)' }}>
+          <ShieldAlert size={18} className="text-rose-500 shrink-0" />
+          <span>{t.evtFailedCount.replace('{n}', fails)}</span>
+        </div>
+      )}
+      {err && <Msg msg={{ ok: false, text: err }} />}
+      {!events && !err && <Loading ui={ui} />}
+      {events && !events.length && <div className={`liquid-glass border p-6 text-center text-[14px] ${ui.card} ${ui.muted}`}>{t.evtEmpty}</div>}
+      {groups.map((g) => (
+        <Section key={g.label} title={g.label}>
+          <div className={rowsBox(ui, isLight)}>
+            {g.items.map((e) => {
+              const Icon = EVENT_ICON[e.kind] || Activity;
+              const color = !e.ok ? '#f43f5e' : e.kind === 'login' || e.kind === 'pin_unlock' ? '#10b981' : e.kind.startsWith('user_') ? '#6366f1' : '#64748b';
+              return (
+                <div key={e.id} className="px-4 py-3 flex items-start gap-3.5">
+                  <SolidIcon color={color}><Icon size={17} /></SolidIcon>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-[15.5px] font-semibold leading-snug">{eventTitle(t, e)}</span>
+                      <span className={`text-[13px] tabular-nums shrink-0 ${ui.muted}`}>
+                        {new Date(e.at * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                    <div className={`mt-0.5 text-[13px] leading-snug ${ui.muted}`}>
+                      {(scope === 'all' || !e.userId) && <span className="font-medium">{e.username || '?'} · </span>}
+                      {deviceName(e.device)}{e.ip ? ` · ${e.ip}` : ''}
+                    </div>
+                    {e.detail && e.kind.startsWith('user_') && <div className={`mt-0.5 text-[13px] ${ui.muted}`}>{e.detail}</div>}
+                    {e.current && (
+                      <span className="inline-block mt-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ color: ui.accent, backgroundColor: `${ui.accent}1f` }}>
+                        {t.evtThisDevice}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Section>
+      ))}
     </div>
   );
 }

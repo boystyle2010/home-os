@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Delete, Lock, LogOut } from 'lucide-react';
 import RobotMascot from './RobotMascot';
 import AuthForm, { authError } from './AuthForm';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'];
+const LETTERS = { 2: 'ABC', 3: 'DEF', 4: 'GHI', 5: 'JKL', 6: 'MNO', 7: 'PQRS', 8: 'TUV', 9: 'WXYZ' };
 const INTRO_MS = 1500; // spark → hologram → glass; keypad is usable before it ends
 const ROBOT_LEAD_MS = 1700; // Robot style: the robot climbs out of its hole before the spark
 const RISE_MS = 2550; // then waves once
@@ -66,6 +67,37 @@ function useSplashGone() {
   }, [gone]);
   return gone;
 }
+
+// The animated background never changes after it is drawn: memoised so key presses do not re-render it.
+const LockBackground = memo(function LockBackground() {
+  return (
+    <div className="lock-bg" aria-hidden="true">
+      <span className="lock-blob lock-blob-1" />
+      <span className="lock-blob lock-blob-2" />
+      <span className="lock-blob lock-blob-3" />
+      <span className="lock-arc" />
+      <span className="lock-arc lock-arc-2" />
+      <span className="lock-hex" />
+      <span className="lock-orbit" />
+      <span className="lock-orbit lock-orbit-2" />
+      {PANELS.map(([l, tp, w, h], i) => (
+        <span key={i} className="lock-panel" style={{ left: `${l}%`, top: `${tp}%`, width: `${w}%`, height: `${h}%` }} />
+      ))}
+      {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => <span key={i} className={`lock-streak lock-streak-${i}`} />)}
+      <span className="lock-ground" />
+      <span className="lock-floor"><i /></span>
+      <span className="lock-pulse" />
+      <span className="lock-horizon" />
+      {RAYS.map(([l, c, d], i) => (
+        <span key={i} className="lock-ray" style={{ left: `${l}%`, '--c': c, animationDelay: `${d}s` }} />
+      ))}
+      <span className="lock-sweep" />
+      {STARS.map((p, i) => (
+        <span key={i} className="lock-star" style={{ left: p.left, top: p.top, width: `${p.size}px`, height: `${p.size}px`, animationDuration: `${p.dur}s`, animationDelay: `${p.delay}s` }} />
+      ))}
+    </div>
+  );
+});
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -227,7 +259,8 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
     lastActive.current = Date.now();
     setPoking(true);
     clearTimeout(pokeTimer.current);
-    pokeTimer.current = setTimeout(() => setPoking(false), 200);
+    // Held while typing (not flipped on every key): each pose change redraws the robot.
+    pokeTimer.current = setTimeout(() => setPoking(false), 900);
   }, []);
 
   const submitPin = useCallback(async (value) => {
@@ -261,15 +294,20 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
     onUnlock();
   };
 
+  // "Unlock when the PIN is complete" (Settings): the server sends the PIN's length.
+  const autoLen = status?.user?.pinAuto ? status.user.pinLength || 0 : 0;
   const pressDigit = useCallback((d) => {
     if (busy || pinRef.current.length >= 6) return;
-    setPin((p) => p + d);
+    const next = pinRef.current + d;
+    pinRef.current = next;
+    setPin(next);
     setError('');
-  }, [busy]);
+    if (autoLen && next.length === autoLen) submitPin(next);
+  }, [busy, autoLen, submitPin]);
 
   const pressKey = useCallback((k) => {
     if (k !== 'ok') poke();
-    if (k === 'del') setPin((p) => p.slice(0, -1));
+    if (k === 'del') { pinRef.current = pinRef.current.slice(0, -1); setPin(pinRef.current); }
     else if (k === 'ok') submitPin(pinRef.current);
     else pressDigit(k);
   }, [pressDigit, submitPin, poke]);
@@ -306,31 +344,7 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
       style={{ '--lock-accent': accent }}
     >
       {/* Background: aurora, neon arc, light streaks, reflective grid floor */}
-      <div className="lock-bg" aria-hidden="true">
-        <span className="lock-blob lock-blob-1" />
-        <span className="lock-blob lock-blob-2" />
-        <span className="lock-blob lock-blob-3" />
-        <span className="lock-arc" />
-        <span className="lock-arc lock-arc-2" />
-        <span className="lock-hex" />
-        <span className="lock-orbit" />
-        <span className="lock-orbit lock-orbit-2" />
-        {PANELS.map(([l, tp, w, h], i) => (
-          <span key={i} className="lock-panel" style={{ left: `${l}%`, top: `${tp}%`, width: `${w}%`, height: `${h}%` }} />
-        ))}
-        {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => <span key={i} className={`lock-streak lock-streak-${i}`} />)}
-        <span className="lock-ground" />
-        <span className="lock-floor"><i /></span>
-        <span className="lock-pulse" />
-        <span className="lock-horizon" />
-        {RAYS.map(([l, c, d], i) => (
-          <span key={i} className="lock-ray" style={{ left: `${l}%`, '--c': c, animationDelay: `${d}s` }} />
-        ))}
-        <span className="lock-sweep" />
-        {STARS.map((p, i) => (
-          <span key={i} className="lock-star" style={{ left: p.left, top: p.top, width: `${p.size}px`, height: `${p.size}px`, animationDuration: `${p.dur}s`, animationDelay: `${p.delay}s` }} />
-        ))}
-      </div>
+      <LockBackground />
 
       <div className="lock-layout">
         {/* Desktop-only side: big clock + brand */}
@@ -412,27 +426,39 @@ export default function LockScreenHologram({ onUnlock, accent = '#ec4899', iconS
                     </h1>
                     <p className="text-xs text-slate-300/80 mt-1">{status?.user?.username ? t.helloPin.replace('{name}', status.user.username) : t.enterPin}</p>
 
-                    <div className="flex justify-center gap-2.5 py-5" aria-label={`${pin.length}/6`}>
-                      {[0, 1, 2, 3, 4, 5].map((i) => (
+                    <div className="lock-dots" aria-label={`${pin.length}/${autoLen || 6}`}>
+                      {Array.from({ length: autoLen || Math.max(4, Math.min(6, pin.length + (pin.length < 6 ? 1 : 0))) }, (_, i) => (
                         <span key={i} className={`lock-dot ${i < pin.length ? 'on' : ''}`} />
                       ))}
                     </div>
 
-                    <div className="h-4 -mt-2 mb-2 text-xs text-rose-400 font-medium" role="alert">{error}</div>
+                    <div className="lock-pin-error" role="alert">{error}</div>
 
-                    <div className="grid grid-cols-3 gap-2.5">
-                      {KEYS.map((k) => (
-                        <button
-                          key={k}
-                          type="button"
-                          onClick={() => pressKey(k)}
-                          disabled={k === 'ok' && (pin.length < 4 || busy)}
-                          aria-label={k === 'del' ? t.deleteDigit : k === 'ok' ? 'OK' : k}
-                          className={`lock-key ${k === 'ok' ? 'lock-key-ok' : ''} ${activeKey === k ? 'is-active' : ''}`}
-                        >
-                          {k === 'del' ? <Delete size={18} /> : k === 'ok' ? 'OK' : k}
-                        </button>
-                      ))}
+                    <div className={`lock-pad ${autoLen ? 'is-auto' : ''}`}>
+                      {KEYS.map((k) => {
+                        if (autoLen && k === 'ok') return <span key={k} aria-hidden="true" />;
+                        const okKey = k === 'ok';
+                        const disabled = okKey && (pin.length < 4 || busy);
+                        return (
+                          <button
+                            key={k}
+                            type="button"
+                            // pointerdown: the digit shows the moment the finger lands (no wait for the click)
+                            onPointerDown={(e) => { if (e.button === 0 && !disabled) { e.preventDefault(); pressKey(k); } }}
+                            onClick={(e) => { if (e.detail === 0) pressKey(k); }}
+                            disabled={disabled}
+                            aria-label={k === 'del' ? t.deleteDigit : okKey ? 'OK' : k}
+                            className={`lock-key ${okKey ? 'lock-key-ok' : ''} ${k === 'del' ? 'lock-key-del' : ''} ${activeKey === k ? 'is-active' : ''}`}
+                          >
+                            {k === 'del' ? <Delete size={22} strokeWidth={1.8} /> : okKey ? 'OK' : (
+                              <>
+                                <span className="lock-key-num">{k}</span>
+                                <span className="lock-key-abc">{LETTERS[k] || (k === '0' ? '+' : '')}</span>
+                              </>
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
                     <button type="button" className="auth-link mt-3" onClick={usePassword}>
                       <LogOut size={14} /> {t.usePassword}

@@ -263,6 +263,7 @@ func (m *Manager) cfSignIn(w http.ResponseWriter, r *http.Request) *User {
 	if m.startSession(w, r, u, false) != nil {
 		return nil
 	}
+	m.logEvent(r, u, "", evLogin, true, "cloudflare")
 	return u
 }
 

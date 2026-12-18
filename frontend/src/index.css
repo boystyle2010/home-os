@@ -1333,3 +1333,81 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 .lock-lit::before { animation: lp-glowhit .9s ease-out infinite, lock-fade 1.2s ease 1.2s both; }
 @keyframes lp-hit { 0%, 74% { opacity: .55; transform: scaleX(.85); } 90% { opacity: 1; transform: scaleX(1.08); } 100% { opacity: .55; transform: scaleX(.85); } }
 @keyframes lp-glowhit { 0%, 74% { opacity: .65; } 90% { opacity: 1; } 100% { opacity: .65; } }
+
+/* ───── Lock screen v0.18: follows Settings → Appearance (corner style + accent) ───── */
+.lock-ui .lock-card { border-radius: var(--radius-sheet, 34px); }
+/* Sign in / Create account: the app's segmented control (glass pill on the chosen side) */
+.lock-ui .auth-tabs { gap: 2px; padding: 4px; border: 0; border-radius: var(--radius-control);
+  background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.lock-ui .auth-tab { height: 40px; padding: 0 6px; border-radius: var(--radius-inner); font-size: 14px; font-weight: 500; color: rgba(226, 232, 240, .72);
+  transition: color .2s, background .25s, box-shadow .25s; }
+.lock-ui .auth-tab.is-on { font-weight: 650; color: color-mix(in srgb, var(--lock-accent) 72%, #fff);
+  background: radial-gradient(120% 70% at 50% 0%, rgba(255, 255, 255, .2), rgba(255, 255, 255, 0) 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)),
+    color-mix(in srgb, var(--lock-accent) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lock-accent) 28%, rgba(255, 255, 255, .1)),
+    inset 0 1px 0 rgba(255, 255, 255, .32), inset 0 -1px 0 rgba(0, 0, 0, .2), 0 6px 18px rgba(0, 0, 0, .28); }
+.lock-ui .auth-tab { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Robot form beside the mascot is narrow on phones: drop the icons, tighten the type */
+@media (max-width: 520px) and (orientation: portrait) {
+  .lock-ui .robot-form .auth-tab { font-size: 13px; gap: 4px; padding: 0 4px; }
+  .lock-ui .robot-form .auth-tab svg { display: none; }
+  .lock-ui .robot-form .auth-check { font-size: 13px; }
+}
+.lock-ui .auth-input, .lock-ui .auth-sso { border-radius: var(--radius-control); }
+.lock-ui.ui-rounded .auth-input { padding: 0 18px; }
+.lock-ui.ui-rounded .auth-pw .auth-input { padding-right: 48px; }
+.lock-ui .auth-input { height: 46px; background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .12); }
+.lock-ui .auth-eye { border-radius: var(--radius-inner); right: 5px; top: 5px; }
+.lock-ui.ui-rounded .auth-eye { right: 6px; }
+.lock-ui .auth-label { font-weight: 500; color: rgba(226, 232, 240, .78); padding-left: 6px; }
+/* the primary button: the app's .hos-btn-primary in the accent colour */
+.lock-ui .auth-submit { height: 50px; border-radius: var(--radius-control); font-size: 16px; font-weight: 650; letter-spacing: .005em;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--lock-accent) 78%, #fff) 0%, var(--lock-accent) 52%, color-mix(in srgb, var(--lock-accent) 86%, #000) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), inset 0 -1px 0 rgba(0, 0, 0, .1),
+    0 1px 2px color-mix(in srgb, var(--lock-accent) 40%, transparent), 0 12px 26px -10px color-mix(in srgb, var(--lock-accent) 80%, transparent);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, .14); }
+.lock-ui .auth-switch:checked { background: var(--lock-accent); }
+.lock-ui .auth-otp-badge, .lock-ui .lock-check { background: linear-gradient(180deg, color-mix(in srgb, var(--lock-accent) 78%, #fff), var(--lock-accent)); }
+
+/* PIN: dots and a phone-style keypad */
+.lock-dots { display: flex; justify-content: center; gap: 14px; padding: 20px 0 6px; }
+.lock-ui .lock-dot { width: 13px; height: 13px; border-width: 1.5px; border-color: rgba(255, 255, 255, .45); }
+.lock-ui .lock-dot.on { background: #fff; border-color: #fff; box-shadow: 0 0 10px var(--lock-accent), 0 0 2px #fff; animation: none; }
+.lock-pin-error { height: 18px; margin: 4px 0 8px; font-size: 12px; font-weight: 600; color: #fb7185; }
+.lock-pad { --key: 68px; display: grid; grid-template-columns: repeat(3, var(--key)); justify-content: center; gap: 14px 18px; }
+.lock-ui .lock-pad .lock-key { width: var(--key); height: var(--key) !important; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border-radius: 50%; border: 0; color: #fff; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 70%), rgba(255, 255, 255, .09);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), inset 0 1px 0 rgba(255, 255, 255, .2);
+  transition: background .25s ease, transform .25s ease; }
+.lock-ui.ui-soft .lock-pad .lock-key { border-radius: 20px; }
+.lock-ui.ui-crisp .lock-pad .lock-key { border-radius: 6px; }
+.lock-key-num { font-size: 28px; font-weight: 400; line-height: 1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.lock-key-abc { margin-top: 3px; height: 10px; font-size: 9px; font-weight: 700; letter-spacing: .2em; padding-left: .2em; line-height: 10px; opacity: .7; }
+/* pressed: lights up at once (no transition in), fades back out */
+.lock-ui .lock-pad .lock-key:active, .lock-ui .lock-pad .lock-key.is-active {
+  transform: scale(.94); transition: none;
+  background: color-mix(in srgb, var(--lock-accent) 58%, rgba(255, 255, 255, .22)); }
+.lock-ui .lock-pad .lock-key-del, .lock-ui .lock-pad .lock-key-del:active { background: transparent; box-shadow: none; color: rgba(255, 255, 255, .85); }
+.lock-ui .lock-pad .lock-key-del:active { color: var(--lock-accent); }
+.lock-ui .lock-pad .lock-key-ok { font-size: 15px; font-weight: 700; letter-spacing: .04em;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--lock-accent) 78%, #fff), var(--lock-accent) 55%, color-mix(in srgb, var(--lock-accent) 86%, #000));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 10px 22px -8px color-mix(in srgb, var(--lock-accent) 80%, transparent); }
+.lock-ui .lock-pad .lock-key-ok:disabled { opacity: .35; box-shadow: none; }
+/* auto unlock: no OK key, delete moves to the right like on a phone */
+.lock-pad.is-auto .lock-key-del { grid-column: 3; grid-row: 4; }
+.lock-pad.is-auto .lock-key:nth-child(11) { grid-column: 2; grid-row: 4; }
+@media (min-width: 1024px) { .lock-pad { --key: 74px; } }
+@media (max-width: 767px) and (orientation: portrait) {
+  .robot-pin .lock-pad { --key: 60px; gap: 10px 12px; }
+  .robot-pin .lock-key-num { font-size: 24px; }
+  .robot-pin .lock-dots { gap: 11px; padding-top: 16px; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .lock-pad { --key: 46px; gap: 6px 14px; }
+  .lock-key-num { font-size: 21px; }
+  .lock-key-abc { display: none; }
+  .lock-dots { padding: 10px 0 2px; }
+  .lock-pin-error { margin: 2px 0 4px; height: 14px; }
+}
