@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-18
+
+### Added
+- Settings → Account & security redesigned as grouped rows (Sign-in & security, Lock screen, Devices & activity) with sub-pages for password, PIN and 2-step.
+- Sign-in history: successful and failed sign-ins, PIN unlocks, lockouts and sign-outs with device, browser and IP, grouped by day, "This device" marked; admins can see all accounts.
+- Activity log: password / PIN / 2-step changes, backup codes, sign out others and admin user changes.
+- "Unlock as soon as the PIN is complete" option (Settings → Account & security or the PIN page): the right PIN opens Home OS without pressing OK.
+
+### Changed
+- PIN keypad redesigned: round glass keys with letters, instant accent feedback, OK in the accent colour.
+- Sign-in and lock screens follow Settings → corner style (rounded / soft / crisp) and the accent; new segmented Sign in / Create account tabs and a matching Sign in button.
+
+### Fixed
+- PIN typing no longer lags: keys react on touch-down and the background and robot are not redrawn on each key.
+
 ## [0.17.2] - 2026-12-17
 
 ### Added
