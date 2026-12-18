@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-18
+
+### Changed
+- User accounts: each account opens as clear rows — role as a segmented control, Set a new password, Two-step verification and PIN with their status and a tap-twice Turn off / Remove, a Can sign in switch and Delete account; your own card only shows status.
+- "Instant unlock" (was "Unlock when the PIN is complete") fits on one line.
+
+### Fixed
+- Settings: going Back returns to where the page was scrolled instead of the top.
+- Home-screen app (PWA) no longer zooms on pinch, double tap or when a field is focused.
+
 ## [0.18.0] - 2026-12-18
 
 ### Added
