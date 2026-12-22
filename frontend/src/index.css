@@ -799,33 +799,34 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 
 @media (max-width: 767px) and (orientation: portrait) {
   .with-robot .lock-layout { padding-left: 12px; padding-right: 12px; }
-  /* Robot against the left edge. The lens sits a little lower, centred under
-     the card. The cone is exactly as wide as the card: its top corners use the
-     card's own corner radius, so they follow the frame instead of sticking out
-     as two sharp points. The beam stays behind the keys. */
+  /* Robot against the left edge. One clean cone: narrow at the lens, as wide
+     as the card where it meets the frame. The top corners are a quarter-circle
+     of the card's own radius, so the light follows the frame instead of
+     sticking out as two points. No mask — a mask here ate the beam on iPhone. */
   .robot-pin .lock-bot { width: 150px; height: 290px; margin: 0 -22px 0 -26px; }
   .robot-pin .lock-stage { align-self: stretch; justify-content: flex-start; }
-  .robot-pin .lock-cardcol { padding-bottom: 70px; }
+  .robot-pin .lock-cardcol { padding-bottom: 64px; }
   .robot-pin .lock-projector { position: absolute; left: 0; right: 0; bottom: 0; width: auto; height: 20px; margin: 0;
     transform: none; background: transparent; box-shadow: none; border-radius: 0; animation: none; z-index: 0; }
   .robot-pin .lock-projector::after { content: ''; position: absolute; left: 50%; bottom: 0; width: 52%; height: 20px;
     transform: translateX(-50%); border-radius: 50%; background: #0b1024; pointer-events: none;
     animation: lp-lens-pin .9s ease-in-out infinite alternate; }
-  .robot-pin .lock-projector > .lp-beam { left: 0; right: 0; bottom: 10px; width: auto; height: calc(60px + var(--radius-sheet));
-    transform: none;
-    clip-path: polygon(0 0, 100% 0, 100% var(--radius-sheet), calc(100% - var(--radius-sheet)) var(--radius-sheet), 76% 100%, 24% 100%, var(--radius-sheet) var(--radius-sheet), 0 var(--radius-sheet));
-    -webkit-mask:
-      linear-gradient(#000 0 0) top center / calc(100% - 2 * var(--radius-sheet)) var(--radius-sheet) no-repeat,
-      linear-gradient(#000 0 0) center bottom / 100% calc(100% - var(--radius-sheet)) no-repeat,
-      radial-gradient(circle at 100% 100%, #000 var(--radius-sheet), transparent calc(var(--radius-sheet) + .6px)) top left / var(--radius-sheet) var(--radius-sheet) no-repeat,
-      radial-gradient(circle at 0 100%, #000 var(--radius-sheet), transparent calc(var(--radius-sheet) + .6px)) top right / var(--radius-sheet) var(--radius-sheet) no-repeat;
-    mask:
-      linear-gradient(#000 0 0) top center / calc(100% - 2 * var(--radius-sheet)) var(--radius-sheet) no-repeat,
-      linear-gradient(#000 0 0) center bottom / 100% calc(100% - var(--radius-sheet)) no-repeat,
-      radial-gradient(circle at 100% 100%, #000 var(--radius-sheet), transparent calc(var(--radius-sheet) + .6px)) top left / var(--radius-sheet) var(--radius-sheet) no-repeat,
-      radial-gradient(circle at 0 100%, #000 var(--radius-sheet), transparent calc(var(--radius-sheet) + .6px)) top right / var(--radius-sheet) var(--radius-sheet) no-repeat;
-    -webkit-mask-composite: source-over;
-    mask-composite: add; }
+  .robot-pin .lock-projector > .lp-beam { left: 0; right: 0; bottom: 10px; width: auto;
+    height: calc(54px + var(--radius-sheet)); transform: none; -webkit-mask: none; mask: none;
+    clip-path: polygon(
+      var(--radius-sheet) 0,
+      calc(100% - var(--radius-sheet)) 0,
+      calc(100% - var(--radius-sheet) * .5) calc(var(--radius-sheet) * .134),
+      calc(100% - var(--radius-sheet) * .293) calc(var(--radius-sheet) * .293),
+      calc(100% - var(--radius-sheet) * .134) calc(var(--radius-sheet) * .5),
+      100% var(--radius-sheet),
+      76% 100%,
+      24% 100%,
+      0 var(--radius-sheet),
+      calc(var(--radius-sheet) * .134) calc(var(--radius-sheet) * .5),
+      calc(var(--radius-sheet) * .293) calc(var(--radius-sheet) * .293),
+      calc(var(--radius-sheet) * .5) calc(var(--radius-sheet) * .134)
+    ); }
   .robot-pin .auth-link { font-size: 12px; white-space: nowrap; }
   .robot-pin .lock-card { width: min(250px, calc(100vw - 126px)); padding: 22px 14px 18px; }
   .robot-pin .lock-card .lock-key { height: 46px; font-size: 18px; }
@@ -1327,9 +1328,9 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
   animation: lp-flicker 5s steps(1) infinite, lock-fade 1.2s ease 1.2s both; }
 @media (max-width: 767px) and (orientation: portrait) {
   /* PIN pad: the catch-light is centred on the bottom edge, where the cone lands */
-  .robot-pin .lock-lit::before { height: 64px;
+  .robot-pin .lock-lit::before { height: 48px;
     background: radial-gradient(46% 110% at 50% 100%, rgba(196, 181, 253, .36), rgba(125, 211, 252, .1) 52%, transparent 78%); }
-  .robot-pin .lock-lit::after { left: 16%; right: 16%; }
+  .robot-pin .lock-lit::after { left: var(--radius-sheet); right: var(--radius-sheet); }
 }
 @media (max-height: 720px) { .lock-lit { display: none; } }
 

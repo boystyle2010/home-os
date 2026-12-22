@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- PIN screen: the projector light is one cone again. Its top corners follow the card's curve, and the mask that was cutting the beam up is gone.
+
 ---
 
 ## 0.18.6
