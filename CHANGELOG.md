@@ -2,11 +2,29 @@
 
 ## [Unreleased]
 
-### Fixed
-- Leaving Home OS, or opening it again after it was closed, asks for the PIN when one is on. Cloudflare Access still skips only the password.
-- Weather, inches: no rain is shown as "0 in" instead of a bare quote mark.
-- Weather: the pressure unit stays on the same line as the number.
-- The rain map no longer asks for a CARTO API key. It uses Esri's dark map, which needs no key.
+---
+
+## 0.18.3
+_Released: 2026-12-22_
+
+### 📦 Component & Version Matrix
+- **Docker Image Release:** Bumped from `v0.18.2` ➡️ **`v0.18.3`**
+- **Supported Architectures:** `linux/amd64` & `linux/arm64` *(Multi-Arch GHCR Manifest)*
+- **Go Toolchain:** `go 1.27.0` *(static binary, build image `golang:alpine`)*
+- **Node UI Build:** `node:alpine`
+- **Alpine Runtime:** `alpine:latest`
+- **Go Modules:** `github.com/coreos/go-oidc/v3 v3.22.0` • `golang.org/x/oauth2 v0.38.0` • `modernc.org/sqlite v1.64.0`
+- **Frontend:** `React 19.3.1` • `Vite 6.4.6` • `Tailwind CSS 4.3.5` • `lucide-react 1.84.0`
+
+### 🔐 Package Integrity (GHCR Multi-Arch)
+- **Image Tag:** `ghcr.io/boystyle2010/home-os:v0.18.3` (`sha256:e4eeaf2b7d40eb36caeca12e0af547c435023a99d0aa513ce1ae7230097dd50b`)
+- **Latest Tag:** `ghcr.io/boystyle2010/home-os:latest`
+
+### 🚀 What's Changed
+- **Fixed:** Leaving Home OS, or opening it again after it was closed, asks for the PIN when one is on. Cloudflare Access still skips only the password.
+- **Fixed:** Weather, inches: no rain is shown as "0 in" instead of a bare quote mark.
+- **Fixed:** Weather: the pressure unit stays on the same line as the number.
+- **Fixed:** The rain map no longer asks for a CARTO API key. It uses Esri's dark map, which needs no key.
 
 ---
 
