@@ -353,10 +353,10 @@ Planned features are tracked in [`ROADMAP.md`](ROADMAP.md).
 
 ### Releases
 
-1. Add a `## [x.y.z] - YYYY-MM-DD` section to [`CHANGELOG.md`](CHANGELOG.md).
-2. Run **Actions → Release & Publish → Run workflow** with the version (e.g. `0.5.1`).
+1. Put the notes under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) (`### Added`, `### Changed`, `### Fixed`).
+2. Run **Actions → Release & Publish → Run workflow** with the version (`v0.18.3` or `0.18.3`).
 
-The workflow builds the multi-arch image, pushes `ghcr.io/boystyle2010/home-os:<version>` and `:latest`, and creates the GitHub release with the changelog section as notes.
+The workflow rewrites that section in the same style as the other repos (component matrix, image digest, what's changed), builds the multi-arch image, pushes `ghcr.io/boystyle2010/home-os:<version>` and `:latest`, and creates the GitHub release from those notes.
 
 ## ❓ Troubleshooting
 

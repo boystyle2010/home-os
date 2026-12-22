@@ -1671,15 +1671,34 @@ function AboutPage({ t, lang, authStatus, health, isLight, accent, iconSrc, netw
     [t.aboutLanguage, lang === 'en' ? 'English' : 'Tiếng Việt'],
   ].filter(Boolean);
 
-  // "### Added" headings and "- item" bullets of the release notes, markdown stripped.
+  // Headings and bullets from the release notes. The matrix style leads with
+  // the component list; What's New shows the "What's Changed" section.
   const noteBlocks = (() => {
     if (!notes || notes === 'error') return [];
+    const clean = (x) => x.replace(/\*\*|__|`/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+    const lines = notes.body.split('\n');
+    const hasChanges = lines.some((raw) => /what'?s changed/i.test(raw));
     const out = [];
-    for (const raw of notes.body.split('\n')) {
+    let keep = !hasChanges;
+    for (const raw of lines) {
       const line = raw.trim();
-      const clean = (x) => x.replace(/\*\*|__|`/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
-      if (/^#{2,4}\s/.test(line)) out.push({ h: clean(line.replace(/^#+\s*/, '')) });
-      else if (/^[-*]\s/.test(line)) out.push({ li: clean(line.slice(2)) });
+      if (/^#{2,4}\s/.test(line)) {
+        const h = clean(line.replace(/^#+\s*/, ''));
+        if (hasChanges) {
+          if (/what'?s changed/i.test(h)) {
+            keep = true;
+            out.push({ h });
+          } else keep = false;
+        } else if (/component|package integrity|version matrix/i.test(h)) {
+          keep = false;
+        } else {
+          keep = true;
+          out.push({ h });
+        }
+        continue;
+      }
+      if (!keep) continue;
+      if (/^[-*]\s/.test(line)) out.push({ li: clean(line.slice(2)) });
     }
     return out;
   })();

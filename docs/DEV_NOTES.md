@@ -60,13 +60,13 @@ What shipped is in `CHANGELOG.md`; what's planned is in `ROADMAP.md`.
 
 ## How to release
 
-1. Move `## [Unreleased]` in `CHANGELOG.md` to `## [x.y.z] - YYYY-MM-DD`
-   (release notes are taken from that section), commit `chore: release x.y.z`,
-   push to `main`.
+1. Put the notes under `## [Unreleased]` in `CHANGELOG.md` (`### Added` / `Changed` / `Fixed`).
 2. Run the **Release & Publish** workflow (`.github/workflows/release.yml`,
-   `workflow_dispatch`, input `version` = `x.y.z`, no `v` prefix). It builds
-   multi-arch images to `ghcr.io/boystyle2010/home-os` and creates the GitHub
-   Release. Only release when the owner asks for it.
+   `workflow_dispatch`, input `version` = `vX.Y.Z` or `X.Y.Z`). It rewrites that
+   section into the component-matrix style (same as Backup Manager, Ubuntu Update
+   and the other repos), commits `CHANGELOG.md`, pushes the multi-arch image to
+   `ghcr.io/boystyle2010/home-os` and creates the GitHub Release. Only release
+   when the owner asks for it.
 
 ## Rules the owner set
 
@@ -161,7 +161,7 @@ login page follows Appearance). OmniDrive's own plan: `docs/PLAN.md` in `boystyl
 6. **OmniDrive in Go** — only on a separate branch, only after an automated WebDAV test (litmus) runs
    in CI. Not before 1–5.
 
-Release rules unchanged: Home OS = CHANGELOG section + `chore: release x.y.z` + run `release.yml`
+Release rules: notes go under CHANGELOG `## [Unreleased]`; `release.yml` writes the matrix-style section, commits it and publishes the image.
 (version without `v`); OmniDrive = every push to `main` releases a patch automatically (use
 `[skip ci]` for docs-only pushes); AppManager = manual `release.yml` with `force_release`.
 

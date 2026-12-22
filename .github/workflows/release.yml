@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. v0.4.1)'
+        description: 'Release version (v0.18.3 or 0.18.3)'
         required: true
         type: string
   repository_dispatch:
@@ -22,6 +22,12 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+
       - name: Resolve Version
         id: ver
         run: |
@@ -30,26 +36,22 @@ jobs:
             echo "Missing version parameter!" >&2
             exit 1
           fi
+          if echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            VERSION="v$VERSION"
+          fi
+          if ! echo "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Version must be vX.Y.Z (got: $VERSION)"
+            exit 1
+          fi
+          REPO_LOWER=$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
           echo "tag=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "repo_lower=$REPO_LOWER" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
-      - name: Extract Release Notes from CHANGELOG.md
-        id: notes
+      - name: Update CHANGELOG
         run: |
-          TAG="${{ steps.ver.outputs.tag }}"
-          VER_NO_V="${TAG#v}"
-          if [ -f CHANGELOG.md ]; then
-            awk -v v1="## [${VER_NO_V}]" -v v2="## [v${VER_NO_V}]" '
-              index($0, v1) == 1 || index($0, v2) == 1 { found=1; next }
-              found && /^## \[/ { exit }
-              found { print }
-            ' CHANGELOG.md > release_notes.md
-          fi
-          if [ -s release_notes.md ] && grep -q '[^[:space:]]' release_notes.md; then
-            echo "has_notes=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_notes=false" >> "$GITHUB_OUTPUT"
-          fi
+          go run scripts/update-changelog.go --version "$VERSION" --image "ghcr.io/$REPO_LOWER"
 
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
@@ -62,6 +64,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build & Push Multi-Arch Image
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -78,19 +81,59 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Stamp image digest into CHANGELOG
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          go run scripts/update-changelog.go --version "$VERSION" --digest "${DIGEST:-sha256:pending}" --image "ghcr.io/$REPO_LOWER"
+          go run scripts/update-changelog.go --extract "$VERSION" --digest "${DIGEST:-sha256:pending}" --image "ghcr.io/$REPO_LOWER" > RELEASE_NOTES.md
+
+      - name: Commit CHANGELOG
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --quiet -- CHANGELOG.md; then
+            echo "CHANGELOG unchanged."
+            echo "RELEASE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          HEAD_OID=$(git rev-parse HEAD)
+          B64=$(base64 -w 0 CHANGELOG.md)
+          QUERY='mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid url } } }'
+          jq -n \
+            --arg query "$QUERY" \
+            --arg repo "$GITHUB_REPOSITORY" \
+            --arg branch "main" \
+            --arg headline "chore(release): $VERSION" \
+            --arg oid "$HEAD_OID" \
+            --arg content "$B64" \
+            '{
+              query: $query,
+              variables: {
+                input: {
+                  branch: { repositoryNameWithOwner: $repo, branchName: $branch },
+                  message: { headline: $headline },
+                  fileChanges: { additions: [{path: "CHANGELOG.md", contents: $content}] },
+                  expectedHeadOid: $oid
+                }
+              }
+            }' > commit_payload.json
+          NEW_SHA=$(gh api graphql --input commit_payload.json --jq '.data.createCommitOnBranch.commit.oid')
+          rm -f commit_payload.json
+          if [ -z "$NEW_SHA" ] || [ "$NEW_SHA" = "null" ]; then
+            echo "::error::Failed to create verified commit via GitHub GraphQL API."
+            exit 1
+          fi
+          echo "Created Verified commit: $NEW_SHA"
+          echo "RELEASE_SHA=$NEW_SHA" >> "$GITHUB_ENV"
+
       - name: Create GitHub Release via API
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ steps.ver.outputs.tag }}"
-          if [ "${{ steps.notes.outputs.has_notes }}" = "true" ]; then
-            gh release create "$TAG" \
-              --title "Home OS $TAG" \
-              --notes-file release_notes.md \
-              --latest
-          else
-            gh release create "$TAG" \
-              --title "Home OS $TAG" \
-              --generate-notes \
-              --latest
-          fi
+          gh release create "$TAG" \
+            --target "$RELEASE_SHA" \
+            --title "Home OS $TAG" \
+            --notes-file RELEASE_NOTES.md \
+            --latest
