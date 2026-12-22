@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- PIN screen: the light's top corners now follow the card's rounded corners. The sides no longer stick out past the curve.
+
 ---
 
 ## 0.18.7
