@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- PIN screen: the projector light is a straight cone again. The sides stay inside the card while it bobs, with no curved top.
+
 ---
 
 ## 0.18.8

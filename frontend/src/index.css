@@ -799,10 +799,10 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 
 @media (max-width: 767px) and (orientation: portrait) {
   .with-robot .lock-layout { padding-left: 12px; padding-right: 12px; }
-  /* Robot against the left edge. One cone, narrow at the lens. The top follows
-     the card's own bottom corners: the arc is the card's corner (centre R above
-     the bottom edge), so the light meets the curve instead of sticking out as
-     two points beside it. */
+  /* Robot against the left edge. The cone is two straight sides from the lens
+     up under the card. No curve: the card bobs, so a corner-matched arc would
+     miss. The top is inset so the sides stay inside the card at every point
+     of that bob. */
   .robot-pin .lock-bot { width: 150px; height: 290px; margin: 0 -22px 0 -26px; }
   .robot-pin .lock-stage { align-self: stretch; justify-content: flex-start; }
   .robot-pin .lock-cardcol { padding-bottom: 64px; }
@@ -814,18 +814,10 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
   .robot-pin .lock-projector > .lp-beam { left: 50%; right: auto; bottom: 10px; width: min(250px, calc(100vw - 126px));
     height: calc(54px + var(--radius-sheet)); transform: translateX(-50%); -webkit-mask: none; mask: none;
     clip-path: polygon(
-      0 0,
-      100% 0,
-      calc(100% - var(--radius-sheet) * .134) calc(var(--radius-sheet) * .5),
-      calc(100% - var(--radius-sheet) * .293) calc(var(--radius-sheet) * .707),
-      calc(100% - var(--radius-sheet) * .5) calc(var(--radius-sheet) * .866),
-      calc(100% - var(--radius-sheet)) var(--radius-sheet),
+      max(8px, calc(var(--radius-sheet) - 12px)) 0,
+      calc(100% - max(8px, calc(var(--radius-sheet) - 12px))) 0,
       76% 100%,
-      24% 100%,
-      var(--radius-sheet) var(--radius-sheet),
-      calc(var(--radius-sheet) * .5) calc(var(--radius-sheet) * .866),
-      calc(var(--radius-sheet) * .293) calc(var(--radius-sheet) * .707),
-      calc(var(--radius-sheet) * .134) calc(var(--radius-sheet) * .5)
+      24% 100%
     ); }
   .robot-pin .auth-link { font-size: 12px; white-space: nowrap; }
   .robot-pin .lock-card { width: min(250px, calc(100vw - 126px)); padding: 22px 14px 18px; }
