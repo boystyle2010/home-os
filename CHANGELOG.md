@@ -2,8 +2,26 @@
 
 ## [Unreleased]
 
-### Fixed
-- PIN screen: the projector light is one cone again. Its top corners follow the card's curve, and the mask that was cutting the beam up is gone.
+---
+
+## 0.18.7
+_Released: 2026-12-22_
+
+### 📦 Component & Version Matrix
+- **Docker Image Release:** Bumped from `v0.18.6` ➡️ **`v0.18.7`**
+- **Supported Architectures:** `linux/amd64` & `linux/arm64` *(Multi-Arch GHCR Manifest)*
+- **Go Toolchain:** `go 1.27.0` *(static binary, build image `golang:alpine`)*
+- **Node UI Build:** `node:alpine`
+- **Alpine Runtime:** `alpine:latest`
+- **Go Modules:** `github.com/coreos/go-oidc/v3 v3.22.0` • `golang.org/x/oauth2 v0.38.0` • `modernc.org/sqlite v1.64.0`
+- **Frontend:** `React 19.3.1` • `Vite 6.4.6` • `Tailwind CSS 4.3.5` • `lucide-react 1.84.0`
+
+### 🔐 Package Integrity (GHCR Multi-Arch)
+- **Image Tag:** `ghcr.io/:v0.18.7` (`sha256:0f037583f2a610e1d3fda9df6bb0bf1f25f8771eed317daf437768a32a5b83f9`)
+- **Latest Tag:** `ghcr.io/:latest`
+
+### 🚀 What's Changed
+- **Fixed:** PIN screen: the projector light is one cone again. Its top corners follow the card's curve, and the mask that was cutting the beam up is gone.
 
 ---
 
