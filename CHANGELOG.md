@@ -2,8 +2,26 @@
 
 ## [Unreleased]
 
-### Fixed
-- PIN screen: the light's top corners now follow the card's rounded corners. The sides no longer stick out past the curve.
+---
+
+## 0.18.8
+_Released: 2026-12-22_
+
+### 📦 Component & Version Matrix
+- **Docker Image Release:** Bumped from `v0.18.7` ➡️ **`v0.18.8`**
+- **Supported Architectures:** `linux/amd64` & `linux/arm64` *(Multi-Arch GHCR Manifest)*
+- **Go Toolchain:** `go 1.27.0` *(static binary, build image `golang:alpine`)*
+- **Node UI Build:** `node:alpine`
+- **Alpine Runtime:** `alpine:latest`
+- **Go Modules:** `github.com/coreos/go-oidc/v3 v3.22.0` • `golang.org/x/oauth2 v0.38.0` • `modernc.org/sqlite v1.64.0`
+- **Frontend:** `React 19.3.1` • `Vite 6.4.6` • `Tailwind CSS 4.3.5` • `lucide-react 1.84.0`
+
+### 🔐 Package Integrity (GHCR Multi-Arch)
+- **Image Tag:** `ghcr.io/:v0.18.8` (`sha256:1e99f60525cf72c54dbe24f155f2d8d3f322369bf157250d25d2089766419142`)
+- **Latest Tag:** `ghcr.io/:latest`
+
+### 🚀 What's Changed
+- **Fixed:** PIN screen: the light's top corners now follow the card's rounded corners. The sides no longer stick out past the curve.
 
 ---
 
