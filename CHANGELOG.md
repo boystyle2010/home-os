@@ -2,8 +2,26 @@
 
 ## [Unreleased]
 
-### Fixed
-- PIN screen: the projector sits a little lower, and the light's top corners follow the card's rounded corners instead of sticking out as two sharp points.
+---
+
+## 0.18.6
+_Released: 2026-12-22_
+
+### 📦 Component & Version Matrix
+- **Docker Image Release:** Bumped from `v0.18.5` ➡️ **`v0.18.6`**
+- **Supported Architectures:** `linux/amd64` & `linux/arm64` *(Multi-Arch GHCR Manifest)*
+- **Go Toolchain:** `go 1.27.0` *(static binary, build image `golang:alpine`)*
+- **Node UI Build:** `node:alpine`
+- **Alpine Runtime:** `alpine:latest`
+- **Go Modules:** `github.com/coreos/go-oidc/v3 v3.22.0` • `golang.org/x/oauth2 v0.38.0` • `modernc.org/sqlite v1.64.0`
+- **Frontend:** `React 19.3.1` • `Vite 6.4.6` • `Tailwind CSS 4.3.5` • `lucide-react 1.84.0`
+
+### 🔐 Package Integrity (GHCR Multi-Arch)
+- **Image Tag:** `ghcr.io/:v0.18.6` (`sha256:5f74c52b0f3842ee3cca8fd7f38e4b83c30fdc627fc150f160ef442e1aaace1f`)
+- **Latest Tag:** `ghcr.io/:latest`
+
+### 🚀 What's Changed
+- **Fixed:** PIN screen: the projector sits a little lower, and the light's top corners follow the card's rounded corners instead of sticking out as two sharp points.
 
 ---
 
