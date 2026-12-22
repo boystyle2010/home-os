@@ -2,8 +2,26 @@
 
 ## [Unreleased]
 
-### Fixed
-- PIN screen: the projector beam stays behind the keypad and lights the bottom edge, the same way it does on the password screen.
+---
+
+## 0.18.4
+_Released: 2026-12-22_
+
+### 📦 Component & Version Matrix
+- **Docker Image Release:** Bumped from `v0.18.3` ➡️ **`v0.18.4`**
+- **Supported Architectures:** `linux/amd64` & `linux/arm64` *(Multi-Arch GHCR Manifest)*
+- **Go Toolchain:** `go 1.27.0` *(static binary, build image `golang:alpine`)*
+- **Node UI Build:** `node:alpine`
+- **Alpine Runtime:** `alpine:latest`
+- **Go Modules:** `github.com/coreos/go-oidc/v3 v3.22.0` • `golang.org/x/oauth2 v0.38.0` • `modernc.org/sqlite v1.64.0`
+- **Frontend:** `React 19.3.1` • `Vite 6.4.6` • `Tailwind CSS 4.3.5` • `lucide-react 1.84.0`
+
+### 🔐 Package Integrity (GHCR Multi-Arch)
+- **Image Tag:** `ghcr.io/:v0.18.4` (`sha256:189868c12c4b6fb34883698b74740a1baa6e8a565c2e97f3c5098d51f6dc33d6`)
+- **Latest Tag:** `ghcr.io/:latest`
+
+### 🚀 What's Changed
+- **Fixed:** PIN screen: the projector beam stays behind the keypad and lights the bottom edge, the same way it does on the password screen.
 
 ---
 
