@@ -185,9 +185,14 @@ function WeatherAppInner({ settings, onClose, onFix, onLocate, onPlaces, store, 
   const uvIdx = (v) => (v == null ? 0 : v < 3 ? 0 : v < 6 ? 1 : v < 8 ? 2 : v < 11 ? 3 : 4);
   const aqiIdx = (v) => (v <= 50 ? 0 : v <= 100 ? 1 : v <= 150 ? 2 : v <= 200 ? 3 : v <= 300 ? 4 : 5);
   const dirName = (deg) => (deg == null ? '' : L.dirs[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16]);
-  const fmtLen = (mm) => {
-    if (mm == null) return '—';
-    return unit === 'f' ? `${(Math.round(mm * 100) / 100).toString().replace(/^0/, '')}″` : `${Math.round(mm * 10) / 10} mm`;
+  const fmtLen = (amount) => {
+    if (amount == null || Number.isNaN(Number(amount))) return '—';
+    const n = Number(amount);
+    if (unit !== 'f') return `${Math.round(n * 10) / 10} mm`;
+    // Already inches from the forecast. Never drop the whole number: 0 used to
+    // become a bare ″ because the leading zero was stripped.
+    const inches = Math.round(n * 100) / 100;
+    return `${inches.toFixed(2).replace(/\.?0+$/, '')} in`;
   };
   const vis = weather?.visibility;
   const visText = vis == null ? '—' : unit === 'f' ? `${Math.round(vis / 1609)} mi` : `${Math.round(vis / 1000)} km`;
@@ -414,7 +419,16 @@ function WeatherAppInner({ settings, onClose, onFix, onLocate, onPlaces, store, 
                   />
                   <Tile icon={Eye} title={L.visibility} value={visText} note={vis == null ? null : vis >= 10000 ? L.visClear : vis >= 4000 ? L.visHaze : L.visPoor} />
                   <Tile icon={Droplets} title={L.humidity} value={weather.humidity != null ? `${weather.humidity}%` : '—'} note={weather.dewPoint != null ? L.dew(weather.dewPoint) : null} />
-                  <Tile icon={Gauge} title={L.pressure} value={weather.pressure ?? '—'} sub="hPa">
+                  <Tile
+                    icon={Gauge}
+                    title={L.pressure}
+                    value={weather.pressure == null ? '—' : (
+                      <span className="inline-flex items-baseline gap-1.5">
+                        {weather.pressure}
+                        <span className="text-[18px] font-semibold">hPa</span>
+                      </span>
+                    )}
+                  >
                     <div className="relative mt-3 h-[5px] rounded-full bg-white/15">
                       <span className="absolute top-1/2 -translate-y-1/2 w-[9px] h-[9px] rounded-full bg-white" style={{ left: `calc(${Math.max(0, Math.min(100, (((weather.pressure || 1013) - 960) / 90) * 100))}% - 4px)` }} />
                     </div>

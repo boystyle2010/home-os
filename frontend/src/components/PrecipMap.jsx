@@ -1,8 +1,9 @@
 // Precipitation map for the Weather app: rain radar from RainViewer (free, no key)
-// over a dark CARTO / OpenStreetMap base map. No map library: a small slippy-map
-// made of 256 px Web Mercator tiles (drag to move, + / − to zoom), the radar
-// frames of the last ~2 hours (and the nowcast when the service offers it)
-// play as an animation with a time slider.
+// over Esri's dark gray canvas (no API key; CARTO raster tiles now refuse to
+// draw without one). No map library: a small slippy-map made of 256 px Web
+// Mercator tiles (drag to move, + / − to zoom), the radar frames of the last
+// ~2 hours (and the nowcast when the service offers it) play as an animation
+// with a time slider.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, CloudRain, Crosshair, Minus, Pause, Play, Plus } from 'lucide-react';
@@ -11,7 +12,10 @@ const TILE = 256;
 const MIN_Z = 3;
 const MAX_Z = 7; // RainViewer's free radar tiles stop at zoom 7
 const MAPS_URL = 'https://api.rainviewer.com/public/weather-maps.json';
-const BASE = (z, x, y) => `https://${'abcd'[(x + y) & 3]}.basemaps.cartocdn.com/dark_all/${z}/${x}/${y}.png`;
+// Esri World Dark Gray: row is y, column is x. No key.
+const BASE = (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/${z}/${y}/${x}`;
+const LABELS = (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/${z}/${y}/${x}`;
+const MAP_CREDIT = 'RainViewer · © Esri · © OpenStreetMap';
 
 const T = {
   vi: {
@@ -100,6 +104,16 @@ function TileMap({ center, z, size, radar, frame, marker, layers = 'current' }) 
           style={{ left: t.px, top: t.py, width: TILE, height: TILE }}
         />
       ))}
+      {tiles.map((t) => (
+        <img
+          key={`l${z}/${t.tx}/${t.ty}`}
+          src={LABELS(z, t.x, t.ty)}
+          alt=""
+          draggable={false}
+          className="absolute select-none pointer-events-none"
+          style={{ left: t.px, top: t.py, width: TILE, height: TILE }}
+        />
+      ))}
       {shown.map((i) => (
         <div key={frames[i].path} className="absolute inset-0 pointer-events-none" style={{ opacity: i === frame ? 0.8 : 0 }} data-radar-frame={i === frame ? frames[i].time : undefined}>
           {tiles.map((t) => (
@@ -177,7 +191,7 @@ export function PrecipCard({ lat, lon, lang, Card }) {
         </button>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <Legend L={L} />
-          <span className="text-[10.5px] text-white/50">RainViewer · © OpenStreetMap · © CARTO</span>
+          <span className="text-[10.5px] text-white/50">{MAP_CREDIT}</span>
         </div>
       </Card>
       {open && <PrecipMap lat={lat} lon={lon} lang={lang} onClose={() => setOpen(false)} />}
@@ -315,7 +329,7 @@ export default function PrecipMap({ lat, lon, lang, onClose }) {
               </div>
               <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <Legend L={L} />
-                <span className="text-[10.5px] text-white/55">RainViewer · © OpenStreetMap · © CARTO</span>
+                <span className="text-[10.5px] text-white/55">{MAP_CREDIT}</span>
               </div>
             </>
           )}

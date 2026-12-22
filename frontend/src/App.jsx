@@ -213,10 +213,61 @@ export default function App() {
     return { pinEnabled: false, authenticated: !locked };
   });
   const [authKnown, setAuthKnown] = useState(false);
+  const rememberAuth = (status) => {
+    try {
+      if (status?.pinEnabled) localStorage.setItem('homeos_pin_on', '1');
+      else localStorage.removeItem('homeos_pin_on');
+      // sessionStorage dies when iOS kills the home-screen app, so the next open
+      // can tell a fresh launch from a reload and ask for the PIN again.
+      if (status?.authenticated) sessionStorage.setItem('homeos_alive', '1');
+      else sessionStorage.removeItem('homeos_alive');
+    } catch { /* private mode */ }
+  };
+  const lockSession = () => {
+    try { sessionStorage.removeItem('homeos_alive'); } catch { /* private mode */ }
+    fetch('/api/auth/lock', { method: 'POST', keepalive: true, credentials: 'same-origin' }).catch(() => {});
+  };
+  // Only the first load of this page may clear a leftover unlock. Later loads
+  // (right after the PIN) must not lock the session that was just opened.
+  const coldLocked = useRef(false);
   useEffect(() => {
     if (!authKnown) return;
     try { localStorage.setItem('homeos_locked', authStatus.authenticated ? '0' : '1'); } catch { /* private mode */ }
   }, [authKnown, authStatus.authenticated]);
+  // A PIN stays locked until it is entered. Leaving Home OS (or the system
+  // closing it) drops the unlock; Cloudflare Access still only skips the password.
+  useEffect(() => {
+    if (!authStatus.authenticated || !authStatus.pinEnabled) return undefined;
+    const leave = (e) => {
+      if (e.type !== 'pagehide' && e.type !== 'freeze' && document.visibilityState === 'visible') return;
+      lockSession();
+      setAuthStatus((s) => (s && s.authenticated ? { ...s, authenticated: false, locked: true, signedIn: true, pinEnabled: true } : s));
+    };
+    document.addEventListener('visibilitychange', leave);
+    window.addEventListener('pagehide', leave);
+    document.addEventListener('freeze', leave);
+    return () => {
+      document.removeEventListener('visibilitychange', leave);
+      window.removeEventListener('pagehide', leave);
+      document.removeEventListener('freeze', leave);
+    };
+  }, [authStatus.authenticated, authStatus.pinEnabled]);
+  // Coming back from the app switcher: if the unlock was dropped, show the PIN
+  // even when iOS restores the page from memory still looking signed in.
+  useEffect(() => {
+    const back = () => {
+      let pinOn = false;
+      let alive = false;
+      try {
+        pinOn = localStorage.getItem('homeos_pin_on') === '1';
+        alive = sessionStorage.getItem('homeos_alive') === '1';
+      } catch { /* private mode */ }
+      if (!pinOn || alive) return;
+      setAuthStatus((s) => ({ ...s, authenticated: false, locked: true, signedIn: s.signedIn !== false, pinEnabled: true }));
+    };
+    window.addEventListener('pageshow', back);
+    return () => window.removeEventListener('pageshow', back);
+  }, []);
 
   const [search, setSearch] = useState('');
   const [editMode, setEditMode] = useState(false);
@@ -351,10 +402,25 @@ export default function App() {
 
   const loadAll = async () => {
     try {
+      // Cold open after the app was closed: the unlock cookie can survive on iOS
+      // even though the page did not. A PIN, when one is on, has to be entered again.
+      let pinOn = false;
+      let alive = false;
+      try {
+        pinOn = localStorage.getItem('homeos_pin_on') === '1';
+        alive = sessionStorage.getItem('homeos_alive') === '1';
+      } catch { /* private mode */ }
+      if (!coldLocked.current && pinOn && !alive) {
+        coldLocked.current = true;
+        await fetch('/api/auth/lock', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+      } else {
+        coldLocked.current = true;
+      }
       const authRes = await fetch('/api/auth/status');
       if (authRes.ok) {
         const status = await authRes.json();
         setAuthStatus(status);
+        rememberAuth(status);
         setAuthKnown(true);
         if (!status.authenticated) return;
       }

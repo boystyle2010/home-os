@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+- Leaving Home OS, or opening it again after it was closed, asks for the PIN when one is on. Cloudflare Access still skips only the password.
+- Weather, inches: no rain is shown as "0 in" instead of a bare quote mark.
+- Weather: the pressure unit stays on the same line as the number.
+- The rain map no longer asks for a CARTO API key. It uses Esri's dark map, which needs no key.
+
 ---
 
 ## 0.18.2
