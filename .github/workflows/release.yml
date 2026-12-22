@@ -98,26 +98,28 @@ jobs:
             exit 0
           fi
           HEAD_OID=$(git rev-parse HEAD)
-          B64=$(base64 -w 0 CHANGELOG.md)
-          QUERY='mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid url } } }'
-          jq -n \
-            --arg query "$QUERY" \
-            --arg repo "$GITHUB_REPOSITORY" \
-            --arg branch "main" \
-            --arg headline "chore(release): $VERSION" \
-            --arg oid "$HEAD_OID" \
-            --arg content "$B64" \
-            '{
-              query: $query,
-              variables: {
-                input: {
-                  branch: { repositoryNameWithOwner: $repo, branchName: $branch },
-                  message: { headline: $headline },
-                  fileChanges: { additions: [{path: "CHANGELOG.md", contents: $content}] },
-                  expectedHeadOid: $oid
-                }
+          export HEAD_OID
+          # Write the GraphQL body from Python. Passing the changelog through
+          # jq --arg blows past the argument limit once CHANGELOG.md is large.
+          python3 - <<'PY'
+          import base64, json, os
+          payload = {
+            "query": "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid url } } }",
+            "variables": {
+              "input": {
+                "branch": {"repositoryNameWithOwner": os.environ["GITHUB_REPOSITORY"], "branchName": "main"},
+                "message": {"headline": "chore(release): " + os.environ["VERSION"]},
+                "fileChanges": {"additions": [{
+                  "path": "CHANGELOG.md",
+                  "contents": base64.b64encode(open("CHANGELOG.md", "rb").read()).decode(),
+                }]},
+                "expectedHeadOid": os.environ["HEAD_OID"],
               }
-            }' > commit_payload.json
+            },
+          }
+          with open("commit_payload.json", "w") as f:
+            json.dump(payload, f)
+          PY
           NEW_SHA=$(gh api graphql --input commit_payload.json --jq '.data.createCommitOnBranch.commit.oid')
           rm -f commit_payload.json
           if [ -z "$NEW_SHA" ] || [ "$NEW_SHA" = "null" ]; then
