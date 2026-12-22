@@ -799,14 +799,15 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 
 @media (max-width: 767px) and (orientation: portrait) {
   .with-robot .lock-layout { padding-left: 12px; padding-right: 12px; }
-  /* Robot against the left edge. The projector sits by its right foot and
-     shines up into the card from behind, the same way the password page does.
-     The beam must stay under the card: a beam painted on top covers the keypad. */
+  /* Robot against the left edge. The projector is centred under the card,
+     and the cone rises straight out of that lens into the card's bottom edge
+     (same alignment as the password page). The beam stays behind the keys. */
   .robot-pin .lock-bot { width: 150px; height: 290px; margin: 0 -22px 0 -26px; }
   .robot-pin .lock-stage { align-self: stretch; justify-content: flex-start; }
-  .robot-pin .lock-cardcol { padding-bottom: 46px; }
-  .robot-pin .lock-projector { position: absolute; left: -4px; bottom: 2px; width: 78px; height: 16px; margin: 0; z-index: 0; }
-  .robot-pin .lock-projector > .lp-beam { left: 50%; bottom: 50%; width: 220px; height: 72px; transform: translateX(-42%);
+  .robot-pin .lock-cardcol { padding-bottom: 52px; }
+  .robot-pin .lock-projector { position: absolute; left: 50%; bottom: 0; width: 132px; height: 22px; margin: 0;
+    transform: translateX(-50%); z-index: 0; animation: lp-lens-pin .9s ease-in-out infinite alternate; }
+  .robot-pin .lock-projector > .lp-beam { left: 50%; bottom: 50%; width: 264px; height: 72px; transform: translateX(-50%);
     clip-path: polygon(0 0, 100% 0, 72% 100%, 28% 100%); }
   .robot-pin .auth-link { font-size: 12px; white-space: nowrap; }
   .robot-pin .lock-card { width: min(250px, calc(100vw - 126px)); padding: 22px 14px 18px; }
@@ -1308,10 +1309,10 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
   background: linear-gradient(90deg, transparent, #f5f3ff, transparent); box-shadow: 0 0 14px 2px rgba(196, 181, 253, .85);
   animation: lp-flicker 5s steps(1) infinite, lock-fade 1.2s ease 1.2s both; }
 @media (max-width: 767px) and (orientation: portrait) {
-  /* PIN pad on a phone: the cone lands on the card's lower edge, not across the keys */
-  .robot-pin .lock-lit::before { height: 56px;
-    background: radial-gradient(48% 120% at 22% 100%, rgba(196, 181, 253, .4), rgba(125, 211, 252, .1) 48%, transparent 76%); }
-  .robot-pin .lock-lit::after { left: 6%; right: 46%; }
+  /* PIN pad: the catch-light is centred on the bottom edge, where the cone lands */
+  .robot-pin .lock-lit::before { height: 64px;
+    background: radial-gradient(46% 110% at 50% 100%, rgba(196, 181, 253, .36), rgba(125, 211, 252, .1) 52%, transparent 78%); }
+  .robot-pin .lock-lit::after { left: 16%; right: 16%; }
 }
 @media (max-height: 720px) { .lock-lit { display: none; } }
 
@@ -1330,6 +1331,11 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 @keyframes lp-lens {
   from { box-shadow: 0 0 0 3px rgba(167, 139, 250, .6), 0 0 16px rgba(167, 139, 250, .6), 0 0 60px 18px rgba(196, 181, 253, .14); }
   to { box-shadow: 0 0 0 3px rgba(196, 181, 253, .95), 0 0 28px rgba(196, 181, 253, .95), 0 0 80px 28px rgba(196, 181, 253, .26); }
+}
+/* PIN lens is smaller than the password page's, so its glow stays inside the oval the cone leaves */
+@keyframes lp-lens-pin {
+  from { box-shadow: 0 0 0 2px rgba(167, 139, 250, .75), 0 0 12px rgba(167, 139, 250, .75), 0 0 26px 4px rgba(196, 181, 253, .16); }
+  to { box-shadow: 0 0 0 2px rgba(196, 181, 253, .95), 0 0 16px rgba(196, 181, 253, .95), 0 0 32px 6px rgba(196, 181, 253, .24); }
 }
 /* the card's edge catches each pulse as it lands (twice per 1.8 s, like the two pulses) */
 .lock-lit::after { animation: lp-hit .9s ease-out infinite, lock-fade 1.2s ease 1.2s both; }

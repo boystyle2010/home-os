@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- PIN screen: the projector lens, the light cone and the card's bottom edge share one centre line, the same way they do on the password screen.
+
 ---
 
 ## 0.18.4
