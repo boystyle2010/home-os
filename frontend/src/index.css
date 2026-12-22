@@ -799,16 +799,33 @@ html.widget-drag, html.widget-drag body, html.widget-drag .home-pager, html.widg
 
 @media (max-width: 767px) and (orientation: portrait) {
   .with-robot .lock-layout { padding-left: 12px; padding-right: 12px; }
-  /* Robot against the left edge. The projector is centred under the card,
-     and the cone rises straight out of that lens into the card's bottom edge
-     (same alignment as the password page). The beam stays behind the keys. */
+  /* Robot against the left edge. The lens sits a little lower, centred under
+     the card. The cone is exactly as wide as the card: its top corners use the
+     card's own corner radius, so they follow the frame instead of sticking out
+     as two sharp points. The beam stays behind the keys. */
   .robot-pin .lock-bot { width: 150px; height: 290px; margin: 0 -22px 0 -26px; }
   .robot-pin .lock-stage { align-self: stretch; justify-content: flex-start; }
-  .robot-pin .lock-cardcol { padding-bottom: 52px; }
-  .robot-pin .lock-projector { position: absolute; left: 50%; bottom: 0; width: 132px; height: 22px; margin: 0;
-    transform: translateX(-50%); z-index: 0; animation: lp-lens-pin .9s ease-in-out infinite alternate; }
-  .robot-pin .lock-projector > .lp-beam { left: 50%; bottom: 50%; width: 264px; height: 72px; transform: translateX(-50%);
-    clip-path: polygon(0 0, 100% 0, 72% 100%, 28% 100%); }
+  .robot-pin .lock-cardcol { padding-bottom: 70px; }
+  .robot-pin .lock-projector { position: absolute; left: 0; right: 0; bottom: 0; width: auto; height: 20px; margin: 0;
+    transform: none; background: transparent; box-shadow: none; border-radius: 0; animation: none; z-index: 0; }
+  .robot-pin .lock-projector::after { content: ''; position: absolute; left: 50%; bottom: 0; width: 52%; height: 20px;
+    transform: translateX(-50%); border-radius: 50%; background: #0b1024; pointer-events: none;
+    animation: lp-lens-pin .9s ease-in-out infinite alternate; }
+  .robot-pin .lock-projector > .lp-beam { left: 0; right: 0; bottom: 10px; width: auto; height: calc(60px + var(--radius-sheet));
+    transform: none;
+    clip-path: polygon(0 0, 100% 0, 100% var(--radius-sheet), calc(100% - var(--radius-sheet)) var(--radius-sheet), 76% 100%, 24% 100%, var(--radius-sheet) var(--radius-sheet), 0 var(--radius-sheet));
+    -webkit-mask:
+      linear-gradient(#000 0 0) top center / calc(100% - 2 * var(--radius-sheet)) var(--radius-sheet) no-repeat,
+      linear-gradient(#000 0 0) center bottom / 100% calc(100% - var(--radius-sheet)) no-repeat,
+      radial-gradient(circle at 100% 100%, #000 var(--radius-sheet), transparent calc(var(--radius-sheet) + .6px)) top left / var(--radius-sheet) var(--radius-sheet) no-repeat,
+      radial-gradient(circle at 0 100%, #000 var(--radius-sheet), transparent calc(var(--radius-sheet) + .6px)) top right / var(--radius-sheet) var(--radius-sheet) no-repeat;
+    mask:
+      linear-gradient(#000 0 0) top center / calc(100% - 2 * var(--radius-sheet)) var(--radius-sheet) no-repeat,
+      linear-gradient(#000 0 0) center bottom / 100% calc(100% - var(--radius-sheet)) no-repeat,
+      radial-gradient(circle at 100% 100%, #000 var(--radius-sheet), transparent calc(var(--radius-sheet) + .6px)) top left / var(--radius-sheet) var(--radius-sheet) no-repeat,
+      radial-gradient(circle at 0 100%, #000 var(--radius-sheet), transparent calc(var(--radius-sheet) + .6px)) top right / var(--radius-sheet) var(--radius-sheet) no-repeat;
+    -webkit-mask-composite: source-over;
+    mask-composite: add; }
   .robot-pin .auth-link { font-size: 12px; white-space: nowrap; }
   .robot-pin .lock-card { width: min(250px, calc(100vw - 126px)); padding: 22px 14px 18px; }
   .robot-pin .lock-card .lock-key { height: 46px; font-size: 18px; }

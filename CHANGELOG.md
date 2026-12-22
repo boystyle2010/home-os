@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- PIN screen: the projector sits a little lower, and the light's top corners follow the card's rounded corners instead of sticking out as two sharp points.
+
 ---
 
 ## 0.18.5
