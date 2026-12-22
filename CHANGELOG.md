@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- PIN screen: the projector beam stays behind the keypad and lights the bottom edge, the same way it does on the password screen.
+
 ---
 
 ## 0.18.3
