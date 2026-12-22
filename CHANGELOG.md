@@ -2,8 +2,26 @@
 
 ## [Unreleased]
 
-### Fixed
-- PIN screen: the projector light is a straight cone again. The sides stay inside the card while it bobs, with no curved top.
+---
+
+## 0.18.9
+_Released: 2026-12-22_
+
+### 📦 Component & Version Matrix
+- **Docker Image Release:** Bumped from `v0.18.8` ➡️ **`v0.18.9`**
+- **Supported Architectures:** `linux/amd64` & `linux/arm64` *(Multi-Arch GHCR Manifest)*
+- **Go Toolchain:** `go 1.27.0` *(static binary, build image `golang:alpine`)*
+- **Node UI Build:** `node:alpine`
+- **Alpine Runtime:** `alpine:latest`
+- **Go Modules:** `github.com/coreos/go-oidc/v3 v3.22.0` • `golang.org/x/oauth2 v0.38.0` • `modernc.org/sqlite v1.64.0`
+- **Frontend:** `React 19.3.1` • `Vite 6.4.6` • `Tailwind CSS 4.3.5` • `lucide-react 1.84.0`
+
+### 🔐 Package Integrity (GHCR Multi-Arch)
+- **Image Tag:** `ghcr.io/:v0.18.9` (`sha256:8c8dd4f19690eba0b9d5c4d527187df5a6480ddf5c0b85e377a3402854f48527`)
+- **Latest Tag:** `ghcr.io/:latest`
+
+### 🚀 What's Changed
+- **Fixed:** PIN screen: the projector light is a straight cone again. The sides stay inside the card while it bobs, with no curved top.
 
 ---
 
