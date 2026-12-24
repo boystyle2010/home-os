@@ -307,6 +307,12 @@ func (s *store) deleteUserSessions(userID int64, keepID string) error {
 	return err
 }
 
+func (s *store) pinFailures(id string) (int, error) {
+	var n int
+	err := s.db.QueryRow(`SELECT pin_failures FROM sessions WHERE id = ?`, id).Scan(&n)
+	return n, err
+}
+
 func (s *store) setPinFailures(id string, n int) error {
 	_, err := s.db.Exec(`UPDATE sessions SET pin_failures = ? WHERE id = ?`, n, id)
 	return err

@@ -127,7 +127,9 @@ func (m *Manager) handleSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip := clientIP(r)
-	if wait := m.lim.wait(ip); wait > 0 {
+	wait, release := m.lim.Hold(ip)
+	defer release()
+	if wait > 0 {
 		tooMany(w, wait)
 		return
 	}
@@ -198,7 +200,9 @@ func (m *Manager) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip, uk := clientIP(r), userKey(body.Username)
-	if wait := m.lim.wait(ip, uk); wait > 0 {
+	wait, release := m.lim.Hold(ip, uk)
+	defer release()
+	if wait > 0 {
 		tooMany(w, wait)
 		return
 	}
@@ -277,12 +281,19 @@ func (m *Manager) handlePin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := "pin:" + sess.ID
-	if wait := m.lim.wait(key); wait > 0 {
+	wait, release := m.lim.Hold(key)
+	defer release()
+	if wait > 0 {
 		tooMany(w, wait)
 		return
 	}
 	if !checkSecret(u.pinHash, body.Pin) {
-		n := sess.PinFailures + 1
+		n, err := m.st.pinFailures(sess.ID)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "server_error")
+			return
+		}
+		n++
 		if n >= maxPinFailures {
 			// Too many wrong PINs: this device must sign in with the password again.
 			_ = m.st.deleteSession(sess.ID)
@@ -332,7 +343,9 @@ func (m *Manager) confirmPassword(w http.ResponseWriter, r *http.Request, u *Use
 		return true
 	}
 	key := "confirm:" + strconv.FormatInt(u.ID, 10)
-	if wait := m.lim.wait(key); wait > 0 {
+	wait, release := m.lim.Hold(key)
+	defer release()
+	if wait > 0 {
 		tooMany(w, wait)
 		return false
 	}
@@ -467,7 +480,9 @@ func (m *Manager) handleTOTPEnable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := "totp:" + strconv.FormatInt(u.ID, 10)
-	if wait := m.lim.wait(key); wait > 0 {
+	wait, release := m.lim.Hold(key)
+	defer release()
+	if wait > 0 {
 		tooMany(w, wait)
 		return
 	}

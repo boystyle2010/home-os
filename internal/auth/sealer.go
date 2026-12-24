@@ -26,12 +26,14 @@ func newSealer(dataDir string) (*sealer, error) {
 		if _, err := rand.Read(key); err != nil {
 			return nil, err
 		}
-		if err := os.MkdirAll(dataDir, 0o755); err != nil {
+		if err := os.MkdirAll(dataDir, 0o700); err != nil {
 			return nil, err
 		}
 		if err := os.WriteFile(path, key, 0o600); err != nil {
 			return nil, fmt.Errorf("write %s: %w", path, err)
 		}
+		_ = os.Chmod(dataDir, 0o700)
+		_ = os.Chmod(path, 0o600)
 	} else if err != nil {
 		return nil, fmt.Errorf("read %s: %w", path, err)
 	}

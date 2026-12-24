@@ -10,7 +10,7 @@ import (
 )
 
 func Init(dataDir string) (*sql.DB, error) {
-	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return nil, fmt.Errorf("create data dir: %w", err)
 	}
 
@@ -55,6 +55,10 @@ func Init(dataDir string) (*sql.DB, error) {
 	if _, err := conn.Exec(clockSchema); err != nil {
 		return nil, fmt.Errorf("migrate clock schema: %w", err)
 	}
+	_ = os.Chmod(dataDir, 0o700)
+	_ = os.Chmod(dbPath, 0o600)
+	_ = os.Chmod(dbPath+"-wal", 0o600)
+	_ = os.Chmod(dbPath+"-shm", 0o600)
 
 	return conn, nil
 }

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -85,6 +86,35 @@ func TestLimiter(t *testing.T) {
 	l.reset("k")
 	if l.wait("k") > 0 {
 		t.Fatal("reset did not clear")
+	}
+}
+
+func TestHoldSerializes(t *testing.T) {
+	l := newLimiter()
+	var mu sync.Mutex
+	in, max := 0, 0
+	var wg sync.WaitGroup
+	for i := 0; i < 12; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, release := l.Hold("ip:1", "user:a")
+			defer release()
+			mu.Lock()
+			in++
+			if in > max {
+				max = in
+			}
+			mu.Unlock()
+			time.Sleep(15 * time.Millisecond)
+			mu.Lock()
+			in--
+			mu.Unlock()
+		}()
+	}
+	wg.Wait()
+	if max != 1 {
+		t.Fatalf("concurrent attempts %d", max)
 	}
 }
 
