@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Security
+
+- A signed-in account that is not an administrator can no longer read server configuration, including the Home Assistant URL, Wake-on-LAN targets and Bark settings. Container actions, app edits, settings writes, SSO tickets, Wake-on-LAN, favicons and OmniDrive writes are administrator-only.
+- The Bark device key, the session secret and the Home Assistant relay secret are sealed with auth.key. After that rewrite the database is vacuumed and checkpointed, so the old plaintext is gone from the main file and the WAL even if the process is stopped with SIGTERM.
+- Outbound connections use the address they just checked, so a name cannot be re-resolved to another host. Public TLS certificates are verified. A private LAN app may still present a certificate the device signed itself.
+- The proxy strips every homeos cookie and will not rewrite an HTML page larger than 4 MB. Core apps are recognized by name or image, not by a Docker label.
+- Server-side fetches reject loopback and metadata addresses. The Docker socket is reached through a proxy that denies POST.
+- Login and PIN attempts are held across the slow hash, so parallel guesses cannot share one failure count.
+
+### Changed
+
+- Calendar, notes and the clock belong to the account that saved them. A backup includes auth.key so sealed secrets can be restored.
+
 ---
 
 ## 0.18.9
