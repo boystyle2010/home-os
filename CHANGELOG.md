@@ -2,18 +2,32 @@
 
 ## [Unreleased]
 
-### Security
+---
 
-- A signed-in account that is not an administrator can no longer read server configuration, including the Home Assistant URL, Wake-on-LAN targets and Bark settings. Container actions, app edits, settings writes, SSO tickets, Wake-on-LAN, favicons and OmniDrive writes are administrator-only.
-- The Bark device key, the session secret and the Home Assistant relay secret are sealed with auth.key. After that rewrite the database is vacuumed and checkpointed, so the old plaintext is gone from the main file and the WAL even if the process is stopped with SIGTERM.
-- Outbound connections use the address they just checked, so a name cannot be re-resolved to another host. Public TLS certificates are verified. A private LAN app may still present a certificate the device signed itself.
-- The proxy strips every homeos cookie and will not rewrite an HTML page larger than 4 MB. Core apps are recognized by name or image, not by a Docker label.
-- Server-side fetches reject loopback and metadata addresses. The Docker socket is reached through a proxy that denies POST.
-- Login and PIN attempts are held across the slow hash, so parallel guesses cannot share one failure count.
+## 0.19.0
+_Released: 2026-12-24_
 
-### Changed
+### 📦 Component & Version Matrix
+- **Docker Image Release:** Bumped from `v0.18.9` ➡️ **`v0.19.0`**
+- **Supported Architectures:** `linux/amd64` & `linux/arm64` *(Multi-Arch GHCR Manifest)*
+- **Go Toolchain:** `go 1.27` *(static binary, build image `golang:1.27-alpine`)*
+- **Node UI Build:** `node:22-alpine`
+- **Alpine Runtime:** `alpine:3.22`
+- **Go Modules:** `github.com/coreos/go-oidc/v3 v3.22.0` • `golang.org/x/oauth2 v0.38.0` • `modernc.org/sqlite v1.64.0`
+- **Frontend:** `React 19.3.1` • `Vite 6.4.6` • `Tailwind CSS 4.3.5` • `lucide-react 1.84.0`
 
-- Calendar, notes and the clock belong to the account that saved them. A backup includes auth.key so sealed secrets can be restored.
+### 🔐 Package Integrity (GHCR Multi-Arch)
+- **Image Tag:** `ghcr.io/:v0.19.0` (`sha256:b2182ce8314e43742c0a48fe09aee18a14b5b180a61a812195a7bde0f672696d`)
+- **Latest Tag:** `ghcr.io/:latest`
+
+### 🚀 What's Changed
+- **Security:** A signed-in account that is not an administrator can no longer read server configuration, including the Home Assistant URL, Wake-on-LAN targets and Bark settings. Container actions, app edits, settings writes, SSO tickets, Wake-on-LAN, favicons and OmniDrive writes are administrator-only.
+- **Security:** The Bark device key, the session secret and the Home Assistant relay secret are sealed with auth.key. After that rewrite the database is vacuumed and checkpointed, so the old plaintext is gone from the main file and the WAL even if the process is stopped with SIGTERM.
+- **Security:** Outbound connections use the address they just checked, so a name cannot be re-resolved to another host. Public TLS certificates are verified. A private LAN app may still present a certificate the device signed itself.
+- **Security:** The proxy strips every homeos cookie and will not rewrite an HTML page larger than 4 MB. Core apps are recognized by name or image, not by a Docker label.
+- **Security:** Server-side fetches reject loopback and metadata addresses. The Docker socket is reached through a proxy that denies POST.
+- **Security:** Login and PIN attempts are held across the slow hash, so parallel guesses cannot share one failure count.
+- **Changed:** Calendar, notes and the clock belong to the account that saved them. A backup includes auth.key so sealed secrets can be restored.
 
 ---
 
