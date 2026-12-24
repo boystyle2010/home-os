@@ -59,24 +59,20 @@ type Manager struct {
 	seal   *sealer
 	lim    *limiter
 	oidc   *oidcManager
+	// secretsRewritten: the session secret was stored as plaintext and is now sealed.
+	secretsRewritten bool
 }
 
 // NewManager creates the auth manager. cf may be nil to disable Cloudflare Access.
 // dataDir holds auth.key, the key that encrypts TOTP and SSO secrets.
 func NewManager(conn *sql.DB, cf *CFAccess, dataDir string) (*Manager, error) {
-	hexSecret, err := db.GetKV(conn, sessionSecretKey)
+	seal, err := newSealer(dataDir)
 	if err != nil {
 		return nil, err
 	}
-	if hexSecret == "" {
-		raw := make([]byte, 32)
-		if _, err := rand.Read(raw); err != nil {
-			return nil, err
-		}
-		hexSecret = hex.EncodeToString(raw)
-		if err := db.SetKV(conn, sessionSecretKey, hexSecret); err != nil {
-			return nil, err
-		}
+	hexSecret, rewritten, err := loadSessionSecret(conn, seal)
+	if err != nil {
+		return nil, err
 	}
 	secretBytes, err := hex.DecodeString(hexSecret)
 	if err != nil {
@@ -86,16 +82,54 @@ func NewManager(conn *sql.DB, cf *CFAccess, dataDir string) (*Manager, error) {
 	if err := st.init(); err != nil {
 		return nil, fmt.Errorf("accounts schema: %w", err)
 	}
-	seal, err := newSealer(dataDir)
-	if err != nil {
-		return nil, err
-	}
-	m := &Manager{conn: conn, secret: secretBytes, cf: cf, st: st, seal: seal, lim: newLimiter()}
+	m := &Manager{conn: conn, secret: secretBytes, cf: cf, st: st, seal: seal, lim: newLimiter(), secretsRewritten: rewritten}
 	m.oidc = newOIDCManager(m)
 	if id := m.FirstAdminID(); id > 0 {
 		_ = db.ClaimSharedRows(conn, id)
 	}
 	return m, nil
+}
+
+// loadSessionSecret returns the hex session key. A copy that was stored in the
+// clear is sealed with auth.key before it is returned.
+func loadSessionSecret(conn *sql.DB, seal *sealer) (string, bool, error) {
+	raw, err := db.GetKV(conn, sessionSecretKey)
+	if err != nil {
+		return "", false, err
+	}
+	if strings.HasPrefix(raw, sealPrefix) {
+		plain, err := seal.open(raw)
+		if err != nil {
+			return "", false, err
+		}
+		return plain, false, nil
+	}
+	if raw == "" {
+		buf := make([]byte, 32)
+		if _, err := rand.Read(buf); err != nil {
+			return "", false, err
+		}
+		raw = hex.EncodeToString(buf)
+		sealed, err := seal.seal(raw)
+		if err != nil {
+			return "", false, err
+		}
+		if err := db.SetKV(conn, sessionSecretKey, sealed); err != nil {
+			return "", false, err
+		}
+		return raw, false, nil
+	}
+	if _, err := hex.DecodeString(raw); err != nil {
+		return "", false, fmt.Errorf("auth session secret: %w", err)
+	}
+	sealed, err := seal.seal(raw)
+	if err != nil {
+		return "", false, err
+	}
+	if err := db.SetKV(conn, sessionSecretKey, sealed); err != nil {
+		return "", false, err
+	}
+	return raw, true, nil
 }
 
 // ssoIdentity returns the identity from a valid, signed Cloudflare Access token.
@@ -226,7 +260,8 @@ func (m *Manager) UserActive(id int64) bool {
 	return err == nil && u != nil && !u.Disabled
 }
 
-// Seal encrypts a secret with auth.key. Open reverses it.
+// SecretsRewritten reports whether a plaintext session secret was sealed on startup.
+func (m *Manager) SecretsRewritten() bool             { return m.secretsRewritten }
 func (m *Manager) Seal(plain string) (string, error)  { return m.seal.seal(plain) }
 func (m *Manager) Open(sealed string) (string, error) { return m.seal.open(sealed) }
 

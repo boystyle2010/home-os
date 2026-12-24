@@ -74,26 +74,103 @@ func deniedIP(ip net.IP) bool {
 		ip.IsMulticast() || ip.IsInterfaceLocalMulticast()
 }
 
+// PinDNS connects to the IP it just resolved, so a second lookup cannot move
+// the connection. When ssrf is set, loopback, link-local and metadata addresses
+// are refused. TLS certificates are checked, except on private and loopback
+// addresses where a home app often uses a certificate this server does not trust.
+func PinDNS(tr *http.Transport, ssrf bool, dialTimeout time.Duration) {
+	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		c, _, _, err := dialPinned(ctx, network, addr, ssrf, dialTimeout)
+		return c, err
+	}
+	tr.DialTLSContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		raw, host, ip, err := dialPinned(ctx, network, addr, ssrf, dialTimeout)
+		if err != nil {
+			return nil, err
+		}
+		name := host
+		if net.ParseIP(host) != nil {
+			name = host
+		}
+		cfg := &tls.Config{ServerName: name, MinVersion: tls.VersionTLS12}
+		if skipVerify(ip) {
+			cfg.InsecureSkipVerify = true
+		}
+		tc := tls.Client(raw, cfg)
+		if err := tc.HandshakeContext(ctx); err != nil {
+			raw.Close()
+			return nil, err
+		}
+		return tc, nil
+	}
+	tr.TLSClientConfig = nil
+}
+
+func dialPinned(ctx context.Context, network, addr string, ssrf bool, dialTimeout time.Duration) (net.Conn, string, net.IP, error) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	if ssrf {
+		if err := validateHost(host); err != nil {
+			return nil, "", nil, err
+		}
+	}
+	ips, err := resolve(ctx, host)
+	if err != nil || len(ips) == 0 {
+		if ssrf {
+			return nil, "", nil, ErrDenied
+		}
+		if err == nil {
+			err = ErrDenied
+		}
+		return nil, "", nil, err
+	}
+	if ssrf {
+		for _, ip := range ips {
+			if deniedIP(ip) {
+				return nil, "", nil, ErrDenied
+			}
+		}
+	}
+	d := &net.Dialer{Timeout: dialTimeout, KeepAlive: 30 * time.Second}
+	var last error
+	for _, ip := range ips {
+		c, err := d.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+		if err == nil {
+			return c, host, ip, nil
+		}
+		last = err
+	}
+	return nil, "", nil, last
+}
+
+func validateHost(host string) error {
+	if host == "" || strings.EqualFold(host, "localhost") || strings.HasSuffix(strings.ToLower(host), ".localhost") ||
+		strings.EqualFold(host, "metadata.google.internal") {
+		return ErrDenied
+	}
+	if strings.Trim(host, "0123456789") == "" {
+		return ErrDenied
+	}
+	return nil
+}
+
+// skipVerify is true only for addresses that are not on the public internet.
+// A name that resolves to a public address is checked against its certificate.
+func skipVerify(ip net.IP) bool {
+	return ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast()
+}
+
 // NewClient fetches only URLs Validate accepts. Redirects are checked again.
 // The proxy environment is ignored so a proxy cannot bypass the check.
 func NewClient(timeout time.Duration) *http.Client {
-	dialer := &net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}
 	base := &http.Transport{
-		Proxy: nil,
-		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-			host, port, err := net.SplitHostPort(addr)
-			if err != nil {
-				return nil, err
-			}
-			if err := Validate(ctx, "http://"+host); err != nil {
-				return nil, err
-			}
-			return dialer.DialContext(ctx, network, net.JoinHostPort(host, port))
-		},
-		TLSClientConfig:     &tls.Config{InsecureSkipVerify: true},
+		Proxy:               nil,
 		TLSHandshakeTimeout: 8 * time.Second,
 		IdleConnTimeout:     30 * time.Second,
 	}
+	PinDNS(base, true, 5*time.Second)
 	return &http.Client{
 		Timeout:       timeout,
 		Transport:     base,

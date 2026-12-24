@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -64,6 +65,15 @@ func main() {
 	}
 	if err := serverConf.UseBox(authMgr); err != nil {
 		log.Fatalf("server config secrets: %v", err)
+	}
+	haSecret, haRewritten, err := loadRelaySecret(database, authMgr)
+	if err != nil {
+		log.Fatalf("ha relay secret: %v", err)
+	}
+	if authMgr.SecretsRewritten() || serverConf.RewroteSecrets() || haRewritten {
+		if err := db.Scrub(database); err != nil {
+			log.Printf("scrub sealed secrets: %v", err)
+		}
 	}
 	// LAN IP: the value saved in Settings wins over HOMEOS_LAN_IP.
 	lanIPSource := func() (string, string) {
@@ -190,7 +200,7 @@ func main() {
 		writeJSON(w, http.StatusOK, system.ReadUptime())
 	}))
 	// 2b. Server-side configuration (LAN IP, notifications, Wake-on-LAN, AppManager)
-	mux.HandleFunc("GET /api/server/config", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/server/config", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"config":   serverConf.Get().Public(),
 			"envLanIp": os.Getenv("HOMEOS_LAN_IP"),
@@ -654,16 +664,8 @@ func main() {
 	mux.HandleFunc("GET /api/backupmanager/sso", coreSSO("backup", "Backup Manager is not on this Home OS",
 		func() string { return serverConf.Get().BackupManagerSSOCode }))
 
-	// 3b. OmniDrive Pro (core "Files" app): storage widget and folder lists (read-only token).
 	// Home Assistant relay (own port): forwards to Home Assistant's LAN address for the
 	// Home OS frame, only with a one-time ticket from Home OS (see internal/harelay).
-	haSecret, _ := db.GetKV(database, "ha_relay_secret")
-	if len(haSecret) < 32 {
-		haSecret = harelay.NewSecret()
-		if err := db.SetKV(database, "ha_relay_secret", haSecret); err != nil {
-			log.Printf("ha relay secret: %v", err)
-		}
-	}
 	haRelay = harelay.New([]byte(haSecret), func() harelay.Config {
 		h := serverConf.Get().HomeAssistant
 		return harelay.Config{Enabled: h.Enabled && h.Relay(), Target: h.URL, Remember: h.RelayRemember}
@@ -1039,6 +1041,35 @@ func restoreAuthKey(dataDir, raw string, mgr *auth.Manager, conf *serverconf.Sto
 		return err
 	}
 	return conf.UseBox(mgr)
+}
+
+// loadRelaySecret returns the Home Assistant relay HMAC secret. A value that
+// was stored in the clear is sealed with auth.key; the bool is true only then,
+// so a brand-new secret does not force a database scrub.
+func loadRelaySecret(conn *sql.DB, box interface {
+	Seal(string) (string, error)
+	Open(string) (string, error)
+}) (string, bool, error) {
+	raw, err := db.GetKV(conn, "ha_relay_secret")
+	if err != nil {
+		return "", false, err
+	}
+	if strings.HasPrefix(raw, "v1:") {
+		plain, err := box.Open(raw)
+		return plain, false, err
+	}
+	fresh := len(raw) < 32
+	if fresh {
+		raw = harelay.NewSecret()
+	}
+	sealed, err := box.Seal(raw)
+	if err != nil {
+		return "", false, err
+	}
+	if err := db.SetKV(conn, "ha_relay_secret", sealed); err != nil {
+		return "", false, err
+	}
+	return raw, !fresh, nil
 }
 
 func writeJSON(w http.ResponseWriter, status int, data any) {

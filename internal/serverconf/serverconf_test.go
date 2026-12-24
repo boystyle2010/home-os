@@ -1,7 +1,9 @@
 package serverconf
 
 import (
+	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/boystyle2010/home-os/internal/db"
@@ -129,5 +131,57 @@ func TestBackupManagerSSOCode(t *testing.T) {
 	pub := Config{BackupManagerSSOCode: "hos_abcdefghijklmnopqrstuvwxyz"}.Public()
 	if _, leak := pub["backupManagerSsoCode"]; leak || pub["backupManagerSsoCodeSet"] != true {
 		t.Fatalf("public: %v", pub)
+	}
+}
+
+type plainBox struct{}
+
+func (plainBox) Seal(p string) (string, error) { return "v1:" + p, nil }
+func (plainBox) Open(s string) (string, error) {
+	if len(s) < 3 || s[:3] != "v1:" {
+		return "", errNotSealed
+	}
+	return s[3:], nil
+}
+
+var errNotSealed = errors.New("not sealed")
+
+func TestDeviceKeyIsSealed(t *testing.T) {
+	conn, err := db.Init(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	s, err := Load(conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := s.Get()
+	c.Notify.DeviceKey = "BARKKEYSENTINEL"
+	if _, err := s.Save(c); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := db.GetKV(conn, "server_config")
+	if !strings.Contains(raw, "BARKKEYSENTINEL") {
+		t.Fatal("expected plaintext before the box is attached")
+	}
+	loaded, err := Load(conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := loaded.UseBox(plainBox{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := loaded.Get().Notify.DeviceKey; got != "BARKKEYSENTINEL" {
+		t.Fatalf("memory = %q", got)
+	}
+	raw, _ = db.GetKV(conn, "server_config")
+	if strings.Contains(raw, `"deviceKey":"BARKKEYSENTINEL"`) || !strings.Contains(raw, `"deviceKey":"v1:BARKKEYSENTINEL"`) {
+		t.Fatalf("disk = %s", raw)
+	}
+	pub := loaded.Get().Public()
+	n, _ := pub["notify"].(map[string]any)
+	if _, leak := n["deviceKey"]; leak || n["deviceKeySet"] != true {
+		t.Fatalf("public notify: %v", n)
 	}
 }

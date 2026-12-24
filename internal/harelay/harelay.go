@@ -24,7 +24,6 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/tls"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -38,6 +37,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/boystyle2010/home-os/internal/safeurl"
 )
 
 const (
@@ -72,19 +73,21 @@ type Relay struct {
 }
 
 func New(secret []byte, conf func() Config) *Relay {
+	tr := &http.Transport{
+		Proxy:                 nil, // Home Assistant is on the LAN: never through an outbound proxy
+		MaxIdleConnsPerHost:   16,
+		IdleConnTimeout:       90 * time.Second,
+		ResponseHeaderTimeout: 60 * time.Second,
+	}
+	// One lookup, then that IP. A public certificate is checked; a LAN Home
+	// Assistant often has a certificate this server does not trust.
+	safeurl.PinDNS(tr, false, 6*time.Second)
 	return &Relay{
-		secret: secret,
-		conf:   conf,
-		now:    time.Now,
-		used:   map[string]int64{},
-		transport: &http.Transport{
-			Proxy: nil, // Home Assistant is on the LAN: never through an outbound proxy
-			// A LAN Home Assistant with https usually has a self-signed certificate.
-			TLSClientConfig:       &tls.Config{InsecureSkipVerify: true},
-			MaxIdleConnsPerHost:   16,
-			IdleConnTimeout:       90 * time.Second,
-			ResponseHeaderTimeout: 60 * time.Second,
-		},
+		secret:    secret,
+		conf:      conf,
+		now:       time.Now,
+		used:      map[string]int64{},
+		transport: tr,
 	}
 }
 

@@ -100,10 +100,11 @@ type HomeAssistant struct {
 func (h HomeAssistant) Relay() bool { return h.Mode != "direct" }
 
 type Store struct {
-	conn *sql.DB
-	mu   sync.RWMutex
-	cfg  Config
-	box  Box
+	conn    *sql.DB
+	mu      sync.RWMutex
+	cfg     Config
+	box     Box
+	rewrote bool // a plaintext secret was sealed on load; the caller should scrub the file
 }
 
 func Load(conn *sql.DB) (*Store, error) {
@@ -137,6 +138,13 @@ func (s *Store) Get() Config {
 	c := s.cfg
 	c.WakeDevices = append([]WakeDevice{}, s.cfg.WakeDevices...)
 	return c
+}
+
+// RewroteSecrets reports whether UseBox sealed a value that was still plaintext.
+func (s *Store) RewroteSecrets() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.rewrote
 }
 
 // Save validates, normalises and persists a full config. Secrets are sealed

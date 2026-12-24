@@ -23,6 +23,7 @@ func secretFields(c *Config) []*string {
 		&c.OmniDriveSSOCode,
 		&c.UbuntuUpdateSSOCode,
 		&c.BackupManagerSSOCode,
+		&c.Notify.DeviceKey,
 	}
 }
 
@@ -49,6 +50,7 @@ func (s *Store) UseBox(b Box) error {
 		*f = plain
 	}
 	s.cfg = c
+	s.rewrote = rewrite
 	if !rewrite {
 		return nil
 	}

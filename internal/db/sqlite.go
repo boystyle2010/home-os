@@ -68,3 +68,13 @@ func Init(dataDir string) (*sql.DB, error) {
 
 	return conn, nil
 }
+
+// Scrub drops leftover plaintext from the WAL and free pages after a secret
+// that used to be stored in the clear is rewritten sealed.
+func Scrub(conn *sql.DB) error {
+	if _, err := conn.Exec(`PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
+		return err
+	}
+	_, err := conn.Exec(`VACUUM`)
+	return err
+}

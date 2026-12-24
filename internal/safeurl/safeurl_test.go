@@ -2,7 +2,11 @@ package safeurl
 
 import (
 	"context"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestValidate(t *testing.T) {
@@ -28,5 +32,33 @@ func TestValidate(t *testing.T) {
 	}
 	if err := Validate(ctx, "http://192.168.1.20:8096/"); err != nil {
 		t.Fatalf("LAN app: %v", err)
+	}
+}
+
+func TestSkipVerifyOnlyOffThePublicInternet(t *testing.T) {
+	if skipVerify(net.ParseIP("1.1.1.1")) || skipVerify(net.ParseIP("8.8.8.8")) {
+		t.Fatal("a public address must be checked")
+	}
+	for _, raw := range []string{"192.168.1.5", "10.1.2.3", "172.16.0.4", "127.0.0.1", "169.254.1.1"} {
+		if !skipVerify(net.ParseIP(raw)) {
+			t.Fatalf("%s should skip verification", raw)
+		}
+	}
+}
+
+func TestClientDialsTheAddressItChecked(t *testing.T) {
+	AllowLoopbackForTest()
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.Path
+	}))
+	defer srv.Close()
+	res, err := NewClient(2 * time.Second).Get(srv.URL + "/pinned")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if got != "/pinned" {
+		t.Fatalf("path %q", got)
 	}
 }

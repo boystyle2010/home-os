@@ -532,30 +532,36 @@ export default function SettingsView({
                     accent={accent}
                     onClick={() => setPage('network')}
                   />
-                  <SettingsRow
-                    icon={<Bell size={18} />}
-                    iconColor="#ef4444"
-                    title={t.notifications}
-                    subtitle={server.conf?.notify?.enabled ? t.notifyOnSummary : t.notifyOffSummary}
-                    accent={accent}
-                    onClick={() => setPage('notify')}
-                  />
-                  <SettingsRow
-                    icon={<Power size={18} />}
-                    iconColor="#22c55e"
-                    title="Wake-on-LAN"
-                    subtitle={t.wolSummary.replace('{n}', server.conf?.wakeDevices?.length || 0)}
-                    accent={accent}
-                    onClick={() => setPage('wol')}
-                  />
-                  <SettingsRow
-                    icon={<Link2 size={18} />}
-                    iconColor="#8b5cf6"
-                    title={t.linkedApps}
-                    subtitle={linkedSummary}
-                    accent={accent}
-                    onClick={() => setPage('apps')}
-                  />
+                  {isAdmin && (
+                    <SettingsRow
+                      icon={<Bell size={18} />}
+                      iconColor="#ef4444"
+                      title={t.notifications}
+                      subtitle={server.conf?.notify?.enabled ? t.notifyOnSummary : t.notifyOffSummary}
+                      accent={accent}
+                      onClick={() => setPage('notify')}
+                    />
+                  )}
+                  {isAdmin && (
+                    <SettingsRow
+                      icon={<Power size={18} />}
+                      iconColor="#22c55e"
+                      title="Wake-on-LAN"
+                      subtitle={t.wolSummary.replace('{n}', server.conf?.wakeDevices?.length || 0)}
+                      accent={accent}
+                      onClick={() => setPage('wol')}
+                    />
+                  )}
+                  {isAdmin && (
+                    <SettingsRow
+                      icon={<Link2 size={18} />}
+                      iconColor="#8b5cf6"
+                      title={t.linkedApps}
+                      subtitle={linkedSummary}
+                      accent={accent}
+                      onClick={() => setPage('apps')}
+                    />
+                  )}
                 </div>
               </Section>
 
