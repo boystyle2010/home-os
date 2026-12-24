@@ -5,7 +5,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/boystyle2010/home-os/internal/safeurl"
 )
+
+func init() { safeurl.AllowLoopbackForTest() }
 
 func fakeHA(xfo string) *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

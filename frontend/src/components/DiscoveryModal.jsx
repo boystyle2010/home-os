@@ -19,7 +19,7 @@ export default function DiscoveryModal({
     icon: 'box',
     localUrl: `http://${window.location.hostname}:`,
     tunnelUrl: 'https://',
-    openMode: settings.defaultOpenMode || 'proxy',
+    openMode: settings.defaultOpenMode || 'direct',
   });
 
   const panelBg = isLight
@@ -143,7 +143,7 @@ export default function DiscoveryModal({
                         icon: c.icon,
                         localUrl: c.localUrl,
                         tunnelUrl: c.tunnelUrl || '',
-                        openMode: c.labels?.['homeos.open_mode'] ? c.openMode : settings.defaultOpenMode || c.openMode || 'proxy',
+                        openMode: c.labels?.['homeos.open_mode'] ? c.openMode : settings.defaultOpenMode || c.openMode || 'direct',
                         tileSize: '1x1',
                       })
                     }

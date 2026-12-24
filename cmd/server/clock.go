@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/boystyle2010/home-os/internal/auth"
 	"github.com/boystyle2010/home-os/internal/db"
 )
 
@@ -42,7 +43,7 @@ func registerClock(mux *http.ServeMux, protect protector, conn *sql.DB) {
 	}
 
 	mux.HandleFunc("GET /api/clock", protect(func(w http.ResponseWriter, r *http.Request) {
-		st, err := db.GetClock(conn)
+		st, err := db.GetClock(conn, auth.UserID(r))
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -60,7 +61,7 @@ func registerClock(mux *http.ServeMux, protect protector, conn *sql.DB) {
 			writeError(w, http.StatusBadRequest, "invalid json")
 			return
 		}
-		saved, err := db.SaveStopwatch(conn, s)
+		saved, err := db.SaveStopwatch(conn, auth.UserID(r), s)
 		if err != nil {
 			fail(w, err)
 			return
@@ -77,7 +78,7 @@ func registerClock(mux *http.ServeMux, protect protector, conn *sql.DB) {
 			writeError(w, http.StatusBadRequest, "invalid json")
 			return
 		}
-		if err := db.ReorderClock(conn, kind, ids); err != nil {
+		if err := db.ReorderClock(conn, auth.UserID(r), kind, ids); err != nil {
 			fail(w, err)
 			return
 		}
@@ -101,7 +102,7 @@ func registerClock(mux *http.ServeMux, protect protector, conn *sql.DB) {
 			if id == "path" {
 				id = r.PathValue("id")
 			}
-			saved, err := db.SaveClockItem(conn, kind, id, item)
+			saved, err := db.SaveClockItem(conn, auth.UserID(r), kind, id, item)
 			if err != nil {
 				fail(w, err)
 				return
@@ -120,7 +121,7 @@ func registerClock(mux *http.ServeMux, protect protector, conn *sql.DB) {
 		if !ok {
 			return
 		}
-		if err := db.DeleteClockItem(conn, kind, r.PathValue("id")); err != nil {
+		if err := db.DeleteClockItem(conn, auth.UserID(r), kind, r.PathValue("id")); err != nil {
 			fail(w, err)
 			return
 		}
@@ -151,12 +152,12 @@ func watchTimers(ctx context.Context, conn *sql.DB, alarm timerAlarm) {
 }
 
 func checkTimers(conn *sql.DB, alarm timerAlarm, fired map[string]int64, now int64) {
-	st, err := db.GetClock(conn)
+	timers, err := db.AllTimers(conn)
 	if err != nil {
 		return
 	}
 	live := map[string]bool{}
-	for _, t := range st.Timers {
+	for _, t := range timers {
 		live[t.ID] = true
 		if t.EndsAt <= 0 || t.EndsAt > now || fired[t.ID] == t.EndsAt {
 			continue

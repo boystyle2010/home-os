@@ -9,9 +9,12 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/boystyle2010/home-os/internal/safeurl"
 	"github.com/boystyle2010/home-os/internal/serverconf"
 	"github.com/boystyle2010/home-os/internal/system"
 )
+
+func init() { safeurl.AllowLoopbackForTest() }
 
 type harness struct {
 	m       *Monitor

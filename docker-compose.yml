@@ -26,6 +26,9 @@ services:
       # (http://<HOMEOS_LAN_IP>:<published-port>), so set it to your server's real IP.
       - HOMEOS_LAN_IP=192.168.1.10   # ← change to your home server's LAN IP
       - HOMEOS_DATA_DIR=/data
+      # Docker API through a proxy that refuses POST. The raw socket is not mounted here:
+      # :ro on docker.sock does not make the Docker API read-only.
+      - HOMEOS_DOCKER_SOCKET=tcp://docker-socket-proxy:2375
       # Cloudflare Access: opening Home OS through your Cloudflare domain skips the PIN,
       # but only with a token signed by this team. Leave empty to turn it off.
       - HOMEOS_CF_ACCESS_TEAM_DOMAIN=   # ← e.g. yourteam.cloudflareaccess.com (empty = off)
@@ -35,11 +38,11 @@ services:
     volumes:
       # SQLite database: pinned apps, settings, PIN.
       - /DATA/AppData/home-os/data:/data
-      # Read-only Docker socket for container discovery and live status.
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       # Optional: the host's /proc (read-only) so the Network widget shows the whole server's
       # traffic instead of only Home OS's own container network.
       # - /proc:/host/proc:ro
+    depends_on:
+      - docker-socket-proxy
     labels:
       # Keep Home OS itself out of its own "Discovered containers" list.
       homeos.hidden: "true"
@@ -65,6 +68,10 @@ services:
           description:
             en_us: Data directory inside the container (keep /data)
             vi_vn: Thư mục dữ liệu trong container (giữ nguyên /data)
+        - container: HOMEOS_DOCKER_SOCKET
+          description:
+            en_us: Docker API address. Default is the read-only socket proxy (tcp://docker-socket-proxy:2375)
+            vi_vn: Địa chỉ Docker API. Mặc định là proxy chỉ đọc (tcp://docker-socket-proxy:2375)
       ports:
         - container: "8085"
           description:
@@ -79,10 +86,25 @@ services:
           description:
             en_us: Home OS database (apps, settings, PIN)
             vi_vn: Cơ sở dữ liệu Home OS (app, cài đặt, mã PIN)
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:0.3.0
+    container_name: home-os-docker-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      POST: 0
+      PING: 1
+      VERSION: 1
+      INFO: 1
+      EVENTS: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    x-casaos:
+      volumes:
         - container: /var/run/docker.sock
           description:
-            en_us: Docker socket (read-only) for container discovery
-            vi_vn: Docker socket (chỉ đọc) để tự phát hiện container
+            en_us: Docker socket, used only by the proxy that refuses container changes (POST)
+            vi_vn: Docker socket, chỉ proxy này dùng; proxy từ chối thay đổi container (POST)
 
 x-casaos:
   architectures:

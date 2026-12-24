@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/boystyle2010/home-os/internal/auth"
 	"github.com/boystyle2010/home-os/internal/db"
 	"github.com/boystyle2010/home-os/internal/harelay"
 	"github.com/boystyle2010/home-os/internal/homeassistant"
@@ -57,8 +58,8 @@ func withHomeAssistant(apps []db.App, ha serverconf.HomeAssistant, save func(db.
 // registerHomeAssistant adds GET /api/homeassistant/check?url= (url empty = the saved address)
 // and GET /api/homeassistant/ticket (one-time ticket for the relay; back=1 adds the way back
 // to this Home OS page after a top-level visit through Cloudflare Access).
-func registerHomeAssistant(mux *http.ServeMux, protect protector, conf func() serverconf.HomeAssistant, relay *harelay.Relay, relayPort string) {
-	mux.HandleFunc("GET /api/homeassistant/ticket", protect(func(w http.ResponseWriter, r *http.Request) {
+func registerHomeAssistant(mux *http.ServeMux, admin protector, conf func() serverconf.HomeAssistant, relay *harelay.Relay, relayPort string) {
+	mux.HandleFunc("GET /api/homeassistant/ticket", admin(func(w http.ResponseWriter, r *http.Request) {
 		h := conf()
 		if !h.Enabled || !h.Relay() {
 			writeError(w, http.StatusConflict, "Home Assistant is not opened through Home OS")
@@ -74,28 +75,27 @@ func registerHomeAssistant(mux *http.ServeMux, protect protector, conf func() se
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, http.StatusOK, map[string]any{
-			"ticket": relay.SignTicket(back), "enter": harelay.PathPrefix + "enter", "port": relayPort,
+			"ticket": relay.SignTicket(auth.UserID(r), back), "enter": harelay.PathPrefix + "enter", "port": relayPort,
 		})
 	}))
-	// Remembered Home Assistant sign-ins (Settings → Home Assistant): list without tokens, forget.
-	mux.HandleFunc("GET /api/homeassistant/logins", protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/homeassistant/logins", admin(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		writeJSON(w, http.StatusOK, map[string]any{"logins": relay.Logins()})
+		writeJSON(w, http.StatusOK, map[string]any{"logins": relay.Logins(auth.UserID(r))})
 	}))
-	mux.HandleFunc("POST /api/homeassistant/logins/forget", protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/homeassistant/logins/forget", admin(func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Address string `json:"address"`
 		}
 		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in)
 		if in.Address == "" {
 			relay.ForgetLogins()
-		} else if !relay.ForgetLogin(in.Address) {
+		} else if !relay.ForgetLogin(auth.UserID(r), in.Address) {
 			writeError(w, http.StatusNotFound, "no sign-in remembered for this address")
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"logins": relay.Logins()})
+		writeJSON(w, http.StatusOK, map[string]any{"logins": relay.Logins(auth.UserID(r))})
 	}))
-	mux.HandleFunc("GET /api/homeassistant/check", protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/homeassistant/check", admin(func(w http.ResponseWriter, r *http.Request) {
 		target := strings.TrimSpace(r.URL.Query().Get("url"))
 		if target == "" {
 			target = conf().URL

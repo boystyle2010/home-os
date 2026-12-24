@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"log"
 	"net/http"
@@ -59,6 +61,9 @@ func main() {
 	var haRelay *harelay.Relay // set below; settings changes reach it at request time
 	if err != nil {
 		log.Fatalf("server config: %v", err)
+	}
+	if err := serverConf.UseBox(authMgr); err != nil {
+		log.Fatalf("server config secrets: %v", err)
 	}
 	// LAN IP: the value saved in Settings wins over HOMEOS_LAN_IP.
 	lanIPSource := func() (string, string) {
@@ -129,17 +134,18 @@ func main() {
 
 	// 1. Public Health & Auth Endpoints
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]any{
-			"status":          "ok",
-			"version":         config.Version,
-			"commit":          config.Commit,
-			"builtAt":         config.BuildDate,
-			"dockerAvailable": dockerClient.Available(),
-			"lanIp":           dockerClient.LanIP(),
-			"lanIpConfigured": os.Getenv("HOMEOS_LAN_IP") != "" || serverConf.Get().LanIP != "",
-			"lanIpSource":     func() string { _, src := lanIPSource(); return src }(),
-			"time":            time.Now().Format(time.RFC3339),
-		})
+		body := map[string]any{"status": "ok"}
+		if authMgr.Status(r).Authenticated {
+			body["version"] = config.Version
+			body["commit"] = config.Commit
+			body["builtAt"] = config.BuildDate
+			body["dockerAvailable"] = dockerClient.Available()
+			body["lanIp"] = dockerClient.LanIP()
+			body["lanIpConfigured"] = os.Getenv("HOMEOS_LAN_IP") != "" || serverConf.Get().LanIP != ""
+			body["lanIpSource"] = func() string { _, src := lanIPSource(); return src }()
+			body["time"] = time.Now().Format(time.RFC3339)
+		}
+		writeJSON(w, http.StatusOK, body)
 	})
 
 	// Accounts: sign in, first-account setup, PIN unlock, 2FA, SSO, user management.
@@ -200,6 +206,7 @@ func main() {
 			ClearUbuntuUpdateSSO  bool `json:"clearUbuntuUpdateSsoCode"`
 			ClearBackupManagerSSO bool `json:"clearBackupManagerSsoCode"`
 		}
+		r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid json")
 			return
@@ -235,6 +242,9 @@ func main() {
 			body.OmniDriveToken = ""
 		} else if body.OmniDriveToken == "" {
 			body.OmniDriveToken = serverConf.Get().OmniDriveToken
+		}
+		if body.Notify.DeviceKey == "" {
+			body.Notify.DeviceKey = serverConf.Get().Notify.DeviceKey
 		}
 		saved, err := serverConf.Save(body)
 		if err != nil {
@@ -405,11 +415,19 @@ func main() {
 		}
 		writeJSON(w, http.StatusOK, mon.History(time.Now().Add(-time.Duration(hours)*time.Hour).Unix()))
 	}))
-	mux.HandleFunc("POST /api/notify/test", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/notify/test", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
 		var n serverconf.Notify
+		r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
 		if err := json.NewDecoder(r.Body).Decode(&n); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid json")
 			return
+		}
+		saved := serverConf.Get().Notify
+		if n.DeviceKey == "" {
+			n.DeviceKey = saved.DeviceKey
+		}
+		if n.BarkServer == "" {
+			n.BarkServer = saved.BarkServer
 		}
 		if err := mon.SendTest(n); err != nil {
 			writeError(w, http.StatusBadGateway, err.Error())
@@ -417,7 +435,7 @@ func main() {
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"status": "sent"})
 	}))
-	mux.HandleFunc("POST /api/wol/{id}", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/wol/{id}", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
 		for _, d := range serverConf.Get().WakeDevices {
 			if d.ID == r.PathValue("id") {
 				if err := wol.Wake(d.MAC, d.Broadcast); err != nil {
@@ -440,8 +458,9 @@ func main() {
 		writeJSON(w, http.StatusOK, apps)
 	}))
 
-	mux.HandleFunc("POST /api/apps", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/apps", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
 		var app db.App
+		r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
 		if err := json.NewDecoder(r.Body).Decode(&app); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid json payload")
 			return
@@ -457,10 +476,11 @@ func main() {
 		writeJSON(w, http.StatusCreated, app)
 	}))
 
-	mux.HandleFunc("PUT /api/apps/reorder", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("PUT /api/apps/reorder", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
 		var payload struct {
 			IDs []string `json:"ids"`
 		}
+		r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
 		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid json payload")
 			return
@@ -501,8 +521,9 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	}))
 
-	mux.HandleFunc("PUT /api/apps/{id}", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("PUT /api/apps/{id}", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
 		var app db.App
+		r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
 		if err := json.NewDecoder(r.Body).Decode(&app); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid json payload")
 			return
@@ -522,7 +543,7 @@ func main() {
 		writeJSON(w, http.StatusOK, app)
 	}))
 
-	mux.HandleFunc("DELETE /api/apps/{id}", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("DELETE /api/apps/{id}", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
 		if err := db.DeleteApp(database, r.PathValue("id")); err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -531,7 +552,7 @@ func main() {
 	}))
 
 	// 3a. AppManager Pro (core app): update badges, updates widget, container actions.
-	registerAppManager(mux, authMgr.Protect, amClient, func(ctx context.Context) string {
+	registerAppManager(mux, authMgr.Protect, authMgr.Admin, amClient, func(ctx context.Context) string {
 		if u := serverConf.Get().AppManagerURL; u != "" {
 			return u
 		}
@@ -546,7 +567,7 @@ func main() {
 
 	// Opens AppManager (core app) through the proxy, signed in with a one-time ticket when
 	// the AppManager link code is set; the ticket only ever goes to the core AppManager app.
-	mux.HandleFunc("GET /api/appmanager/sso", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/appmanager/sso", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
 		id := r.URL.Query().Get("app")
 		apps, _ := buildApps(r.Context())
 		found := false
@@ -574,7 +595,7 @@ func main() {
 	// Opens OmniDrive Pro (core Files app) through the proxy, signed in with a one-time ticket
 	// when the OmniDrive sign-in code is set (same ticket format as AppManager); the ticket only
 	// ever goes to the core Files app.
-	mux.HandleFunc("GET /api/omnidrive/sso", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/omnidrive/sso", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
 		id := r.URL.Query().Get("app")
 		apps, _ := buildApps(r.Context())
 		found := false
@@ -603,7 +624,7 @@ func main() {
 	// signed in with a one-time ticket when the app's sign-in code is set (same ticket format as
 	// AppManager); a ticket only ever goes to the core app it was made for.
 	coreSSO := func(core, missing string, code func() string) http.HandlerFunc {
-		return authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		return authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
 			id := r.URL.Query().Get("app")
 			apps, _ := buildApps(r.Context())
 			found := false
@@ -652,18 +673,20 @@ func main() {
 		Save: func(v string) error { return db.SetKV(database, "ha_relay_logins", v) },
 		Key:  harelay.LoadKeyFile(filepath.Join(cfg.DataDir, "ha-relay.key")),
 	})
+	haRelay.SetUserCheck(authMgr.UserActive)
+	haRelay.AdoptLegacy(authMgr.FirstAdminID())
 	haPort := ""
 	if p := strings.TrimSpace(cfg.HAPort); p != "" && p != "0" && p != "off" {
 		haPort = p
 		go func() {
-			relaySrv := &http.Server{Addr: ":" + p, Handler: haRelay, ReadHeaderTimeout: 10 * time.Second}
+			relaySrv := &http.Server{Addr: ":" + p, Handler: haRelay, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 			log.Printf("Home Assistant relay listening on :%s", p)
 			if err := relaySrv.ListenAndServe(); err != nil {
 				log.Printf("Home Assistant relay: %v", err)
 			}
 		}()
 	}
-	registerHomeAssistant(mux, authMgr.Protect, func() serverconf.HomeAssistant { return serverConf.Get().HomeAssistant }, haRelay, haPort)
+	registerHomeAssistant(mux, authMgr.Admin, func() serverconf.HomeAssistant { return serverConf.Get().HomeAssistant }, haRelay, haPort)
 	odBase := func(ctx context.Context) string {
 		if u := serverConf.Get().OmniDriveURL; u != "" {
 			return u
@@ -684,12 +707,13 @@ func main() {
 			if err != nil {
 				return nil, err
 			}
+			attachAuthKey(cfg.DataDir, p)
 			return json.Marshal(p)
 		},
 		loadLast: func() string { v, _ := db.GetKV(database, "omnidrive_backup_last"); return v },
 		saveLast: func(v string) { _ = db.SetKV(database, "omnidrive_backup_last", v) },
 	}
-	registerOmniDriveFiles(mux, authMgr.Protect, odClient, odBase, func() string { return serverConf.Get().OmniDriveToken }, iconStore, odBackup)
+	registerOmniDriveFiles(mux, authMgr.Protect, authMgr.Admin, odClient, odBase, func() string { return serverConf.Get().OmniDriveToken }, iconStore, odBackup)
 	go odBackup.schedule(context.Background())
 
 	// 3c. Weather (Open-Meteo through the server, cached) for the widgets and the Weather app.
@@ -752,7 +776,7 @@ func main() {
 
 	// 4. UI Settings
 	mux.HandleFunc("GET /api/settings", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
-		raw, err := db.GetSettingsJSON(database)
+		raw, err := db.GetSettingsJSON(database, auth.UserID(r))
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -764,13 +788,20 @@ func main() {
 
 	mux.HandleFunc("PUT /api/settings", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		var raw json.RawMessage
+		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 		if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid settings json")
 			return
 		}
-		if err := db.SaveSettingsJSON(database, string(raw)); err != nil {
+		uid := auth.UserID(r)
+		if err := db.SaveSettingsJSON(database, uid, string(raw)); err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
+		}
+		// The lock screen reads the household copy (user 0). Only an administrator
+		// updates that copy; a family account keeps its own settings.
+		if auth.IsAdmin(r) {
+			_ = db.SaveSettingsJSON(database, 0, string(raw))
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
@@ -784,12 +815,14 @@ func main() {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		attachAuthKey(cfg.DataDir, payload)
 		w.Header().Set("Content-Disposition", `attachment; filename="home-os-backup.json"`)
 		writeJSON(w, http.StatusOK, payload)
 	}))
 
 	mux.HandleFunc("POST /api/backup/import", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
 		var payload db.BackupPayload
+		r.Body = http.MaxBytesReader(w, r.Body, 32<<20)
 		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid backup json")
 			return
@@ -798,11 +831,18 @@ func main() {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		if id := authMgr.FirstAdminID(); id > 0 {
+			_ = db.ClaimSharedRows(database, id)
+		}
+		if err := restoreAuthKey(cfg.DataDir, payload.AuthKey, authMgr, serverConf); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		writeJSON(w, http.StatusOK, map[string]string{"status": "restored"})
 	}))
 
 	// 6. Docker Auto-Discovery
-	mux.HandleFunc("GET /api/docker/discovered", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/docker/discovered", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
 		containers, err := dockerClient.ListContainers(r.Context())
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
@@ -859,7 +899,7 @@ func main() {
 	mux.HandleFunc("GET /api/icons/file/{name}", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		iconStore.ServeFile(w, r, r.PathValue("name"))
 	}))
-	mux.HandleFunc("POST /api/icons/upload", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/icons/upload", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
 		ref, err := iconStore.SaveUpload(r.Body)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
@@ -867,7 +907,7 @@ func main() {
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"icon": ref})
 	}))
-	mux.HandleFunc("POST /api/wallpaper", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/wallpaper", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
 		ref, err := iconStore.SaveWallpaper(r.Body)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
@@ -875,10 +915,11 @@ func main() {
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"image": ref})
 	}))
-	mux.HandleFunc("POST /api/icons/favicon", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/icons/favicon", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			URL string `json:"url"`
 		}
+		r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid json")
 			return
@@ -941,14 +982,63 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           rootHandler,
+		Handler:           withSecurityHeaders(rootHandler),
 		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
 	}
 
 	log.Printf("Home OS %s listening on :%s", config.Version, cfg.Port)
 	if err := srv.ListenAndServe(); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
+}
+
+const securityCSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
+	"img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.github.com https://api.rainviewer.com; " +
+	"frame-src 'self' http: https:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
+
+// withSecurityHeaders sets the browser headers on Home OS itself. Proxied apps
+// (including requests that escaped /proxy/{id}/) are left alone: their pages
+// load their own scripts, and a CSP here would break them.
+func withSecurityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/proxy/") && proxy.AppIDFromReferer(r) == "" {
+			h := w.Header()
+			h.Set("X-Content-Type-Options", "nosniff")
+			h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+			h.Set("X-Frame-Options", "SAMEORIGIN")
+			h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+			h.Set("Content-Security-Policy", securityCSP)
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func attachAuthKey(dataDir string, p *db.BackupPayload) {
+	b, err := os.ReadFile(filepath.Join(dataDir, "auth.key"))
+	if err != nil || len(b) != 32 {
+		return
+	}
+	p.AuthKey = base64.StdEncoding.EncodeToString(b)
+}
+
+func restoreAuthKey(dataDir, raw string, mgr *auth.Manager, conf *serverconf.Store) error {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	b, err := base64.StdEncoding.DecodeString(raw)
+	if err != nil || len(b) != 32 {
+		return fmt.Errorf("backup auth key is invalid")
+	}
+	path := filepath.Join(dataDir, "auth.key")
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		return err
+	}
+	if err := mgr.ReloadKey(dataDir); err != nil {
+		return err
+	}
+	return conf.UseBox(mgr)
 }
 
 func writeJSON(w http.ResponseWriter, status int, data any) {

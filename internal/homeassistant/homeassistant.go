@@ -11,7 +11,6 @@ package homeassistant
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -19,6 +18,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/boystyle2010/home-os/internal/safeurl"
 )
 
 // Result of a check, sent to the browser.
@@ -37,17 +38,7 @@ type Result struct {
 	CheckedAt    int64  `json:"checkedAt"`
 }
 
-var client = &http.Client{
-	Timeout: 8 * time.Second,
-	// Home servers often use self-signed certificates; the check only reads headers.
-	Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, Proxy: http.ProxyFromEnvironment},
-	CheckRedirect: func(req *http.Request, via []*http.Request) error {
-		if len(via) >= 3 {
-			return http.ErrUseLastResponse
-		}
-		return nil
-	},
-}
+var client = safeurl.NewClient(8 * time.Second)
 
 // ValidURL reports whether raw is an http(s) address with a host.
 func ValidURL(raw string) bool {
@@ -61,6 +52,10 @@ func Check(ctx context.Context, base string) Result {
 	res := Result{URL: base, CheckedAt: time.Now().UnixMilli()}
 	if !ValidURL(base) {
 		res.Error = "the address must start with http:// or https://"
+		return res
+	}
+	if err := safeurl.Validate(ctx, base); err != nil {
+		res.Error = safeurl.Message(err)
 		return res
 	}
 	get := func(path string) (*http.Response, []byte, error) {

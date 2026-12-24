@@ -94,7 +94,7 @@ func TestTicketSessionAndProxy(t *testing.T) {
 	r, srv := newRelay(t, ha.URL)
 	defer srv.Close()
 
-	resp := enter(t, srv, r.SignTicket(""))
+	resp := enter(t, srv, r.SignTicket(1, ""))
 	if resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != "/" {
 		t.Fatalf("enter: %d %s", resp.StatusCode, resp.Header.Get("Location"))
 	}
@@ -162,7 +162,7 @@ func TestTicketRules(t *testing.T) {
 	r, srv := newRelay(t, ha.URL)
 	defer srv.Close()
 
-	tok := r.SignTicket("https://home.example.com/?open=hos-homeassistant")
+	tok := r.SignTicket(1, "https://home.example.com/?open=hos-homeassistant")
 	if resp := enter(t, srv, tok); resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != "https://home.example.com/?open=hos-homeassistant" {
 		t.Fatalf("back: %d %s", resp.StatusCode, resp.Header.Get("Location"))
 	}
@@ -170,19 +170,19 @@ func TestTicketRules(t *testing.T) {
 		t.Fatalf("reused ticket: %d", resp.StatusCode)
 	}
 	// tampered payload
-	parts := strings.Split(r.SignTicket(""), ".")
+	parts := strings.Split(r.SignTicket(1, ""), ".")
 	if resp := enter(t, srv, parts[0]+"."+parts[1]+"x."+parts[2]); resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("tampered: %d", resp.StatusCode)
 	}
 	// other secret
 	other := New([]byte("another"), r.conf)
-	if resp := enter(t, srv, other.SignTicket("")); resp.StatusCode != http.StatusForbidden {
+	if resp := enter(t, srv, other.SignTicket(1, "")); resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("foreign ticket: %d", resp.StatusCode)
 	}
 	// expired
 	old := r.now
 	r.now = func() time.Time { return old().Add(-2 * time.Minute) }
-	stale := r.SignTicket("")
+	stale := r.SignTicket(1, "")
 	r.now = old
 	if resp := enter(t, srv, stale); resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("expired: %d", resp.StatusCode)

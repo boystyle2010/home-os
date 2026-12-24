@@ -3,6 +3,7 @@ package auth
 import (
 	"net"
 	"net/http"
+	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -128,7 +129,42 @@ func clientIP(r *http.Request) string {
 	if err != nil {
 		host = r.RemoteAddr
 	}
+	// Behind Cloudflare Tunnel every household member shares the connector's
+	// address, so one person guessing passwords locked everyone. Trust
+	// CF-Connecting-IP only when the TCP peer is the local connector
+	// (loopback or a Docker bridge), not a device on the home LAN.
+	if cf := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); cf != "" && trustedProxyPeer(host) {
+		if ip := net.ParseIP(cf); ip != nil {
+			return "ip:" + ip.String()
+		}
+	}
 	return "ip:" + host
+}
+
+func trustedProxyPeer(host string) bool {
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return false
+	}
+	if ip.IsLoopback() {
+		return true
+	}
+	if _, docker, err := net.ParseCIDR("172.16.0.0/12"); err == nil && docker.Contains(ip) {
+		return true
+	}
+	for _, item := range strings.Split(os.Getenv("HOMEOS_TRUSTED_PROXIES"), ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		if _, n, err := net.ParseCIDR(item); err == nil && n.Contains(ip) {
+			return true
+		}
+		if one := net.ParseIP(item); one != nil && one.Equal(ip) {
+			return true
+		}
+	}
+	return false
 }
 
 func userKey(name string) string { return "user:" + strings.ToLower(strings.TrimSpace(name)) }

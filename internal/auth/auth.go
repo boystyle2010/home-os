@@ -92,6 +92,9 @@ func NewManager(conn *sql.DB, cf *CFAccess, dataDir string) (*Manager, error) {
 	}
 	m := &Manager{conn: conn, secret: secretBytes, cf: cf, st: st, seal: seal, lim: newLimiter()}
 	m.oidc = newOIDCManager(m)
+	if id := m.FirstAdminID(); id > 0 {
+		_ = db.ClaimSharedRows(conn, id)
+	}
 	return m, nil
 }
 
@@ -191,6 +194,50 @@ func (m *Manager) Protect(next http.HandlerFunc) http.HandlerFunc {
 		m.st.touchSession(sess.ID)
 		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, identity{user: u, sess: sess})))
 	}
+}
+
+// UserID is the signed-in account, or 0. Only meaningful inside Protect / Admin.
+func UserID(r *http.Request) int64 {
+	if u := identityFrom(r).user; u != nil {
+		return u.ID
+	}
+	return 0
+}
+
+// IsAdmin reports whether the signed-in account is an administrator.
+func IsAdmin(r *http.Request) bool {
+	u := identityFrom(r).user
+	return u != nil && u.Role == RoleAdmin
+}
+
+// FirstAdminID is the oldest enabled administrator, or 0 when there is none.
+func (m *Manager) FirstAdminID() int64 {
+	var id int64
+	_ = m.conn.QueryRow(`SELECT id FROM users WHERE role = ? AND disabled = 0 ORDER BY id LIMIT 1`, RoleAdmin).Scan(&id)
+	return id
+}
+
+// UserActive reports whether the account exists and is not disabled.
+func (m *Manager) UserActive(id int64) bool {
+	if id <= 0 {
+		return false
+	}
+	u, err := m.st.userByID(id)
+	return err == nil && u != nil && !u.Disabled
+}
+
+// Seal encrypts a secret with auth.key. Open reverses it.
+func (m *Manager) Seal(plain string) (string, error)  { return m.seal.seal(plain) }
+func (m *Manager) Open(sealed string) (string, error) { return m.seal.open(sealed) }
+
+// ReloadKey reads auth.key again (after a backup restore replaced the file).
+func (m *Manager) ReloadKey(dataDir string) error {
+	seal, err := newSealer(dataDir)
+	if err != nil {
+		return err
+	}
+	m.seal = seal
+	return nil
 }
 
 // Admin is Protect for administrator-only endpoints.

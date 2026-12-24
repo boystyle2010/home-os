@@ -103,6 +103,7 @@ type Store struct {
 	conn *sql.DB
 	mu   sync.RWMutex
 	cfg  Config
+	box  Box
 }
 
 func Load(conn *sql.DB) (*Store, error) {
@@ -138,21 +139,17 @@ func (s *Store) Get() Config {
 	return c
 }
 
-// Save validates, normalises and persists a full config.
+// Save validates, normalises and persists a full config. Secrets are sealed
+// in the database; Get still returns them in plaintext.
 func (s *Store) Save(c Config) (Config, error) {
 	if err := Normalize(&c); err != nil {
 		return Config{}, err
 	}
-	raw, err := json.Marshal(c)
-	if err != nil {
-		return Config{}, err
-	}
-	if err := db.SetKV(s.conn, kvKey, string(raw)); err != nil {
-		return Config{}, err
-	}
 	s.mu.Lock()
-	s.cfg = c
-	s.mu.Unlock()
+	defer s.mu.Unlock()
+	if err := s.persistLocked(c); err != nil {
+		return Config{}, err
+	}
 	return c, nil
 }
 
@@ -296,5 +293,9 @@ func (c Config) Public() map[string]any {
 	out["ubuntuUpdateSsoCodeSet"] = c.UbuntuUpdateSSOCode != ""
 	delete(out, "backupManagerSsoCode")
 	out["backupManagerSsoCodeSet"] = c.BackupManagerSSOCode != ""
+	if n, ok := out["notify"].(map[string]any); ok {
+		delete(n, "deviceKey")
+		n["deviceKeySet"] = c.Notify.DeviceKey != ""
+	}
 	return out
 }

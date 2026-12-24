@@ -114,33 +114,133 @@ func (r *Relay) SetLoginStore(s *LoginStore) {
 	r.mu.Unlock()
 }
 
-func (r *Relay) logins() (*LoginStore, map[string]savedLogin) {
+func (r *Relay) loginStore() *LoginStore {
 	r.mu.Lock()
 	s := r.store
 	r.mu.Unlock()
+	return s
+}
+
+// loadAll returns the remembered sign-ins, keyed by Home OS user id, then by
+// the address the page was opened on. A flat map from older versions is user "0"
+// until AdoptLegacy moves it to the first administrator. nil when remembering is off.
+func (r *Relay) loadAll() (*LoginStore, map[string]map[string]savedLogin) {
+	s := r.loginStore()
 	if s == nil || !r.conf().Remember {
 		return nil, nil
 	}
-	m := map[string]savedLogin{}
-	if raw := s.open(s.Load()); raw != "" {
-		_ = json.Unmarshal([]byte(raw), &m)
-	}
-	return s, m
+	return s, parseLogins(s.open(s.Load()))
 }
 
-func (r *Relay) updateLogins(fn func(map[string]savedLogin) bool) {
-	r.loginMu.Lock()
-	defer r.loginMu.Unlock()
-	s, m := r.logins()
-	if s == nil || !fn(m) {
+func parseLogins(raw string) map[string]map[string]savedLogin {
+	out := map[string]map[string]savedLogin{}
+	if strings.TrimSpace(raw) == "" {
+		return out
+	}
+	var probe map[string]json.RawMessage
+	if json.Unmarshal([]byte(raw), &probe) != nil {
+		return out
+	}
+	legacy := map[string]savedLogin{}
+	for k, v := range probe {
+		var one savedLogin
+		if json.Unmarshal(v, &one) == nil && one.RefreshToken != "" {
+			legacy[k] = one
+			continue
+		}
+		var inner map[string]savedLogin
+		if json.Unmarshal(v, &inner) != nil {
+			continue
+		}
+		cleaned := map[string]savedLogin{}
+		for ak, av := range inner {
+			if av.RefreshToken != "" {
+				cleaned[ak] = av
+			}
+		}
+		if len(cleaned) > 0 {
+			out[k] = cleaned
+		}
+	}
+	if len(legacy) > 0 {
+		if out["0"] == nil {
+			out["0"] = map[string]savedLogin{}
+		}
+		for k, v := range legacy {
+			out["0"][k] = v
+		}
+	}
+	return out
+}
+
+func (r *Relay) saveAll(s *LoginStore, db map[string]map[string]savedLogin) {
+	if len(db) == 0 {
+		_ = s.Save("")
 		return
 	}
-	plain := ""
-	if len(m) > 0 {
-		b, _ := json.Marshal(m)
-		plain = string(b)
+	b, _ := json.Marshal(db)
+	_ = s.Save(s.seal(string(b)))
+}
+
+func (r *Relay) bucket(userID int64) (*LoginStore, map[string]savedLogin) {
+	s, db := r.loadAll()
+	if s == nil {
+		return nil, nil
 	}
-	_ = s.Save(s.seal(plain))
+	return s, db[strconv.FormatInt(userID, 10)]
+}
+
+func (r *Relay) updateLogins(userID int64, fn func(map[string]savedLogin) bool) {
+	r.loginMu.Lock()
+	defer r.loginMu.Unlock()
+	s, db := r.loadAll()
+	if s == nil {
+		return
+	}
+	key := strconv.FormatInt(userID, 10)
+	m := db[key]
+	if m == nil {
+		m = map[string]savedLogin{}
+	}
+	if !fn(m) {
+		return
+	}
+	if len(m) == 0 {
+		delete(db, key)
+	} else {
+		db[key] = m
+	}
+	r.saveAll(s, db)
+}
+
+// AdoptLegacy gives sign-ins saved before they were bound to an account (user 0)
+// to the first administrator.
+func (r *Relay) AdoptLegacy(adminID int64) {
+	if adminID <= 0 {
+		return
+	}
+	r.loginMu.Lock()
+	defer r.loginMu.Unlock()
+	s := r.loginStore()
+	if s == nil {
+		return
+	}
+	db := parseLogins(s.open(s.Load()))
+	src := db["0"]
+	if len(src) == 0 {
+		return
+	}
+	key := strconv.FormatInt(adminID, 10)
+	if db[key] == nil {
+		db[key] = map[string]savedLogin{}
+	}
+	for k, v := range src {
+		if _, exists := db[key][k]; !exists {
+			db[key][k] = v
+		}
+	}
+	delete(db, "0")
+	r.saveAll(s, db)
 }
 
 // ForgetLogins drops every remembered Home Assistant sign-in.
@@ -148,18 +248,16 @@ func (r *Relay) updateLogins(fn func(map[string]savedLogin) bool) {
 func (r *Relay) ForgetLogins() {
 	r.loginMu.Lock()
 	defer r.loginMu.Unlock()
-	r.mu.Lock()
-	s := r.store
-	r.mu.Unlock()
+	s := r.loginStore()
 	if s != nil && s.Load() != "" {
 		_ = s.Save("")
 	}
 }
 
-// ForgetLogin drops the sign-in remembered for one address; false when there was none.
-func (r *Relay) ForgetLogin(address string) bool {
+// ForgetLogin drops one account's sign-in for one address; false when there was none.
+func (r *Relay) ForgetLogin(userID int64, address string) bool {
 	found := false
-	r.updateLogins(func(m map[string]savedLogin) bool {
+	r.updateLogins(userID, func(m map[string]savedLogin) bool {
 		if _, ok := m[address]; ok {
 			delete(m, address)
 			found = true
@@ -169,9 +267,9 @@ func (r *Relay) ForgetLogin(address string) bool {
 	return found
 }
 
-// Logins lists the remembered sign-ins (address = Home Assistant client_id), newest first.
-func (r *Relay) Logins() []LoginInfo {
-	_, m := r.logins()
+// Logins lists one account's remembered sign-ins (address = Home Assistant client_id), newest first.
+func (r *Relay) Logins(userID int64) []LoginInfo {
+	_, m := r.bucket(userID)
 	out := make([]LoginInfo, 0, len(m))
 	for k, v := range m {
 		out = append(out, LoginInfo{Address: k, Saved: v.Saved})
@@ -180,15 +278,16 @@ func (r *Relay) Logins() []LoginInfo {
 	return out
 }
 
-// HasLogin tells whether a Home Assistant sign-in is remembered.
-func (r *Relay) HasLogin() bool {
-	_, m := r.logins()
+// HasLogin tells whether this account has a remembered Home Assistant sign-in.
+func (r *Relay) HasLogin(userID int64) bool {
+	_, m := r.bucket(userID)
 	return len(m) > 0
 }
 
 // tokenRequest is what the relay needs from a POST /auth/token form.
 type tokenRequest struct {
 	grant, clientID, action, token, refresh string
+	userID                                  int64
 }
 
 // readTokenRequest reads the form of POST /auth/token and puts the body back.
@@ -225,7 +324,7 @@ func (r *Relay) afterToken(tr *tokenRequest, resp *http.Response) {
 	switch {
 	case tr.action == "revoke" && tr.token != "":
 		// Signed out in Home Assistant.
-		r.updateLogins(func(m map[string]savedLogin) bool {
+		r.updateLogins(tr.userID, func(m map[string]savedLogin) bool {
 			changed := false
 			for k, v := range m {
 				if v.RefreshToken == tr.token {
@@ -246,14 +345,14 @@ func (r *Relay) afterToken(tr *tokenRequest, resp *http.Response) {
 		if json.Unmarshal(body, &tok) != nil || tok.RefreshToken == "" {
 			return
 		}
-		r.updateLogins(func(m map[string]savedLogin) bool {
+		r.updateLogins(tr.userID, func(m map[string]savedLogin) bool {
 			m[tr.clientID] = savedLogin{RefreshToken: tok.RefreshToken, Saved: r.now().Unix()}
 			return true
 		})
 	case tr.grant == "refresh_token" && tr.refresh != "" && resp.StatusCode >= 400 && resp.StatusCode < 500:
 		// Home Assistant refused a refresh token (revoked / expired): forget the one
 		// remembered for this address so the page shows Home Assistant's sign-in.
-		r.updateLogins(func(m map[string]savedLogin) bool {
+		r.updateLogins(tr.userID, func(m map[string]savedLogin) bool {
 			if v, ok := m[tr.clientID]; !ok || v.RefreshToken != tr.refresh {
 				return false
 			}
@@ -322,7 +421,8 @@ func (r *Relay) injectRestore(req *http.Request, resp *http.Response) {
 		return
 	}
 	theme := themeOf(req)
-	if theme == "" && !r.HasLogin() {
+	uid, hasSession := r.sessionUser(req)
+	if theme == "" && (!hasSession || !r.HasLogin(uid)) {
 		return
 	}
 	body, err := readBody(resp)
@@ -351,8 +451,8 @@ func (r *Relay) restoreScript(w http.ResponseWriter, req *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	tokens := map[string]string{}
-	if r.sessionOK(req) {
-		_, m := r.logins()
+	if uid, ok := r.sessionUser(req); ok {
+		_, m := r.bucket(uid)
 		for k, v := range m {
 			tokens[k] = v.RefreshToken
 		}

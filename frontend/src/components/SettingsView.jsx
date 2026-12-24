@@ -963,7 +963,7 @@ export default function SettingsView({
                 <p className={`text-[13px] px-1 ${muted}`}>{t.motionHelp}</p>
                 <span className={`block text-[13px] px-1 pt-2 ${muted}`}>{t.defaultOpenModeLabel}</span>
                 <Segmented
-                  value={draft.defaultOpenMode || 'proxy'}
+                  value={draft.defaultOpenMode || 'direct'}
                   onChange={(v) => update({ defaultOpenMode: v })}
                   options={[
                     { id: 'proxy', label: t.openInside },

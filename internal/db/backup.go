@@ -15,10 +15,13 @@ type BackupPayload struct {
 	Notes      []Note          `json:"notes,omitempty"`
 	Cities     []ClockCity     `json:"worldClocks,omitempty"`
 	Countdowns []Countdown     `json:"countdowns,omitempty"`
+	// AuthKey is the raw auth.key (base64). A database restore without it
+	// cannot decrypt TOTP secrets. The file is an administrator backup.
+	AuthKey string `json:"authKey,omitempty"`
 }
 
 func ExportBackup(conn *sql.DB, version string) (*BackupPayload, error) {
-	settingsRaw, err := GetSettingsJSON(conn)
+	settingsRaw, err := GetSettingsJSON(conn, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -26,15 +29,15 @@ func ExportBackup(conn *sql.DB, version string) (*BackupPayload, error) {
 	if err != nil {
 		return nil, err
 	}
-	events, err := ListEvents(conn)
+	events, err := ListAllEvents(conn)
 	if err != nil {
 		return nil, err
 	}
-	notes, err := ListNotes(conn)
+	notes, err := ListAllNotes(conn)
 	if err != nil {
 		return nil, err
 	}
-	clock, err := GetClock(conn)
+	cities, countdowns, err := ExportClock(conn)
 	if err != nil {
 		return nil, err
 	}
@@ -45,8 +48,8 @@ func ExportBackup(conn *sql.DB, version string) (*BackupPayload, error) {
 		Apps:       apps,
 		Events:     events,
 		Notes:      notes,
-		Cities:     clock.Cities,
-		Countdowns: clock.Countdowns,
+		Cities:     cities,
+		Countdowns: countdowns,
 	}, nil
 }
 

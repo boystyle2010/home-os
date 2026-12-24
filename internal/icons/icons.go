@@ -13,7 +13,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -28,6 +27,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/boystyle2010/home-os/internal/safeurl"
 )
 
 const (
@@ -68,15 +69,9 @@ func NewStore(dataDir, cdn string) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{
-		dir: dir,
-		cdn: strings.TrimSuffix(cdn, "/"),
-		client: &http.Client{
-			Timeout: fetchTimeout,
-			Transport: &http.Transport{
-				Proxy:           http.ProxyFromEnvironment,
-				TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, // self-signed LAN apps (favicons)
-			},
-		},
+		dir:    dir,
+		cdn:    strings.TrimSuffix(cdn, "/"),
+		client: safeurl.NewClient(fetchTimeout),
 	}
 	s.loadCatalogFromDisk()
 	return s, nil
@@ -293,6 +288,9 @@ func (s *Store) FetchFavicon(ctx context.Context, appURL string) (string, error)
 	if err != nil || (base.Scheme != "http" && base.Scheme != "https") || base.Host == "" {
 		return "", errors.New("the app has no valid http(s) address")
 	}
+	if err := safeurl.Validate(ctx, base.String()); err != nil {
+		return "", errors.New(safeurl.Message(err))
+	}
 	candidates := []string{}
 	if html, ctype, err := s.get(ctx, base.String(), 2<<20); err == nil && strings.Contains(ctype, "html") {
 		candidates = append(candidates, iconLinks(base, string(html))...)
@@ -302,6 +300,9 @@ func (s *Store) FetchFavicon(ctx context.Context, appURL string) (string, error)
 		base.ResolveReference(&url.URL{Path: "/favicon.ico"}).String(),
 	)
 	for _, c := range candidates {
+		if safeurl.Validate(ctx, c) != nil {
+			continue
+		}
 		data, _, err := s.get(ctx, c, maxIconBytes)
 		if err != nil {
 			continue

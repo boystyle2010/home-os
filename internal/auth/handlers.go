@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -122,15 +123,17 @@ func (m *Manager) handleSetup(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid_request")
 		return
 	}
-	if n, _ := m.st.countUsers(); n > 0 {
-		fail(w, http.StatusConflict, "already_set_up")
-		return
-	}
+	// One setup at a time, for every address. Counting users before the lock
+	// let two requests both see an empty database and both become admin.
 	ip := clientIP(r)
-	wait, release := m.lim.Hold(ip)
+	wait, release := m.lim.Hold("setup", ip)
 	defer release()
 	if wait > 0 {
 		tooMany(w, wait)
+		return
+	}
+	if n, _ := m.st.countUsers(); n > 0 {
+		fail(w, http.StatusConflict, "already_set_up")
 		return
 	}
 	legacy := m.legacyPinHash() != ""
@@ -166,6 +169,7 @@ func (m *Manager) handleSetup(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "server_error")
 		return
 	}
+	_ = db.ClaimSharedRows(m.conn, u.ID)
 	// The old PIN becomes the administrator's quick-unlock PIN, now hashed with PBKDF2.
 	if legacy {
 		if h, err := hashSecret(body.Pin); err == nil {
@@ -289,6 +293,12 @@ func (m *Manager) handlePin(w http.ResponseWriter, r *http.Request) {
 	}
 	if !checkSecret(u.pinHash, body.Pin) {
 		n, err := m.st.pinFailures(sess.ID)
+		if errors.Is(err, sql.ErrNoRows) {
+			// This attempt was queued behind the one that deleted the session.
+			m.clearCookies(w, r)
+			fail(w, http.StatusUnauthorized, "pin_locked_out")
+			return
+		}
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "server_error")
 			return
@@ -518,9 +528,22 @@ func (m *Manager) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 	if u == nil || !m.confirmPassword(w, r, u, body.Password) {
 		return
 	}
-	if u.TOTPEnabled && !m.checkSecondFactor(u, body.Code) {
-		fail(w, http.StatusUnauthorized, "invalid_otp")
-		return
+	if u.TOTPEnabled {
+		// The password check released its own lock. Guessing the OTP (or a
+		// backup code) to turn 2FA off has to be limited too.
+		key := "totp:" + strconv.FormatInt(u.ID, 10)
+		wait, release := m.lim.Hold(key)
+		defer release()
+		if wait > 0 {
+			tooMany(w, wait)
+			return
+		}
+		if !m.checkSecondFactor(u, body.Code) {
+			m.lim.fail(key)
+			fail(w, http.StatusUnauthorized, "invalid_otp")
+			return
+		}
+		m.lim.reset(key)
 	}
 	for col, v := range map[string]any{"totp_secret": "", "totp_pending": "", "totp_enabled": 0, "totp_last": 0, "backup_codes": ""} {
 		_ = m.st.set(u.ID, col, v)

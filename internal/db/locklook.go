@@ -22,7 +22,7 @@ var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{3,8}$`)
 // GetLockLook reads LockLook from the stored UI settings. Unknown or malformed
 // values are dropped, so the endpoint never echoes arbitrary settings content.
 func GetLockLook(conn *sql.DB) LockLook {
-	raw, err := GetSettingsJSON(conn)
+	raw, err := GetSettingsJSON(conn, 0)
 	if err != nil {
 		return LockLook{}
 	}

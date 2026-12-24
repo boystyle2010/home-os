@@ -16,14 +16,14 @@ func TestCoreOf(t *testing.T) {
 	}{
 		{docker.ContainerInfo{RawName: "appmanager-pro", Image: "ghcr.io/boystyle2010/appmanager-pro:latest"}, "apps"},
 		{docker.ContainerInfo{RawName: "omnidrive-pro", Image: "ghcr.io/boystyle2010/omnidrive-pro-docker:latest"}, "files"},
-		{docker.ContainerInfo{RawName: "drive", Image: "x/y", Labels: map[string]string{"homeos.core": "files"}}, "files"},
-		{docker.ContainerInfo{RawName: "omnidrive-pro", Image: "x", Labels: map[string]string{"homeos.core": "no"}}, ""},
+		{docker.ContainerInfo{RawName: "drive", Image: "x/y", Labels: map[string]string{"homeos.core": "files"}}, ""},
+		{docker.ContainerInfo{RawName: "omnidrive-pro", Image: "x", Labels: map[string]string{"homeos.core": "no"}}, "files"},
 		{docker.ContainerInfo{RawName: "nginx", Image: "nginx"}, ""},
 		{docker.ContainerInfo{RawName: "ubuntu-update-gui", Image: "ghcr.io/boystyle2010/ubuntu-update:latest"}, "system"},
-		{docker.ContainerInfo{RawName: "host-updates", Image: "x/y", Labels: map[string]string{"homeos.core": "system"}}, "system"},
+		{docker.ContainerInfo{RawName: "host-updates", Image: "x/y", Labels: map[string]string{"homeos.core": "system"}}, ""},
 		{docker.ContainerInfo{RawName: "backup-manager", Image: "ghcr.io/boystyle2010/backup-manager:latest"}, "backup"},
 		{docker.ContainerInfo{RawName: "casaos-backup-manager", Image: "ghcr.io/boystyle2010/casaos-backup-manager:latest"}, "backup"},
-		{docker.ContainerInfo{RawName: "snapshots", Image: "x/y", Labels: map[string]string{"homeos.core": "backup"}}, "backup"},
+		{docker.ContainerInfo{RawName: "snapshots", Image: "x/y", Labels: map[string]string{"homeos.core": "backup"}}, ""},
 	}
 	for _, tc := range cases {
 		if got := coreOf(tc.c); got != tc.want {

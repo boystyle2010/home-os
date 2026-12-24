@@ -45,7 +45,7 @@ func TestRememberLogin(t *testing.T) {
 	srv := httptest.NewServer(r)
 	defer srv.Close()
 	var sess *http.Cookie
-	for _, c := range enter(t, srv, r.SignTicket("")).Cookies() {
+	for _, c := range enter(t, srv, r.SignTicket(1, "")).Cookies() {
 		if c.Name == CookieName {
 			sess = c
 		}
@@ -82,7 +82,7 @@ func TestRememberLogin(t *testing.T) {
 	if code != 200 || !strings.Contains(body, `"refresh_token":"rt-c1"`) {
 		t.Fatalf("token answer: %d %s", code, body)
 	}
-	if !strings.Contains(saved, "rt-c1") || !r.HasLogin() {
+	if !strings.Contains(saved, "rt-c1") || !r.HasLogin(1) {
 		t.Fatalf("not remembered: %q", saved)
 	}
 	_, page := do("GET", "/", nil, true)
@@ -98,13 +98,13 @@ func TestRememberLogin(t *testing.T) {
 	}
 	// signing out in Home Assistant forgets it
 	do("POST", "/auth/token", url.Values{"action": {"revoke"}, "token": {"rt-c1"}}, true)
-	if r.HasLogin() {
+	if r.HasLogin(1) {
 		t.Fatalf("still remembered after sign-out: %q", saved)
 	}
 	// a refresh token Home Assistant refuses is forgotten too
-	saved = `{"` + client + `":{"refresh_token":"dead"}}`
+	saved = `{"1":{"` + client + `":{"refresh_token":"dead"}}}`
 	do("POST", "/auth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {"dead"}, "client_id": {client}}, true)
-	if r.HasLogin() {
+	if r.HasLogin(1) {
 		t.Fatalf("refused token still remembered: %q", saved)
 	}
 	// the Home Assistant frontend posts FormData (multipart)
@@ -144,7 +144,7 @@ func TestThemeFirstPaint(t *testing.T) {
 	r := New([]byte("secret-for-tests"), func() Config { return Config{Enabled: true, Target: ha.URL} })
 	srv := httptest.NewServer(r)
 	defer srv.Close()
-	resp, err := client().Get(srv.URL + PathPrefix + "enter?theme=dark&t=" + url.QueryEscape(r.SignTicket("")))
+	resp, err := client().Get(srv.URL + PathPrefix + "enter?theme=dark&t=" + url.QueryEscape(r.SignTicket(1, "")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,33 +192,33 @@ func TestSealedLogins(t *testing.T) {
 	r.SetLoginStore(store)
 
 	// plain JSON from older versions is still read
-	if l := r.Logins(); len(l) != 1 || l[0].Address != "http://a:8124/" {
+	if l := r.Logins(0); len(l) != 1 || l[0].Address != "http://a:8124/" {
 		t.Fatalf("legacy logins = %+v", l)
 	}
 	// the next save seals it: no token in the stored text
-	r.updateLogins(func(m map[string]savedLogin) bool {
+	r.updateLogins(0, func(m map[string]savedLogin) bool {
 		m["https://b/"] = savedLogin{RefreshToken: "secret-rt", Saved: 9}
 		return true
 	})
 	if !strings.HasPrefix(saved, sealPrefix) || strings.Contains(saved, "secret-rt") || strings.Contains(saved, "old-plain") {
 		t.Fatalf("not sealed: %q", saved)
 	}
-	if l := r.Logins(); len(l) != 2 || l[0].Address != "https://b/" {
+	if l := r.Logins(0); len(l) != 2 || l[0].Address != "https://b/" {
 		t.Fatalf("logins = %+v", l)
 	}
 	// wrong key: nothing readable (sign in again), never an error
 	store.Key = make([]byte, 32)
-	if r.HasLogin() {
+	if r.HasLogin(0) {
 		t.Fatal("read with the wrong key")
 	}
 	store.Key = key
-	if !r.ForgetLogin("https://b/") || r.ForgetLogin("https://b/") {
+	if !r.ForgetLogin(0, "https://b/") || r.ForgetLogin(0, "https://b/") {
 		t.Fatal("ForgetLogin")
 	}
-	if l := r.Logins(); len(l) != 1 {
+	if l := r.Logins(0); len(l) != 1 {
 		t.Fatalf("after forget one: %+v", l)
 	}
-	r.ForgetLogin("http://a:8124/")
+	r.ForgetLogin(0, "http://a:8124/")
 	if saved != "" {
 		t.Fatalf("empty map should store nothing, got %q", saved)
 	}

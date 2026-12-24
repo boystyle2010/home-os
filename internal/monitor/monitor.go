@@ -6,7 +6,6 @@ package monitor
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/boystyle2010/home-os/internal/safeurl"
 	"github.com/boystyle2010/home-os/internal/serverconf"
 	"github.com/boystyle2010/home-os/internal/system"
 )
@@ -72,17 +72,10 @@ type Monitor struct {
 
 func New(targets func(context.Context) []Target, metrics func() system.Metrics, notify func() serverconf.Notify) *Monitor {
 	m := &Monitor{
-		targets: targets,
-		metrics: metrics,
-		notify:  notify,
-		client: &http.Client{
-			Timeout: probeTimeout,
-			Transport: &http.Transport{
-				TLSClientConfig:   &tls.Config{InsecureSkipVerify: true},
-				DisableKeepAlives: true,
-			},
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		},
+		targets:    targets,
+		metrics:    metrics,
+		notify:     notify,
+		client:     safeurl.NewClient(probeTimeout),
 		status:     map[string]*AppStatus{},
 		states:     map[string]string{},
 		alertedAt:  map[string]time.Time{},
@@ -202,6 +195,10 @@ func (m *Monitor) probe(ctx context.Context, url string) AppStatus {
 	st := AppStatus{CheckedAt: now.Unix()}
 	if url == "" {
 		st.Status = "unknown"
+		return st
+	}
+	if err := safeurl.Validate(ctx, url); err != nil {
+		st.Status, st.Error = "down", safeurl.Message(err)
 		return st
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
@@ -380,13 +377,15 @@ func (m *Monitor) sendBark(n serverconf.Notify, title, body string, extra map[st
 	url := strings.TrimRight(n.BarkServer, "/") + "/push"
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	if err := safeurl.Validate(ctx, url); err != nil {
+		return err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
-	client := &http.Client{Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
-	resp, err := client.Do(req)
+	resp, err := safeurl.NewClient(10 * time.Second).Do(req)
 	if err != nil {
 		return fmt.Errorf("bark: %w", err)
 	}

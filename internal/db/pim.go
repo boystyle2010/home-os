@@ -70,6 +70,7 @@ type Event struct {
 	TZ        string `json:"tz,omitempty"`
 	CreatedAt int64  `json:"createdAt"`
 	UpdatedAt int64  `json:"updatedAt"`
+	UserID    int64  `json:"userId,omitempty"`
 }
 
 // AlertChoices are the reminder offsets (minutes) the Calendar app offers.
@@ -84,6 +85,7 @@ type Note struct {
 	Folder    string `json:"folder"` // "" = no folder (0.11.0)
 	CreatedAt int64  `json:"createdAt"`
 	UpdatedAt int64  `json:"updatedAt"`
+	UserID    int64  `json:"userId,omitempty"`
 }
 
 var (
@@ -169,12 +171,12 @@ func validDate(s string) bool {
 	return err == nil
 }
 
-const eventCols = `id, title, date, end_date, all_day, start_time, end_time, repeat, color, location, notes, created_at, updated_at, alert, tz`
+const eventCols = `id, title, date, end_date, all_day, start_time, end_time, repeat, color, location, notes, created_at, updated_at, alert, tz, user_id`
 
 func scanEvent(row interface{ Scan(...any) error }) (Event, error) {
 	var e Event
 	var allDay, alert int
-	err := row.Scan(&e.ID, &e.Title, &e.Date, &e.EndDate, &allDay, &e.Start, &e.End, &e.Repeat, &e.Color, &e.Location, &e.Notes, &e.CreatedAt, &e.UpdatedAt, &alert, &e.TZ)
+	err := row.Scan(&e.ID, &e.Title, &e.Date, &e.EndDate, &allDay, &e.Start, &e.End, &e.Repeat, &e.Color, &e.Location, &e.Notes, &e.CreatedAt, &e.UpdatedAt, &alert, &e.TZ, &e.UserID)
 	e.AllDay = allDay == 1
 	if alert >= 0 {
 		e.Alert = &alert
@@ -215,6 +217,17 @@ func migratePIM(conn *sql.DB) error {
 			return err
 		}
 	}
+	for _, tbl := range []string{"cal_events", "notes"} {
+		var c int
+		if err := conn.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('` + tbl + `') WHERE name = 'user_id'`).Scan(&c); err != nil {
+			return err
+		}
+		if c == 0 {
+			if _, err := conn.Exec(`ALTER TABLE ` + tbl + ` ADD COLUMN user_id INTEGER NOT NULL DEFAULT 0`); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
 
@@ -232,9 +245,27 @@ func CleanFolder(s string) (string, error) {
 	return s, nil
 }
 
-// ListEvents returns every event (a home calendar is small; repeats are
+// ListEvents returns one account's events (a home calendar is small; repeats are
 // expanded by the client).
-func ListEvents(conn *sql.DB) ([]Event, error) {
+func ListEvents(conn *sql.DB, userID int64) ([]Event, error) {
+	rows, err := conn.Query(`SELECT `+eventCols+` FROM cal_events WHERE user_id = ? ORDER BY date, start_time, title`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]Event, 0)
+	for rows.Next() {
+		e, err := scanEvent(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// ListAllEvents returns every account's events (reminders and backup).
+func ListAllEvents(conn *sql.DB) ([]Event, error) {
 	rows, err := conn.Query(`SELECT ` + eventCols + ` FROM cal_events ORDER BY date, start_time, title`)
 	if err != nil {
 		return nil, err
@@ -251,8 +282,8 @@ func ListEvents(conn *sql.DB) ([]Event, error) {
 	return out, rows.Err()
 }
 
-func GetEvent(conn *sql.DB, id string) (*Event, error) {
-	e, err := scanEvent(conn.QueryRow(`SELECT `+eventCols+` FROM cal_events WHERE id = ?`, id))
+func GetEvent(conn *sql.DB, userID int64, id string) (*Event, error) {
+	e, err := scanEvent(conn.QueryRow(`SELECT `+eventCols+` FROM cal_events WHERE id = ? AND user_id = ?`, id, userID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -262,11 +293,12 @@ func GetEvent(conn *sql.DB, id string) (*Event, error) {
 	return &e, nil
 }
 
-// SaveEvent inserts (empty ID) or updates an event.
-func SaveEvent(conn *sql.DB, e Event) (*Event, error) {
+// SaveEvent inserts (empty ID) or updates an event owned by userID.
+func SaveEvent(conn *sql.DB, userID int64, e Event) (*Event, error) {
 	if err := ValidateEvent(&e); err != nil {
 		return nil, err
 	}
+	e.UserID = userID
 	now := time.Now().UnixMilli()
 	allDay := 0
 	if e.AllDay {
@@ -274,7 +306,7 @@ func SaveEvent(conn *sql.DB, e Event) (*Event, error) {
 	}
 	if e.ID == "" {
 		var n int
-		if err := conn.QueryRow(`SELECT COUNT(*) FROM cal_events`).Scan(&n); err != nil {
+		if err := conn.QueryRow(`SELECT COUNT(*) FROM cal_events WHERE user_id = ?`, userID).Scan(&n); err != nil {
 			return nil, err
 		}
 		if n >= maxEvents {
@@ -282,28 +314,28 @@ func SaveEvent(conn *sql.DB, e Event) (*Event, error) {
 		}
 		e.ID = newID("ev_")
 		e.CreatedAt, e.UpdatedAt = now, now
-		_, err := conn.Exec(`INSERT INTO cal_events (`+eventCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			e.ID, e.Title, e.Date, e.EndDate, allDay, e.Start, e.End, e.Repeat, e.Color, e.Location, e.Notes, e.CreatedAt, e.UpdatedAt, alertCol(e.Alert), e.TZ)
+		_, err := conn.Exec(`INSERT INTO cal_events (`+eventCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			e.ID, e.Title, e.Date, e.EndDate, allDay, e.Start, e.End, e.Repeat, e.Color, e.Location, e.Notes, e.CreatedAt, e.UpdatedAt, alertCol(e.Alert), e.TZ, userID)
 		if err != nil {
 			return nil, err
 		}
 		return &e, nil
 	}
-	old, err := GetEvent(conn, e.ID)
+	old, err := GetEvent(conn, userID, e.ID)
 	if err != nil {
 		return nil, err
 	}
 	e.CreatedAt, e.UpdatedAt = old.CreatedAt, now
-	_, err = conn.Exec(`UPDATE cal_events SET title=?, date=?, end_date=?, all_day=?, start_time=?, end_time=?, repeat=?, color=?, location=?, notes=?, updated_at=?, alert=?, tz=? WHERE id=?`,
-		e.Title, e.Date, e.EndDate, allDay, e.Start, e.End, e.Repeat, e.Color, e.Location, e.Notes, e.UpdatedAt, alertCol(e.Alert), e.TZ, e.ID)
+	_, err = conn.Exec(`UPDATE cal_events SET title=?, date=?, end_date=?, all_day=?, start_time=?, end_time=?, repeat=?, color=?, location=?, notes=?, updated_at=?, alert=?, tz=? WHERE id=? AND user_id=?`,
+		e.Title, e.Date, e.EndDate, allDay, e.Start, e.End, e.Repeat, e.Color, e.Location, e.Notes, e.UpdatedAt, alertCol(e.Alert), e.TZ, e.ID, userID)
 	if err != nil {
 		return nil, err
 	}
 	return &e, nil
 }
 
-func DeleteEvent(conn *sql.DB, id string) error {
-	res, err := conn.Exec(`DELETE FROM cal_events WHERE id = ?`, id)
+func DeleteEvent(conn *sql.DB, userID int64, id string) error {
+	res, err := conn.Exec(`DELETE FROM cal_events WHERE id = ? AND user_id = ?`, id, userID)
 	if err != nil {
 		return err
 	}
@@ -315,18 +347,35 @@ func DeleteEvent(conn *sql.DB, id string) error {
 
 // ── Notes ──────────────────────────────────────────────────────────────────
 
-const noteCols = `id, body, pinned, color, created_at, updated_at, folder`
+const noteCols = `id, body, pinned, color, created_at, updated_at, folder, user_id`
 
 func scanNote(row interface{ Scan(...any) error }) (Note, error) {
 	var n Note
 	var pinned int
-	err := row.Scan(&n.ID, &n.Body, &pinned, &n.Color, &n.CreatedAt, &n.UpdatedAt, &n.Folder)
+	err := row.Scan(&n.ID, &n.Body, &pinned, &n.Color, &n.CreatedAt, &n.UpdatedAt, &n.Folder, &n.UserID)
 	n.Pinned = pinned == 1
 	return n, err
 }
 
-// ListNotes returns notes, pinned first, then most recently edited.
-func ListNotes(conn *sql.DB) ([]Note, error) {
+// ListNotes returns one account's notes, pinned first, then most recently edited.
+func ListNotes(conn *sql.DB, userID int64) ([]Note, error) {
+	rows, err := conn.Query(`SELECT `+noteCols+` FROM notes WHERE user_id = ? ORDER BY pinned DESC, updated_at DESC`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]Note, 0)
+	for rows.Next() {
+		n, err := scanNote(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
+}
+
+func ListAllNotes(conn *sql.DB) ([]Note, error) {
 	rows, err := conn.Query(`SELECT ` + noteCols + ` FROM notes ORDER BY pinned DESC, updated_at DESC`)
 	if err != nil {
 		return nil, err
@@ -343,8 +392,8 @@ func ListNotes(conn *sql.DB) ([]Note, error) {
 	return out, rows.Err()
 }
 
-func GetNote(conn *sql.DB, id string) (*Note, error) {
-	n, err := scanNote(conn.QueryRow(`SELECT `+noteCols+` FROM notes WHERE id = ?`, id))
+func GetNote(conn *sql.DB, userID int64, id string) (*Note, error) {
+	n, err := scanNote(conn.QueryRow(`SELECT `+noteCols+` FROM notes WHERE id = ? AND user_id = ?`, id, userID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -354,8 +403,8 @@ func GetNote(conn *sql.DB, id string) (*Note, error) {
 	return &n, nil
 }
 
-// SaveNote inserts (empty ID) or updates a note.
-func SaveNote(conn *sql.DB, n Note) (*Note, error) {
+// SaveNote inserts (empty ID) or updates a note owned by userID.
+func SaveNote(conn *sql.DB, userID int64, n Note) (*Note, error) {
 	if len(n.Body) > maxNoteBytes {
 		return nil, errors.New("note is too long")
 	}
@@ -367,6 +416,7 @@ func SaveNote(conn *sql.DB, n Note) (*Note, error) {
 		return nil, err
 	}
 	n.Folder = folder
+	n.UserID = userID
 	now := time.Now().UnixMilli()
 	pinned := 0
 	if n.Pinned {
@@ -374,7 +424,7 @@ func SaveNote(conn *sql.DB, n Note) (*Note, error) {
 	}
 	if n.ID == "" {
 		var c int
-		if err := conn.QueryRow(`SELECT COUNT(*) FROM notes`).Scan(&c); err != nil {
+		if err := conn.QueryRow(`SELECT COUNT(*) FROM notes WHERE user_id = ?`, userID).Scan(&c); err != nil {
 			return nil, err
 		}
 		if c >= maxNotes {
@@ -382,13 +432,13 @@ func SaveNote(conn *sql.DB, n Note) (*Note, error) {
 		}
 		n.ID = newID("nt_")
 		n.CreatedAt, n.UpdatedAt = now, now
-		_, err := conn.Exec(`INSERT INTO notes (`+noteCols+`) VALUES (?,?,?,?,?,?,?)`, n.ID, n.Body, pinned, n.Color, n.CreatedAt, n.UpdatedAt, n.Folder)
+		_, err := conn.Exec(`INSERT INTO notes (`+noteCols+`) VALUES (?,?,?,?,?,?,?,?)`, n.ID, n.Body, pinned, n.Color, n.CreatedAt, n.UpdatedAt, n.Folder, userID)
 		if err != nil {
 			return nil, err
 		}
 		return &n, nil
 	}
-	old, err := GetNote(conn, n.ID)
+	old, err := GetNote(conn, userID, n.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -397,15 +447,15 @@ func SaveNote(conn *sql.DB, n Note) (*Note, error) {
 	if old.Body == n.Body {
 		n.UpdatedAt = old.UpdatedAt // pin / colour / folder only: keep its place in "recent"
 	}
-	_, err = conn.Exec(`UPDATE notes SET body=?, pinned=?, color=?, updated_at=?, folder=? WHERE id=?`, n.Body, pinned, n.Color, n.UpdatedAt, n.Folder, n.ID)
+	_, err = conn.Exec(`UPDATE notes SET body=?, pinned=?, color=?, updated_at=?, folder=? WHERE id=? AND user_id=?`, n.Body, pinned, n.Color, n.UpdatedAt, n.Folder, n.ID, userID)
 	if err != nil {
 		return nil, err
 	}
 	return &n, nil
 }
 
-func DeleteNote(conn *sql.DB, id string) error {
-	res, err := conn.Exec(`DELETE FROM notes WHERE id = ?`, id)
+func DeleteNote(conn *sql.DB, userID int64, id string) error {
+	res, err := conn.Exec(`DELETE FROM notes WHERE id = ? AND user_id = ?`, id, userID)
 	if err != nil {
 		return err
 	}
@@ -429,8 +479,8 @@ func replacePIM(tx *sql.Tx, events []Event, notes []Note) error {
 			if e.AllDay {
 				allDay = 1
 			}
-			if _, err := tx.Exec(`INSERT INTO cal_events (`+eventCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-				e.ID, e.Title, e.Date, e.EndDate, allDay, e.Start, e.End, e.Repeat, e.Color, e.Location, e.Notes, e.CreatedAt, e.UpdatedAt, alertCol(e.Alert), e.TZ); err != nil {
+			if _, err := tx.Exec(`INSERT INTO cal_events (`+eventCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+				e.ID, e.Title, e.Date, e.EndDate, allDay, e.Start, e.End, e.Repeat, e.Color, e.Location, e.Notes, e.CreatedAt, e.UpdatedAt, alertCol(e.Alert), e.TZ, e.UserID); err != nil {
 				return err
 			}
 		}
@@ -452,7 +502,7 @@ func replacePIM(tx *sql.Tx, events []Event, notes []Note) error {
 			if n.Pinned {
 				pinned = 1
 			}
-			if _, err := tx.Exec(`INSERT INTO notes (`+noteCols+`) VALUES (?,?,?,?,?,?,?)`, n.ID, n.Body, pinned, n.Color, n.CreatedAt, n.UpdatedAt, n.Folder); err != nil {
+			if _, err := tx.Exec(`INSERT INTO notes (`+noteCols+`) VALUES (?,?,?,?,?,?,?,?)`, n.ID, n.Body, pinned, n.Color, n.CreatedAt, n.UpdatedAt, n.Folder, n.UserID); err != nil {
 				return err
 			}
 		}

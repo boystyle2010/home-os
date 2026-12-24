@@ -70,7 +70,7 @@ func totpURI(secret, account string) string {
 	return "otpauth://totp/" + label + "?" + q.Encode()
 }
 
-// ---- backup codes: 10 one-time codes like ABCD-EFGH, stored as SHA-256 ----
+// ---- backup codes: 10 one-time codes like ABCD-EFGH-IJKL, stored salted ----
 
 const backupAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // no 0/O/1/I
 
@@ -78,27 +78,50 @@ func normalizeBackup(code string) string {
 	return strings.ToUpper(strings.NewReplacer("-", "", " ", "").Replace(strings.TrimSpace(code)))
 }
 
-func hashBackup(code string) string {
-	sum := sha256.Sum256([]byte(normalizeBackup(code)))
-	return hex.EncodeToString(sum[:])
+// hashBackup stores salt:sha256(salt:code). Older rows are a bare SHA-256 and
+// still match. 12 characters from a 32-symbol alphabet is 60 bits; the old
+// 8-character codes were only 40.
+func hashBackup(code string) (string, error) {
+	salt := make([]byte, 16)
+	if _, err := rand.Read(salt); err != nil {
+		return "", err
+	}
+	sh := hex.EncodeToString(salt)
+	sum := sha256.Sum256([]byte(sh + ":" + normalizeBackup(code)))
+	return sh + ":" + hex.EncodeToString(sum[:]), nil
+}
+
+func backupMatches(stored, code string) bool {
+	norm := normalizeBackup(code)
+	if i := strings.IndexByte(stored, ':'); i > 0 {
+		salt, sum := stored[:i], stored[i+1:]
+		got := sha256.Sum256([]byte(salt + ":" + norm))
+		return subtle.ConstantTimeCompare([]byte(hex.EncodeToString(got[:])), []byte(sum)) == 1
+	}
+	sum := sha256.Sum256([]byte(norm))
+	return subtle.ConstantTimeCompare([]byte(hex.EncodeToString(sum[:])), []byte(stored)) == 1
 }
 
 func newBackupCodes() (codes []string, stored string, err error) {
 	hashes := make([]string, 0, 10)
 	for i := 0; i < 10; i++ {
-		b := make([]byte, 8)
-		if _, err := rand.Read(b); err != nil {
+		raw := make([]byte, 12)
+		if _, err := rand.Read(raw); err != nil {
 			return nil, "", err
 		}
 		var sb strings.Builder
-		for j, x := range b {
-			if j == 4 {
+		for j, x := range raw {
+			if j == 4 || j == 8 {
 				sb.WriteByte('-')
 			}
 			sb.WriteByte(backupAlphabet[int(x)%len(backupAlphabet)])
 		}
 		codes = append(codes, sb.String())
-		hashes = append(hashes, hashBackup(sb.String()))
+		h, err := hashBackup(sb.String())
+		if err != nil {
+			return nil, "", err
+		}
+		hashes = append(hashes, h)
 	}
 	raw, _ := json.Marshal(hashes)
 	return codes, string(raw), nil
@@ -110,9 +133,8 @@ func useBackupCode(stored, code string) (string, bool) {
 	if json.Unmarshal([]byte(stored), &hashes) != nil {
 		return stored, false
 	}
-	h := hashBackup(code)
 	for i, x := range hashes {
-		if subtle.ConstantTimeCompare([]byte(x), []byte(h)) == 1 {
+		if backupMatches(x, code) {
 			hashes = append(hashes[:i], hashes[i+1:]...)
 			raw, _ := json.Marshal(hashes)
 			return string(raw), true

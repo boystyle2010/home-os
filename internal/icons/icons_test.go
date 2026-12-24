@@ -9,7 +9,11 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/boystyle2010/home-os/internal/safeurl"
 )
+
+func init() { safeurl.AllowLoopbackForTest() }
 
 // 1×1 transparent PNG
 var pngPixel, _ = base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=")

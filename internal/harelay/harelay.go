@@ -68,6 +68,7 @@ type Relay struct {
 
 	store   *LoginStore // remembered Home Assistant sign-in (nil: off)
 	loginMu sync.Mutex
+	userOK  func(int64) bool // nil in tests: any user id is accepted
 }
 
 func New(secret []byte, conf func() Config) *Relay {
@@ -98,6 +99,14 @@ type ticket struct {
 	Exp   int64  `json:"exp"`
 	Nonce string `json:"n"`
 	Back  string `json:"b,omitempty"` // where to go after a top-level (Access) visit
+	User  int64  `json:"u"`           // Home OS account the ticket was issued to
+}
+
+// SetUserCheck drops a relay session when the account is gone or disabled.
+func (r *Relay) SetUserCheck(fn func(int64) bool) {
+	r.mu.Lock()
+	r.userOK = fn
+	r.mu.Unlock()
 }
 
 func (r *Relay) mac(s string) string {
@@ -106,12 +115,12 @@ func (r *Relay) mac(s string) string {
 	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
 }
 
-// SignTicket makes a one-time ticket. back (optional) is a Home OS URL built by the
-// server, never taken from the browser as is.
-func (r *Relay) SignTicket(back string) string {
+// SignTicket makes a one-time ticket for one Home OS account. back (optional) is a
+// Home OS URL built by the server, never taken from the browser as is.
+func (r *Relay) SignTicket(userID int64, back string) string {
 	n := make([]byte, 16)
 	_, _ = rand.Read(n)
-	payload, _ := json.Marshal(ticket{Exp: r.now().Add(TicketTTL).Unix(), Nonce: hex.EncodeToString(n), Back: back})
+	payload, _ := json.Marshal(ticket{Exp: r.now().Add(TicketTTL).Unix(), Nonce: hex.EncodeToString(n), Back: back, User: userID})
 	body := base64.RawURLEncoding.EncodeToString(payload)
 	return "t1." + body + "." + r.mac("t1."+body)
 }
@@ -152,35 +161,52 @@ func (r *Relay) verifyTicket(tok string) (*ticket, error) {
 	return &t, nil
 }
 
-func (r *Relay) cookieValue(exp time.Time) string {
-	s := "c1." + strconv.FormatInt(exp.Unix(), 10)
+// cookie is c2.<user id>.<expiry>.<mac>. The old c1 cookie (expiry only, not
+// bound to an account) is rejected.
+func (r *Relay) cookieValue(userID int64, exp time.Time) string {
+	s := "c2." + strconv.FormatInt(userID, 10) + "." + strconv.FormatInt(exp.Unix(), 10)
 	return s + "." + r.mac(s)
 }
 
-func (r *Relay) sessionOK(req *http.Request) bool {
+func (r *Relay) sessionUser(req *http.Request) (int64, bool) {
 	c, err := req.Cookie(CookieName)
 	if err != nil {
-		return false
+		return 0, false
 	}
 	parts := strings.Split(c.Value, ".")
-	if len(parts) != 3 || parts[0] != "c1" {
-		return false
+	if len(parts) != 4 || parts[0] != "c2" {
+		return 0, false
 	}
-	if !hmac.Equal([]byte(r.mac(parts[0]+"."+parts[1])), []byte(parts[2])) {
-		return false
+	if !hmac.Equal([]byte(r.mac(parts[0]+"."+parts[1]+"."+parts[2])), []byte(parts[3])) {
+		return 0, false
 	}
-	exp, err := strconv.ParseInt(parts[1], 10, 64)
-	return err == nil && r.now().Unix() < exp
+	uid, err1 := strconv.ParseInt(parts[1], 10, 64)
+	exp, err2 := strconv.ParseInt(parts[2], 10, 64)
+	if err1 != nil || err2 != nil || uid < 0 || r.now().Unix() >= exp {
+		return 0, false
+	}
+	r.mu.Lock()
+	okFn := r.userOK
+	r.mu.Unlock()
+	if okFn != nil && !okFn(uid) {
+		return 0, false
+	}
+	return uid, true
+}
+
+func (r *Relay) sessionOK(req *http.Request) bool {
+	_, ok := r.sessionUser(req)
+	return ok
 }
 
 func secureRequest(req *http.Request) bool {
 	return req.TLS != nil || strings.EqualFold(req.Header.Get("X-Forwarded-Proto"), "https")
 }
 
-func (r *Relay) setSession(w http.ResponseWriter, req *http.Request) {
+func (r *Relay) setSession(w http.ResponseWriter, req *http.Request, userID int64) {
 	exp := r.now().Add(CookieTTL)
 	http.SetCookie(w, &http.Cookie{
-		Name: CookieName, Value: r.cookieValue(exp), Path: "/", Expires: exp, MaxAge: int(CookieTTL / time.Second),
+		Name: CookieName, Value: r.cookieValue(userID, exp), Path: "/", Expires: exp, MaxAge: int(CookieTTL / time.Second),
 		HttpOnly: true, Secure: secureRequest(req),
 		// Lax: sent in the Home OS frame (same site: same host / parent domain), not cross-site.
 		SameSite: http.SameSiteLaxMode,
@@ -212,12 +238,16 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		page(w, http.StatusUnauthorized, "Open Home Assistant from Home OS", "This address only works from the Home Assistant icon in Home OS.")
 		return
 	}
+	uid, _ := r.sessionUser(req)
 	target, err := url.Parse(conf.Target)
 	if err != nil || target.Host == "" {
 		page(w, http.StatusBadGateway, "Home Assistant address is not valid", "Check it in Home OS → Settings → Home Assistant.")
 		return
 	}
 	tr := readTokenRequest(req)
+	if tr != nil {
+		tr.userID = uid
+	}
 	rp := &httputil.ReverseProxy{
 		// Rewrite (not Director): no X-Forwarded-For is added — Home Assistant answers 400
 		// to forwarded requests from a proxy it doesn't trust — and the incoming
@@ -289,7 +319,7 @@ func (r *Relay) enter(w http.ResponseWriter, req *http.Request) {
 		page(w, http.StatusForbidden, "Open Home Assistant from Home OS", "This link is not valid any more ("+err.Error()+"). Tap the Home Assistant icon in Home OS again.")
 		return
 	}
-	r.setSession(w, req)
+	r.setSession(w, req, t.User)
 	if th := req.URL.Query().Get("theme"); th == "dark" || th == "light" {
 		http.SetCookie(w, &http.Cookie{
 			Name: ThemeCookie, Value: th, Path: "/", MaxAge: int(CookieTTL / time.Second),

@@ -49,7 +49,7 @@ func registerOmniDrive(mux *http.ServeMux, protect protector, od *omnidrive.Clie
 // registerOmniDriveFiles adds the Files ↔ Home OS features: pick a wallpaper / app icon from
 // OmniDrive (read-only token) and save Home OS backups into an OmniDrive folder (signed
 // one-time ticket, see omniDriveBackup).
-func registerOmniDriveFiles(mux *http.ServeMux, protect protector, od *omnidrive.Client, baseURL func(context.Context) string, token func() string, store *icons.Store, bk *omniDriveBackup) {
+func registerOmniDriveFiles(mux *http.ServeMux, protect, admin protector, od *omnidrive.Client, baseURL func(context.Context) string, token func() string, store *icons.Store, bk *omniDriveBackup) {
 	fail := func(w http.ResponseWriter, err error) {
 		var e *omnidrive.Error
 		if errors.As(err, &e) {
@@ -74,7 +74,7 @@ func registerOmniDriveFiles(mux *http.ServeMux, protect protector, od *omnidrive
 		_, _ = w.Write(data)
 	}))
 	// Copies the picture into Home OS like a phone upload: {"path": "/Photos/a.jpg", "kind": "wallpaper" | "icon"}.
-	mux.HandleFunc("POST /api/omnidrive/import", protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/omnidrive/import", admin(func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Path string `json:"path"`
 			Kind string `json:"kind"`
@@ -112,7 +112,7 @@ func registerOmniDriveFiles(mux *http.ServeMux, protect protector, od *omnidrive
 	mux.HandleFunc("GET /api/omnidrive/backup", protect(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, bk.last())
 	}))
-	mux.HandleFunc("POST /api/omnidrive/backup", protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/omnidrive/backup", admin(func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 		res := bk.run(ctx)

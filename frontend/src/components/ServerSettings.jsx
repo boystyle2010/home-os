@@ -771,10 +771,12 @@ export function NotificationsPage({ server, accent, isLight, t, Toggle }) {
         <label className="block">
           <span className={`block text-[13px] mb-1 ${s.muted}`}>{t.barkKey}</span>
           <input
+            type="password"
             className={s.field}
-            value={n.deviceKey}
+            value={n.deviceKey || ''}
             onChange={(e) => set({ deviceKey: e.target.value })}
-            placeholder="xxxxxxxxxxxxxxxxxxxxxx"
+            placeholder={n.deviceKeySet ? t.secretSaved : 'xxxxxxxxxxxxxxxxxxxxxx'}
+            autoComplete="new-password"
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
@@ -818,7 +820,7 @@ export function NotificationsPage({ server, accent, isLight, t, Toggle }) {
         t={t}
         onSave={() => run({ ...server.conf, notify: n })}
         extra={
-          <button className={s.ghost} onClick={sendTest} disabled={test.busy || !n.deviceKey}>
+          <button className={s.ghost} onClick={sendTest} disabled={test.busy || !(n.deviceKey || n.deviceKeySet)}>
             {test.busy ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
             {t.notifyTest}
           </button>

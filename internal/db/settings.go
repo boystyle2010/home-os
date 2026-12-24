@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 )
 
 const uiConfigKey = "ui_config"
@@ -31,10 +32,23 @@ func SetKV(conn *sql.DB, key, val string) error {
 	return err
 }
 
-func GetSettingsJSON(conn *sql.DB) (string, error) {
-	val, err := GetKV(conn, uiConfigKey)
+// settingsKey is the household default (user 0, also the lock screen) or one account's copy.
+func settingsKey(userID int64) string {
+	if userID <= 0 {
+		return uiConfigKey
+	}
+	return fmt.Sprintf("%s:%d", uiConfigKey, userID)
+}
+
+// GetSettingsJSON returns this account's UI settings. An account with none yet
+// sees the household default, without writing it, until they save their own.
+func GetSettingsJSON(conn *sql.DB, userID int64) (string, error) {
+	val, err := GetKV(conn, settingsKey(userID))
 	if err != nil {
 		return "", err
+	}
+	if val == "" && userID > 0 {
+		return GetSettingsJSON(conn, 0)
 	}
 	if val == "" {
 		return "{}", nil
@@ -42,8 +56,8 @@ func GetSettingsJSON(conn *sql.DB) (string, error) {
 	return val, nil
 }
 
-func SaveSettingsJSON(conn *sql.DB, rawJSON string) error {
-	return SetKV(conn, uiConfigKey, rawJSON)
+func SaveSettingsJSON(conn *sql.DB, userID int64, rawJSON string) error {
+	return SetKV(conn, settingsKey(userID), rawJSON)
 }
 
 func ReorderApps(conn *sql.DB, orderedIDs []string) error {

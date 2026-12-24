@@ -109,7 +109,7 @@ func startsOn(e db.Event, first, day time.Time) bool {
 }
 
 func checkReminders(conn *sql.DB, remind eventReminder, sent map[string]int64, now time.Time) {
-	events, err := db.ListEvents(conn)
+	events, err := db.ListAllEvents(conn)
 	if err != nil {
 		return
 	}
@@ -135,7 +135,7 @@ func checkReminders(conn *sql.DB, remind eventReminder, sent map[string]int64, n
 }
 
 func settingsLang(conn *sql.DB) string {
-	if raw, err := db.GetSettingsJSON(conn); err == nil {
+	if raw, err := db.GetSettingsJSON(conn, 0); err == nil {
 		var s struct {
 			Lang string `json:"lang"`
 		}

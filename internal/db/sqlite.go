@@ -21,6 +21,9 @@ func Init(dataDir string) (*sql.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
 	}
+	// One writer. Concurrent writes otherwise return "database is locked"
+	// even with a busy timeout.
+	conn.SetMaxOpenConns(1)
 
 	schema := `
 	CREATE TABLE IF NOT EXISTS settings (
@@ -54,6 +57,9 @@ func Init(dataDir string) (*sql.DB, error) {
 	}
 	if _, err := conn.Exec(clockSchema); err != nil {
 		return nil, fmt.Errorf("migrate clock schema: %w", err)
+	}
+	if err := migrateClock(conn); err != nil {
+		return nil, fmt.Errorf("migrate clock owners: %w", err)
 	}
 	_ = os.Chmod(dataDir, 0o700)
 	_ = os.Chmod(dbPath, 0o600)

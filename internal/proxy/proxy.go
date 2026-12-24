@@ -167,7 +167,7 @@ func (h *Handler) forward(w http.ResponseWriter, r *http.Request, appID, upstrea
 			if ref := pr.In.Header.Get("Referer"); ref != "" && sameHost(ref, publicHost) {
 				pr.Out.Header.Set("Referer", targetOrigin+stripPrefix(ref, prefix))
 			}
-			stripCookie(pr.Out, HomeOSCookie)
+			stripHomeCookies(pr.Out)
 
 			// We need plain text to rewrite HTML.
 			pr.Out.Header.Del("Accept-Encoding")
@@ -197,11 +197,21 @@ func (h *Handler) forward(w http.ResponseWriter, r *http.Request, appID, upstrea
 			if !strings.Contains(ct, "text/html") || res.Header.Get("Content-Encoding") != "" {
 				return nil
 			}
-			bodyBytes, readErr := io.ReadAll(res.Body)
-			_ = res.Body.Close()
+			const maxHTML = 4 << 20
+			if res.ContentLength > maxHTML {
+				return nil
+			}
+			bodyBytes, readErr := io.ReadAll(io.LimitReader(res.Body, maxHTML+1))
 			if readErr != nil {
+				_ = res.Body.Close()
 				return readErr
 			}
+			if len(bodyBytes) > maxHTML {
+				// Too large to rewrite: pass the bytes already read plus the rest.
+				res.Body = io.NopCloser(io.MultiReader(bytes.NewReader(bodyBytes), res.Body))
+				return nil
+			}
+			_ = res.Body.Close()
 			doc := rewriteHTML(string(bodyBytes), prefix, targetOrigin)
 			updated := []byte(doc)
 			res.Body = io.NopCloser(bytes.NewReader(updated))
@@ -347,7 +357,7 @@ func rewriteSetCookie(c string, https bool) string {
 	return strings.Join(out, ";")
 }
 
-func stripCookie(req *http.Request, name string) {
+func stripHomeCookies(req *http.Request) {
 	cookies := req.Cookies()
 	if len(cookies) == 0 {
 		return
@@ -355,7 +365,7 @@ func stripCookie(req *http.Request, name string) {
 	req.Header.Del("Cookie")
 	kept := make([]string, 0, len(cookies))
 	for _, c := range cookies {
-		if c.Name == name {
+		if c.Name == HomeOSCookie || strings.HasPrefix(c.Name, "homeos_") {
 			continue
 		}
 		kept = append(kept, c.Name+"="+c.Value)

@@ -16,20 +16,22 @@ import (
 
 const clockSchema = `
 CREATE TABLE IF NOT EXISTS clock_items (
-	id TEXT PRIMARY KEY,
+	user_id INTEGER NOT NULL DEFAULT 0,
+	id TEXT NOT NULL,
 	kind TEXT NOT NULL,
 	sort INTEGER NOT NULL DEFAULT 0,
 	data TEXT NOT NULL,
-	updated_at INTEGER NOT NULL
+	updated_at INTEGER NOT NULL,
+	PRIMARY KEY (user_id, id)
 );
-CREATE INDEX IF NOT EXISTS clock_items_kind ON clock_items(kind, sort);
 `
 
 // ClockCity is a world clock: a place name and its IANA time zone.
 type ClockCity struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	TZ   string `json:"tz"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	TZ     string `json:"tz"`
+	UserID int64  `json:"userId,omitempty"`
 }
 
 // ClockTimer counts down DurationMs. Running: EndsAt is set. Paused: RemainingMs
@@ -58,6 +60,7 @@ type Countdown struct {
 	Time   string `json:"time"` // HH:MM or ""
 	Yearly bool   `json:"yearly"`
 	Color  string `json:"color"`
+	UserID int64  `json:"userId,omitempty"`
 }
 
 // ClockState is everything the Clock app shows. Now lets clients correct their clock.
@@ -155,10 +158,10 @@ func validStopwatch(s *Stopwatch) error {
 	return nil
 }
 
-// GetClock returns the whole Clock app state.
-func GetClock(conn *sql.DB) (*ClockState, error) {
+// GetClock returns one account's Clock app state.
+func GetClock(conn *sql.DB, userID int64) (*ClockState, error) {
 	st := &ClockState{Now: time.Now().UnixMilli(), Cities: []ClockCity{}, Timers: []ClockTimer{}, Countdowns: []Countdown{}, Stopwatch: Stopwatch{Laps: []int64{}}}
-	rows, err := conn.Query(`SELECT id, kind, data FROM clock_items ORDER BY sort, updated_at`)
+	rows, err := conn.Query(`SELECT id, kind, data FROM clock_items WHERE user_id = ? ORDER BY sort, updated_at`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -233,12 +236,12 @@ func setItemID(item any, id string) {
 	}
 }
 
-// SaveClockItem inserts (id "") or replaces an item of the given kind.
-func SaveClockItem(conn *sql.DB, kind, id string, item any) (any, error) {
+// SaveClockItem inserts (id "") or replaces an item of the given kind for one account.
+func SaveClockItem(conn *sql.DB, userID int64, kind, id string, item any) (any, error) {
 	now := time.Now().UnixMilli()
 	if id == "" {
 		var n, last int
-		if err := conn.QueryRow(`SELECT COUNT(*), COALESCE(MAX(sort), 0) FROM clock_items WHERE kind = ?`, kind).Scan(&n, &last); err != nil {
+		if err := conn.QueryRow(`SELECT COUNT(*), COALESCE(MAX(sort), 0) FROM clock_items WHERE user_id = ? AND kind = ?`, userID, kind).Scan(&n, &last); err != nil {
 			return nil, err
 		}
 		if n >= clockLimits[kind] {
@@ -247,14 +250,14 @@ func SaveClockItem(conn *sql.DB, kind, id string, item any) (any, error) {
 		id = newID(kind[:2] + "_")
 		setItemID(item, id)
 		data, _ := json.Marshal(item)
-		if _, err := conn.Exec(`INSERT INTO clock_items (id, kind, sort, data, updated_at) VALUES (?,?,?,?,?)`, id, kind, last+1, string(data), now); err != nil {
+		if _, err := conn.Exec(`INSERT INTO clock_items (user_id, id, kind, sort, data, updated_at) VALUES (?,?,?,?,?,?)`, userID, id, kind, last+1, string(data), now); err != nil {
 			return nil, err
 		}
 		return item, nil
 	}
 	setItemID(item, id)
 	data, _ := json.Marshal(item)
-	res, err := conn.Exec(`UPDATE clock_items SET data = ?, updated_at = ? WHERE id = ? AND kind = ?`, string(data), now, id, kind)
+	res, err := conn.Exec(`UPDATE clock_items SET data = ?, updated_at = ? WHERE user_id = ? AND id = ? AND kind = ?`, string(data), now, userID, id, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -265,8 +268,8 @@ func SaveClockItem(conn *sql.DB, kind, id string, item any) (any, error) {
 }
 
 // DeleteClockItem removes one city / timer / countdown.
-func DeleteClockItem(conn *sql.DB, kind, id string) error {
-	res, err := conn.Exec(`DELETE FROM clock_items WHERE id = ? AND kind = ?`, id, kind)
+func DeleteClockItem(conn *sql.DB, userID int64, kind, id string) error {
+	res, err := conn.Exec(`DELETE FROM clock_items WHERE user_id = ? AND id = ? AND kind = ?`, userID, id, kind)
 	if err != nil {
 		return err
 	}
@@ -277,28 +280,28 @@ func DeleteClockItem(conn *sql.DB, kind, id string) error {
 }
 
 // ReorderClock sets the order of the items of one kind.
-func ReorderClock(conn *sql.DB, kind string, ids []string) error {
+func ReorderClock(conn *sql.DB, userID int64, kind string, ids []string) error {
 	tx, err := conn.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 	for i, id := range ids {
-		if _, err := tx.Exec(`UPDATE clock_items SET sort = ? WHERE id = ? AND kind = ?`, i, id, kind); err != nil {
+		if _, err := tx.Exec(`UPDATE clock_items SET sort = ? WHERE user_id = ? AND id = ? AND kind = ?`, i, userID, id, kind); err != nil {
 			return err
 		}
 	}
 	return tx.Commit()
 }
 
-// SaveStopwatch replaces the stopwatch state.
-func SaveStopwatch(conn *sql.DB, s Stopwatch) (*Stopwatch, error) {
+// SaveStopwatch replaces one account's stopwatch state.
+func SaveStopwatch(conn *sql.DB, userID int64, s Stopwatch) (*Stopwatch, error) {
 	if err := validStopwatch(&s); err != nil {
 		return nil, err
 	}
 	data, _ := json.Marshal(s)
-	_, err := conn.Exec(`INSERT INTO clock_items (id, kind, sort, data, updated_at) VALUES (?, 'stopwatch', 0, ?, ?)
-		ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`, stopwatchID, string(data), time.Now().UnixMilli())
+	_, err := conn.Exec(`INSERT INTO clock_items (user_id, id, kind, sort, data, updated_at) VALUES (?, ?, 'stopwatch', 0, ?, ?)
+		ON CONFLICT(user_id, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`, userID, stopwatchID, string(data), time.Now().UnixMilli())
 	if err != nil {
 		return nil, err
 	}
@@ -314,7 +317,8 @@ func replaceClock(tx *sql.Tx, cities []ClockCity, countdowns []Countdown) error 
 		}
 		for i, it := range items {
 			data, _ := json.Marshal(it)
-			if _, err := tx.Exec(`INSERT INTO clock_items (id, kind, sort, data, updated_at) VALUES (?,?,?,?,?)`, ids[i], kind, i, string(data), time.Now().UnixMilli()); err != nil {
+			uid := idsUser(it)
+			if _, err := tx.Exec(`INSERT INTO clock_items (user_id, id, kind, sort, data, updated_at) VALUES (?,?,?,?,?,?)`, uid, ids[i], kind, i, string(data), time.Now().UnixMilli()); err != nil {
 				return err
 			}
 		}
@@ -349,4 +353,107 @@ func replaceClock(tx *sql.Tx, cities []ClockCity, countdowns []Countdown) error 
 		}
 	}
 	return nil
+}
+
+func idsUser(it any) int64 {
+	switch v := it.(type) {
+	case *ClockCity:
+		return v.UserID
+	case *Countdown:
+		return v.UserID
+	default:
+		return 0
+	}
+}
+
+// AllTimers returns every account's timers so the server can ring them.
+func AllTimers(conn *sql.DB) ([]ClockTimer, error) {
+	rows, err := conn.Query(`SELECT id, data FROM clock_items WHERE kind = 'timer'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ClockTimer
+	for rows.Next() {
+		var id, data string
+		if err := rows.Scan(&id, &data); err != nil {
+			return nil, err
+		}
+		var t ClockTimer
+		if json.Unmarshal([]byte(data), &t) == nil {
+			t.ID = id
+			out = append(out, t)
+		}
+	}
+	return out, rows.Err()
+}
+
+// ExportClock returns every account's world clocks and countdowns for a backup.
+func ExportClock(conn *sql.DB) (cities []ClockCity, countdowns []Countdown, err error) {
+	rows, err := conn.Query(`SELECT user_id, id, kind, data FROM clock_items WHERE kind IN ('city', 'countdown') ORDER BY user_id, sort, updated_at`)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var uid int64
+		var id, kind, data string
+		if err := rows.Scan(&uid, &id, &kind, &data); err != nil {
+			return nil, nil, err
+		}
+		switch kind {
+		case "city":
+			var c ClockCity
+			if json.Unmarshal([]byte(data), &c) == nil {
+				c.ID, c.UserID = id, uid
+				cities = append(cities, c)
+			}
+		case "countdown":
+			var c Countdown
+			if json.Unmarshal([]byte(data), &c) == nil {
+				c.ID, c.UserID = id, uid
+				countdowns = append(countdowns, c)
+			}
+		}
+	}
+	return cities, countdowns, rows.Err()
+}
+
+// migrateClock gives an older clock_items table (primary key id only) a
+// per-account key. A database created by this version is left as it is.
+func migrateClock(conn *sql.DB) error {
+	var n int
+	if err := conn.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('clock_items') WHERE name = 'user_id'`).Scan(&n); err != nil {
+		return err
+	}
+	if n == 0 {
+		if _, err := conn.Exec(`ALTER TABLE clock_items ADD COLUMN user_id INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+	}
+	var pk int
+	if err := conn.QueryRow(`SELECT pk FROM pragma_table_info('clock_items') WHERE name = 'user_id'`).Scan(&pk); err != nil {
+		return err
+	}
+	if pk == 0 {
+		if _, err := conn.Exec(`
+CREATE TABLE clock_items_v2 (
+	user_id INTEGER NOT NULL DEFAULT 0,
+	id TEXT NOT NULL,
+	kind TEXT NOT NULL,
+	sort INTEGER NOT NULL DEFAULT 0,
+	data TEXT NOT NULL,
+	updated_at INTEGER NOT NULL,
+	PRIMARY KEY (user_id, id)
+);
+INSERT INTO clock_items_v2 (user_id, id, kind, sort, data, updated_at)
+	SELECT user_id, id, kind, sort, data, updated_at FROM clock_items;
+DROP TABLE clock_items;
+ALTER TABLE clock_items_v2 RENAME TO clock_items;
+`); err != nil {
+			return err
+		}
+	}
+	_, err := conn.Exec(`CREATE INDEX IF NOT EXISTS clock_items_kind ON clock_items(user_id, kind, sort)`)
+	return err
 }

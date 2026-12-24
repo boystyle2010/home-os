@@ -56,10 +56,14 @@ type rawPort struct {
 }
 
 func NewClient(socketPath, lanIP string) *Client {
+	network, addr := "unix", socketPath
+	if strings.HasPrefix(socketPath, "tcp://") {
+		network, addr = "tcp", strings.TrimPrefix(socketPath, "tcp://")
+	}
 	transport := &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			var d net.Dialer
-			return d.DialContext(ctx, "unix", socketPath)
+			return d.DialContext(ctx, network, addr)
 		},
 	}
 	return &Client{
@@ -86,6 +90,14 @@ func (c *Client) LanIP() string {
 }
 
 func (c *Client) Available() bool {
+	if strings.HasPrefix(c.socketPath, "tcp://") {
+		conn, err := net.DialTimeout("tcp", strings.TrimPrefix(c.socketPath, "tcp://"), 400*time.Millisecond)
+		if err != nil {
+			return false
+		}
+		conn.Close()
+		return true
+	}
 	_, err := os.Stat(c.socketPath)
 	return err == nil
 }
@@ -157,8 +169,8 @@ func (c *Client) ListContainers(ctx context.Context) ([]ContainerInfo, error) {
 		}
 
 		openMode := labels["homeos.open_mode"]
-		if openMode != "direct" {
-			openMode = "proxy"
+		if openMode != "direct" && openMode != "proxy" {
+			openMode = "direct" // a label must opt in to the embedded proxy
 		}
 
 		shortID := item.ID

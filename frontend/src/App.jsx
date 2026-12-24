@@ -91,6 +91,8 @@ function migrateSettings(saved) {
     next.desktopCols = Math.max(6, saved.desktopCols || 6);
   }
   if (saved.glassBlur == null || saved.glassBlur === 22) next.glassBlur = DEFAULT_SETTINGS.glassBlur;
+  // v4: embedded proxy is no longer the default for ordinary apps (open in a tab).
+  if (version < 4 && (!next.defaultOpenMode || next.defaultOpenMode === 'proxy')) next.defaultOpenMode = 'direct';
   return next;
 }
 
@@ -213,6 +215,7 @@ export default function App() {
     return { pinEnabled: false, authenticated: !locked };
   });
   const [authKnown, setAuthKnown] = useState(false);
+  const isAdmin = authStatus?.user?.role === 'admin';
   const rememberAuth = (status) => {
     try {
       if (status?.pinEnabled) localStorage.setItem('homeos_pin_on', '1');
@@ -819,7 +822,7 @@ export default function App() {
   };
 
   const onTilePointerDown = (e, app, fromDock = false) => {
-    if (!editMode || search || e.button > 0) return;
+    if (!isAdmin || !editMode || search || e.button > 0) return;
     if (e.target.closest('[data-no-drag]')) return;
     const rect = e.currentTarget.getBoundingClientRect();
     dragStart.current = {
@@ -1581,7 +1584,7 @@ export default function App() {
                     );
 
                     // AppManager is a core app: it can't be removed from the home screen.
-                    const removeBadge = editMode && !app.core && (
+                    const removeBadge = editMode && isAdmin && !app.core && (
                       <button
                         data-no-drag
                         onClick={(e) => {
@@ -2013,13 +2016,16 @@ export default function App() {
           // Ubuntu Update and Backup Manager behave like AppManager: embed mode, own header + safe area.
           const isManager = app.core === 'apps' || app.core === 'system' || app.core === 'backup';
           const q = new URLSearchParams({ embed: 'homeos', theme: isLight ? 'light' : 'dark', accent: settings.accent, lang: settings.lang });
-          const src = app.core === 'system'
+          const ssoSrc = app.core === 'system'
             ? `/api/ubuntuupdate/sso?${new URLSearchParams({ app: app.id, next: `/?${q.toString()}` })}`
             : app.core === 'backup'
             ? `/api/backupmanager/sso?${new URLSearchParams({ app: app.id, next: `/?${q.toString()}` })}`
             : isManager
             ? `/api/appmanager/sso?${new URLSearchParams({ app: app.id, next: `/?${q.toString()}${managerQuery ? `&${managerQuery}` : ''}` })}`
             : `/api/omnidrive/sso?${new URLSearchParams({ app: app.id, next: filesPath ? filesPath.split('/').map(encodeURIComponent).join('/') : '/' })}`;
+          // A one-time sign-in ticket is an administrator action. Other accounts open the
+          // app through the proxy and sign in to it themselves.
+          const src = isAdmin ? ssoSrc : `/proxy/${app.id}/`;
           const showBack = !embedReady[app.id] && (!isManager || !loading);
           return (
             <div

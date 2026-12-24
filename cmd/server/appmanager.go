@@ -14,16 +14,10 @@ import (
 	"github.com/boystyle2010/home-os/internal/icons"
 )
 
-// coreOf marks the Home OS family apps that are part of Home OS itself:
-// "apps" = AppManager Pro, "files" = OmniDrive Pro, "system" = Ubuntu Update, "backup" =
-// Backup Manager Pro (label `homeos.core: apps|files|system|backup`, or detected by name / image).
+// coreOf marks a container that is one of the Home OS apps themselves.
+// Only the container's name or image counts. A homeos.core label on its own
+// must not turn an arbitrary container into a core app, and it cannot hide one.
 func coreOf(c docker.ContainerInfo) string {
-	if v := strings.TrimSpace(strings.ToLower(c.Labels["homeos.core"])); v != "" {
-		if v == "apps" || v == "files" || v == "system" || v == "backup" {
-			return v
-		}
-		return ""
-	}
 	switch icons.Builtin(c.RawName, c.Image) {
 	case "hos:appmanager":
 		return "apps"
@@ -101,7 +95,7 @@ func hostPort(raw string) string {
 	return strings.ToLower(u.Hostname()) + ":" + u.Port()
 }
 
-func registerAppManager(mux *http.ServeMux, protect protector, am *appmanager.Client, baseURL func(context.Context) string, token func() string) {
+func registerAppManager(mux *http.ServeMux, protect, admin protector, am *appmanager.Client, baseURL func(context.Context) string, token func() string) {
 	fail := func(w http.ResponseWriter, err error) {
 		var e *appmanager.Error
 		if errors.As(err, &e) {
@@ -121,7 +115,7 @@ func registerAppManager(mux *http.ServeMux, protect protector, am *appmanager.Cl
 		writeJSON(w, http.StatusOK, am.Status(ctx, baseURL(ctx), token(), maxAge))
 	}))
 
-	mux.HandleFunc("POST /api/appmanager/apps/{name}/{action}", protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/appmanager/apps/{name}/{action}", admin(func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 		out, err := am.Action(ctx, baseURL(ctx), token(), r.PathValue("name"), r.PathValue("action"))

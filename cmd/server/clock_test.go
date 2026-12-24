@@ -17,7 +17,7 @@ func TestCheckTimersRingsOnce(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		saved, err := db.SaveClockItem(conn, "timer", "", item)
+		saved, err := db.SaveClockItem(conn, 1, "timer", "", item)
 		if err != nil {
 			t.Fatal(err)
 		}

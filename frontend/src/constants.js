@@ -1,4 +1,4 @@
-export const LAYOUT_VERSION = 3;
+export const LAYOUT_VERSION = 4;
 
 export const DEFAULT_SETTINGS = {
   layoutVersion: LAYOUT_VERSION,
@@ -35,7 +35,7 @@ export const DEFAULT_SETTINGS = {
   motionEnabled: true,
   navStyle: 'expanded', // 'expanded' (classic dock, default) | 'collapsed' (floating button)
   navPosition: 'center', // 'left' | 'center' | 'right'
-  defaultOpenMode: 'proxy', // for newly added apps
+  defaultOpenMode: 'direct', // for newly added apps; core apps stay embedded
   customWallpaper: null, // 'img:wp-….jpg' when wallpaper === 'custom'
   wallpaperDim: 30, // % darkening (or lightening in light theme) of a photo wallpaper
 };
