@@ -69,12 +69,33 @@ func Init(dataDir string) (*sql.DB, error) {
 	return conn, nil
 }
 
-// Scrub drops leftover plaintext from the WAL and free pages after a secret
-// that used to be stored in the clear is rewritten sealed.
+// Scrub drops leftover plaintext from the WAL and from free pages after a
+// secret that used to be stored in the clear is rewritten sealed.
+//
+// The checkpoint before VACUUM only folds the sealed write into the main
+// file; bytes that no longer belong to a live cell stay on free pages.
+// VACUUM builds a clean database and writes it through the WAL, so the main
+// file keeps those pages until a second checkpoint. Shutting down with
+// SIGTERM does not checkpoint, and the autocheckpoint waits for a thousand
+// pages, so the second checkpoint has to be done here.
 func Scrub(conn *sql.DB) error {
-	if _, err := conn.Exec(`PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
+	if err := checkpointTruncate(conn); err != nil {
 		return err
 	}
-	_, err := conn.Exec(`VACUUM`)
-	return err
+	if _, err := conn.Exec(`VACUUM`); err != nil {
+		return err
+	}
+	return checkpointTruncate(conn)
+}
+
+func checkpointTruncate(conn *sql.DB) error {
+	var busy, log, checkpointed int
+	err := conn.QueryRow(`PRAGMA wal_checkpoint(TRUNCATE)`).Scan(&busy, &log, &checkpointed)
+	if err != nil {
+		return err
+	}
+	if busy != 0 {
+		return fmt.Errorf("wal checkpoint did not finish (busy)")
+	}
+	return nil
 }
