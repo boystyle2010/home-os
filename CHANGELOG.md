@@ -1,6 +1,10 @@
 # Changelog
 
 ## [Unreleased]
+- **Security:** A sign-in flood with long, changing usernames no longer fills the memory. The limiter keeps a fixed-size hash of each name and forgets it when the attempt ends.
+- **Security:** The JSON backup, including the one saved in OmniDrive, no longer contains auth.key. Nothing in the file needs it. Backup files made by 0.19.0 still hold the key: delete the ones you do not need.
+- **Fixed:** Importing a backup never touches auth.key, so a file from another Home OS can no longer stop the server from starting. Its calendar, notes and clock go to the first administrator when their account does not exist here.
+- **Fixed:** A backup file is checked completely before anything is written. A damaged file is refused and the current data stays as it was.
 
 ---
 

@@ -94,7 +94,7 @@ It is a single ~11 MB Go binary with the React UI embedded, stores everything in
 - **Accounts**: the first visitor creates the administrator; after that only administrators add accounts (no open sign-up). Sign in with username + password, **keep me signed in for 30 days**, optional **two-step verification** (TOTP app + one-time backup codes) and **single sign-on** with any OpenID Connect provider (Authentik, Keycloak, Authelia, Google, Microsoft…).
 - Optional per-account **PIN** to unlock a browser that is already signed in (5 wrong PINs → password again). Passwords and PINs are stored as salted PBKDF2-SHA512 hashes; TOTP and SSO secrets are encrypted with AES-256-GCM. Sign-in is rate limited per IP and per username. **Cloudflare Access** sessions are recognised.
 - Administrators manage accounts in Settings (add, reset a password, role, disable, turn off 2FA, delete) and are the only ones who can change server settings and backups.
-- **Backup & restore** of apps and settings as a JSON file.
+- **Backup & restore** of apps, settings, calendar, notes and clock as a JSON file. It holds no key or password, and a file from another Home OS can be imported.
 - English and Vietnamese UI, installable PWA, fonts bundled locally (works offline on your LAN).
 
 ## 📦 Installation

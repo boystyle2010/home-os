@@ -87,7 +87,7 @@ func TestNotesOrderAndBackup(t *testing.T) {
 	if err := json.Unmarshal(raw, &back); err != nil {
 		t.Fatal(err)
 	}
-	if err := ImportBackup(other, back); err != nil {
+	if err := ImportBackup(other, back, nil); err != nil {
 		t.Fatal(err)
 	}
 	notes, _ := ListNotes(other, 1)
@@ -97,7 +97,7 @@ func TestNotesOrderAndBackup(t *testing.T) {
 	}
 
 	// An old backup without events / notes keeps what is there.
-	if err := ImportBackup(other, BackupPayload{Settings: json.RawMessage(`{}`)}); err != nil {
+	if err := ImportBackup(other, BackupPayload{Settings: json.RawMessage(`{}`)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if n, _ := ListNotes(other, 1); len(n) != 2 {
@@ -136,7 +136,7 @@ func TestNoteFolders(t *testing.T) {
 	raw, _ := json.Marshal(payload)
 	var back BackupPayload
 	json.Unmarshal(raw, &back)
-	if err := ImportBackup(other, back); err != nil {
+	if err := ImportBackup(other, back, nil); err != nil {
 		t.Fatal(err)
 	}
 	notes, _ := ListNotes(other, 1)

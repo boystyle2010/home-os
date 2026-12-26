@@ -3,9 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
-	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"io/fs"
 	"log"
 	"net/http"
@@ -709,7 +707,6 @@ func main() {
 			if err != nil {
 				return nil, err
 			}
-			attachAuthKey(cfg.DataDir, p)
 			return json.Marshal(p)
 		},
 		loadLast: func() string { v, _ := db.GetKV(database, "omnidrive_backup_last"); return v },
@@ -811,37 +808,7 @@ func main() {
 	}))
 
 	// 5. Backup & Restore JSON
-	mux.HandleFunc("GET /api/backup/export", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
-		payload, err := db.ExportBackup(database, config.Version)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		attachAuthKey(cfg.DataDir, payload)
-		w.Header().Set("Content-Disposition", `attachment; filename="home-os-backup.json"`)
-		writeJSON(w, http.StatusOK, payload)
-	}))
-
-	mux.HandleFunc("POST /api/backup/import", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
-		var payload db.BackupPayload
-		r.Body = http.MaxBytesReader(w, r.Body, 32<<20)
-		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-			writeError(w, http.StatusBadRequest, "invalid backup json")
-			return
-		}
-		if err := db.ImportBackup(database, payload); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		if id := authMgr.FirstAdminID(); id > 0 {
-			_ = db.ClaimSharedRows(database, id)
-		}
-		if err := restoreAuthKey(cfg.DataDir, payload.AuthKey, authMgr, serverConf); err != nil {
-			writeError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]string{"status": "restored"})
-	}))
+	registerBackup(mux, authMgr.Admin, database, authMgr)
 
 	// 6. Docker Auto-Discovery
 	mux.HandleFunc("GET /api/docker/discovered", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
@@ -1014,33 +981,6 @@ func withSecurityHeaders(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
-}
-
-func attachAuthKey(dataDir string, p *db.BackupPayload) {
-	b, err := os.ReadFile(filepath.Join(dataDir, "auth.key"))
-	if err != nil || len(b) != 32 {
-		return
-	}
-	p.AuthKey = base64.StdEncoding.EncodeToString(b)
-}
-
-func restoreAuthKey(dataDir, raw string, mgr *auth.Manager, conf *serverconf.Store) error {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return nil
-	}
-	b, err := base64.StdEncoding.DecodeString(raw)
-	if err != nil || len(b) != 32 {
-		return fmt.Errorf("backup auth key is invalid")
-	}
-	path := filepath.Join(dataDir, "auth.key")
-	if err := os.WriteFile(path, b, 0o600); err != nil {
-		return err
-	}
-	if err := mgr.ReloadKey(dataDir); err != nil {
-		return err
-	}
-	return conf.UseBox(mgr)
 }
 
 // loadRelaySecret returns the Home Assistant relay HMAC secret. A value that

@@ -265,14 +265,22 @@ func (m *Manager) SecretsRewritten() bool             { return m.secretsRewritte
 func (m *Manager) Seal(plain string) (string, error)  { return m.seal.seal(plain) }
 func (m *Manager) Open(sealed string) (string, error) { return m.seal.open(sealed) }
 
-// ReloadKey reads auth.key again (after a backup restore replaced the file).
-func (m *Manager) ReloadKey(dataDir string) error {
-	seal, err := newSealer(dataDir)
+// UserIDs returns the ID of every account, disabled ones included.
+func (m *Manager) UserIDs() (map[int64]bool, error) {
+	rows, err := m.conn.Query(`SELECT id FROM users`)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	m.seal = seal
-	return nil
+	defer rows.Close()
+	ids := map[int64]bool{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids[id] = true
+	}
+	return ids, rows.Err()
 }
 
 // Admin is Protect for administrator-only endpoints.

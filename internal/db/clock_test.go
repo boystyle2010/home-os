@@ -80,7 +80,7 @@ func TestClockItems(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer other.Close()
-	if err := ImportBackup(other, *payload); err != nil {
+	if err := ImportBackup(other, *payload, nil); err != nil {
 		t.Fatal(err)
 	}
 	st, _ = GetClock(other, 1)
