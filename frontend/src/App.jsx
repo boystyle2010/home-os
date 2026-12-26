@@ -53,6 +53,7 @@ import {
 import { StorageWidget } from './components/OmniDriveUI';
 import HomeAssistantViewer from './components/HomeAssistantUI';
 import { ClockToolsWidget } from './components/ClockWidgets';
+import { webUrl } from './url';
 
 function useMediaQuery(query) {
   const get = () => typeof window !== 'undefined' && window.matchMedia(query).matches;
@@ -569,8 +570,9 @@ export default function App() {
     }).catch(() => {});
 
   const resolveDirectURL = (app) => {
-    if (effectiveMode === 'tunnel' && app.tunnelUrl) return app.tunnelUrl;
-    return app.localUrl || app.tunnelUrl;
+    const tunnel = webUrl(app.tunnelUrl);
+    if (effectiveMode === 'tunnel' && tunnel) return tunnel;
+    return webUrl(app.localUrl) || tunnel;
   };
 
   const saveApp = async (app) => {

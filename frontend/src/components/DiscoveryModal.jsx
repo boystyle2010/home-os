@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus, RefreshCw, X } from 'lucide-react';
 import AppIcon from './AppIcon';
+import { webUrlOk } from '../url';
 
 export default function DiscoveryModal({
   discovered,
@@ -13,6 +14,7 @@ export default function DiscoveryModal({
   docked = false,
 }) {
   const [tab, setTab] = useState('docker');
+  const [error, setError] = useState('');
   const [form, setForm] = useState({
     name: '',
     groupName: 'Smart Home',
@@ -29,6 +31,7 @@ export default function DiscoveryModal({
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!form.name.trim()) return;
+    if (!webUrlOk(form.localUrl) || !webUrlOk(form.tunnelUrl)) return setError(t.urlInvalid);
     onPin({
       id: `custom-${Date.now()}`,
       ...form,
@@ -208,6 +211,7 @@ export default function DiscoveryModal({
                 <option value="proxy">{t.inAppProxy}</option>
                 <option value="direct">{t.smartDirect}</option>
               </select>
+              {error && <p role="alert" className="text-[13px] text-red-400">{error}</p>}
               <button
                 type="submit"
                 className="w-full py-2.5 r-control font-semibold text-white"

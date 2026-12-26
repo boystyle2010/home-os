@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/boystyle2010/home-os/internal/safeurl"
 )
 
 type Client struct {
@@ -163,7 +165,7 @@ func (c *Client) ListContainers(ctx context.Context) ([]ContainerInfo, error) {
 			icon = guessIcon(name, item.Image)
 		}
 
-		localURL := labels["homeos.url.local"]
+		localURL := labelURL(labels, "homeos.url.local")
 		if localURL == "" && publicPort > 0 {
 			localURL = fmt.Sprintf("http://%s:%d", c.LanIP(), publicPort)
 		}
@@ -187,7 +189,7 @@ func (c *Client) ListContainers(ctx context.Context) ([]ContainerInfo, error) {
 			Status:      item.Status,
 			PublicPort:  publicPort,
 			LocalURL:    localURL,
-			TunnelURL:   labels["homeos.url.tunnel"],
+			TunnelURL:   labelURL(labels, "homeos.url.tunnel"),
 			GroupName:   group,
 			Icon:        icon,
 			OpenMode:    openMode,
@@ -201,6 +203,13 @@ func (c *Client) ListContainers(ctx context.Context) ([]ContainerInfo, error) {
 		return strings.ToLower(results[i].Name) < strings.ToLower(results[j].Name)
 	})
 	return results, nil
+}
+
+// labelURL reads an address label. Anyone can publish an image with labels, so
+// one that is not http(s) counts as missing.
+func labelURL(labels map[string]string, key string) string {
+	u, _ := safeurl.CleanLink(labels[key])
+	return u
 }
 
 func prettifyName(raw string) string {

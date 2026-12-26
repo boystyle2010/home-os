@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+
+	"github.com/boystyle2010/home-os/internal/safeurl"
 )
 
 type App struct {
@@ -45,6 +47,7 @@ func ListApps(conn *sql.DB) ([]App, error) {
 		); err != nil {
 			return nil, err
 		}
+		a.dropBadURLs()
 		apps = append(apps, a)
 	}
 	return apps, rows.Err()
@@ -67,10 +70,32 @@ func GetApp(conn *sql.DB, id string) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
+	a.dropBadURLs()
 	return &a, nil
 }
 
+// cleanURLs checks both addresses. The browser opens them as links.
+func (a *App) cleanURLs() error {
+	for _, u := range []*string{&a.LocalURL, &a.TunnelURL} {
+		v, err := safeurl.CleanLink(*u)
+		if err != nil {
+			return err
+		}
+		*u = v
+	}
+	return nil
+}
+
+// dropBadURLs empties addresses an older version saved without a check.
+func (a *App) dropBadURLs() {
+	a.LocalURL, _ = safeurl.CleanLink(a.LocalURL)
+	a.TunnelURL, _ = safeurl.CleanLink(a.TunnelURL)
+}
+
 func UpsertApp(conn *sql.DB, a App) error {
+	if err := a.cleanURLs(); err != nil {
+		return err
+	}
 	if strings.TrimSpace(a.GroupName) == "" {
 		a.GroupName = "General"
 	}

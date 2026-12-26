@@ -222,12 +222,66 @@ func (s *store) set(id int64, column string, value any) error {
 	return err
 }
 
-func (s *store) deleteUser(id int64) error {
-	if _, err := s.db.Exec(`DELETE FROM sessions WHERE user_id = ?`, id); err != nil {
+var errLastAdmin = errors.New("last administrator")
+
+// keepsAdmin is true when the row can stop being an enabled administrator. It is
+// part of the UPDATE or DELETE itself: a count made before the write lets two
+// requests both pass and leave nobody in charge.
+const keepsAdmin = `(role != 'admin' OR disabled != 0 OR
+	EXISTS (SELECT 1 FROM users o WHERE o.role = 'admin' AND o.disabled = 0 AND o.id != users.id))`
+
+type execer interface {
+	Exec(query string, args ...any) (sql.Result, error)
+	QueryRow(query string, args ...any) *sql.Row
+}
+
+// guarded runs a write that ends with "id = ? AND keepsAdmin" and explains why
+// it changed nothing.
+func guarded(q execer, id int64, query string, args ...any) error {
+	res, err := q.Exec(query+` WHERE id = ? AND `+keepsAdmin, append(args, id)...)
+	if err != nil {
 		return err
 	}
-	_, err := s.db.Exec(`DELETE FROM users WHERE id = ?`, id)
-	return err
+	if n, err := res.RowsAffected(); err != nil || n > 0 {
+		return err
+	}
+	var found int
+	if err := q.QueryRow(`SELECT COUNT(*) FROM users WHERE id = ?`, id).Scan(&found); err != nil {
+		return err
+	}
+	if found == 0 {
+		return errNotFound
+	}
+	return errLastAdmin
+}
+
+func (s *store) setRole(id int64, role string) error {
+	if role == RoleAdmin {
+		return s.set(id, "role", role)
+	}
+	return guarded(s.db, id, `UPDATE users SET role = ?`, role)
+}
+
+func (s *store) setDisabled(id int64, disabled bool) error {
+	if !disabled {
+		return s.set(id, "disabled", false)
+	}
+	return guarded(s.db, id, `UPDATE users SET disabled = 1`)
+}
+
+func (s *store) deleteUser(id int64) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := guarded(tx, id, `DELETE FROM users`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM sessions WHERE user_id = ?`, id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // ---- sessions ----

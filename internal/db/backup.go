@@ -97,6 +97,9 @@ func (p *BackupPayload) check(owner func(int64) int64) error {
 		if err := id("app", i, p.Apps[i].ID); err != nil {
 			return err
 		}
+		if err := p.Apps[i].cleanURLs(); err != nil {
+			return badBackup("app %d (%.60q): %v", i+1, p.Apps[i].Name, err)
+		}
 	}
 	for i := range p.Events {
 		e := &p.Events[i]

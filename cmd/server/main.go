@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"log"
 	"net/http"
@@ -26,6 +27,7 @@ import (
 	"github.com/boystyle2010/home-os/internal/network"
 	"github.com/boystyle2010/home-os/internal/omnidrive"
 	"github.com/boystyle2010/home-os/internal/proxy"
+	"github.com/boystyle2010/home-os/internal/safeurl"
 	"github.com/boystyle2010/home-os/internal/serverconf"
 	"github.com/boystyle2010/home-os/internal/system"
 	"github.com/boystyle2010/home-os/internal/weather"
@@ -478,7 +480,11 @@ func main() {
 			return
 		}
 		if err := db.UpsertApp(database, app); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+			code := http.StatusInternalServerError
+			if errors.Is(err, safeurl.ErrNotWeb) {
+				code = http.StatusBadRequest
+			}
+			writeError(w, code, err.Error())
 			return
 		}
 		writeJSON(w, http.StatusCreated, app)
@@ -545,7 +551,11 @@ func main() {
 			app.SortOrder = len(apps) // label-enabled app saved for the first time: append
 		}
 		if err := db.UpsertApp(database, app); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+			code := http.StatusInternalServerError
+			if errors.Is(err, safeurl.ErrNotWeb) {
+				code = http.StatusBadRequest
+			}
+			writeError(w, code, err.Error())
 			return
 		}
 		writeJSON(w, http.StatusOK, app)

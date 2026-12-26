@@ -4,6 +4,7 @@ import AppIcon from './AppIcon';
 import IconPicker from './IconPicker';
 import { AppManagerActions } from './AppManagerUI';
 import { BuiltinAppIcon } from './PimWidgets';
+import { webUrlOk } from '../url';
 
 
 export default function EditAppSheet({ app, health, appManagerUrl, onOpenManager, onSave, onRemove, onClose, settings, t, isLight, page = 0, pageCount = 1, onMovePage }) {
@@ -26,12 +27,10 @@ export default function EditAppSheet({ app, health, appManagerUrl, onOpenManager
   }`;
   const muted = isLight ? 'text-slate-500' : 'text-slate-400';
 
-  const validUrl = (u) => !u || /^https?:\/\/[^\s/]+/i.test(u.trim());
-
   const submit = async (e) => {
     e.preventDefault();
     if (!builtin && !form.name.trim()) return setError(t.nameRequired);
-    if (!validUrl(form.localUrl) || !validUrl(form.tunnelUrl)) return setError(t.urlInvalid);
+    if (!webUrlOk(form.localUrl) || !webUrlOk(form.tunnelUrl)) return setError(t.urlInvalid);
     setSaving(true);
     const ok = await onSave({ ...app, ...form, localUrl: form.localUrl.trim(), tunnelUrl: form.tunnelUrl.trim() });
     setSaving(false);

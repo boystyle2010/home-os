@@ -642,13 +642,16 @@ func (m *Manager) targetUser(w http.ResponseWriter, r *http.Request) *User {
 	return u
 }
 
-// wouldRemoveLastAdmin: true when u is the only enabled administrator.
-func (m *Manager) wouldRemoveLastAdmin(u *User) bool {
-	if u.Role != RoleAdmin || u.Disabled {
-		return false
+// failAccount answers a refused or failed account change.
+func failAccount(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, errLastAdmin):
+		fail(w, http.StatusConflict, "last_admin")
+	case errors.Is(err, errNotFound):
+		fail(w, http.StatusNotFound, "not_found")
+	default:
+		fail(w, http.StatusInternalServerError, "server_error")
 	}
-	n, _ := m.st.countAdmins()
-	return n <= 1
 }
 
 func (m *Manager) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
@@ -680,19 +683,21 @@ func (m *Manager) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusBadRequest, "invalid_role")
 			return
 		}
-		if *body.Role == RoleUser && m.wouldRemoveLastAdmin(u) {
-			fail(w, http.StatusConflict, "last_admin")
+		if err := m.st.setRole(u.ID, *body.Role); err != nil {
+			failAccount(w, err)
 			return
 		}
-		_ = m.st.set(u.ID, "role", *body.Role)
 		changes = append(changes, "role="+*body.Role)
 	}
 	if body.Disabled != nil && *body.Disabled != u.Disabled {
-		if *body.Disabled && (isSelf || m.wouldRemoveLastAdmin(u)) {
+		if *body.Disabled && isSelf {
 			fail(w, http.StatusConflict, "last_admin")
 			return
 		}
-		_ = m.st.set(u.ID, "disabled", *body.Disabled)
+		if err := m.st.setDisabled(u.ID, *body.Disabled); err != nil {
+			failAccount(w, err)
+			return
+		}
 		if *body.Disabled {
 			changes = append(changes, "disabled")
 		} else {
@@ -742,12 +747,8 @@ func (m *Manager) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, "cannot_delete_self")
 		return
 	}
-	if m.wouldRemoveLastAdmin(u) {
-		fail(w, http.StatusConflict, "last_admin")
-		return
-	}
 	if err := m.st.deleteUser(u.ID); err != nil {
-		fail(w, http.StatusInternalServerError, "server_error")
+		failAccount(w, err)
 		return
 	}
 	m.logEvent(r, identityFrom(r).user, "", evUserDelete, true, u.Username)
