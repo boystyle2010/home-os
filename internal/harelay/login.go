@@ -206,6 +206,47 @@ func (r *Relay) saveAll(s *LoginStore, db map[string]map[string]savedLogin) {
 	_ = s.Save(sealed)
 }
 
+// LoginOwners lists every remembered sign-in by account, whatever the "remember" setting.
+func (r *Relay) LoginOwners() map[int64][]LoginInfo {
+	r.loginMu.Lock()
+	defer r.loginMu.Unlock()
+	out := map[int64][]LoginInfo{}
+	s := r.loginStore()
+	if s == nil {
+		return out
+	}
+	for key, m := range parseLogins(s.open(s.Load())) {
+		id, err := strconv.ParseInt(key, 10, 64)
+		if err != nil {
+			continue
+		}
+		for addr, l := range m {
+			out[id] = append(out[id], LoginInfo{Address: addr, Saved: l.Saved})
+		}
+	}
+	return out
+}
+
+// ForgetUserLogin drops one sign-in of an account, whatever the "remember" setting.
+func (r *Relay) ForgetUserLogin(userID int64, address string) bool {
+	r.loginMu.Lock()
+	defer r.loginMu.Unlock()
+	s := r.loginStore()
+	if s == nil {
+		return false
+	}
+	db, key := parseLogins(s.open(s.Load())), strconv.FormatInt(userID, 10)
+	if _, ok := db[key][address]; !ok {
+		return false
+	}
+	delete(db[key], address)
+	if len(db[key]) == 0 {
+		delete(db, key)
+	}
+	r.saveAll(s, db)
+	return true
+}
+
 // ForgetUser drops every sign-in of a deleted account, whatever the "remember" setting.
 func (r *Relay) ForgetUser(userID int64) {
 	r.loginMu.Lock()

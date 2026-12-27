@@ -27,6 +27,7 @@ const (
 	evUserCreate   = "user_create" // by an administrator; detail: the new account
 	evUserUpdate   = "user_update" // detail: account + what changed
 	evUserDelete   = "user_delete"
+	evOrphans      = "orphan_delete" // data of deleted accounts removed; detail: how many items
 )
 
 var loginKinds = []string{evLogin, evLoginFail, evPinUnlock, evPinLockout, evLogout}
@@ -85,6 +86,11 @@ func (m *Manager) logEvent(r *http.Request, u *User, name, kind string, ok bool,
 	if err == nil {
 		_, _ = m.conn.Exec(`DELETE FROM auth_events WHERE id <= (SELECT MAX(id) FROM auth_events) - ?`, maxEvents)
 	}
+}
+
+// LogOrphans records that the signed-in administrator removed data of deleted accounts.
+func (m *Manager) LogOrphans(r *http.Request, n int) {
+	m.logEvent(r, identityFrom(r).user, "", evOrphans, true, strconv.Itoa(n))
 }
 
 func clip(s string, n int) string {

@@ -312,6 +312,18 @@ func (s *Store) RemoveUser(userID int64) error {
 	return err
 }
 
+// All lists every device, of any account.
+func (s *Store) All() ([]Subscription, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.subs()
+}
+
+// RemoveExact forgets one device of exactly this account.
+func (s *Store) RemoveExact(userID int64, endpoint string) (bool, error) {
+	return s.drop(func(d Subscription) bool { return userID > 0 && d.UserID == userID && d.Endpoint == endpoint })
+}
+
 func (s *Store) drop(match func(Subscription) bool) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

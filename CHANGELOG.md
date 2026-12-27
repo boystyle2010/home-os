@@ -15,6 +15,8 @@
 - **Security:** Home Assistant, AppManager and OmniDrive addresses saved by an older version are checked when they are loaded. One that is not http:// or https:// is dropped.
 - **Fixed:** Deleting an account also deletes its calendar, notes, clock, settings, push devices and remembered Home Assistant sign-in. Timers and calendar alerts of a disabled or deleted account stay silent.
 - **Fixed:** Editing an account is all or nothing. A refused request no longer changes the role first and then fails on the password.
+- **Security:** Locking Home OS with the PIN also closes the Home Assistant relay, at once and including connections that are open. This covers "Lock Screen Now", the lock when you leave Home OS, and the end of the 12-hour unlock. Enter the PIN and open Home Assistant again. A lock now counts on the server, so an old unlock cookie is worth nothing. Accounts with a PIN enter it once after this update.
+- **Added:** Settings → Accounts shows data that older versions left behind when an account was deleted: calendar, notes, clock, settings, notification devices and remembered Home Assistant sign-ins. An administrator reads the list, picks items and confirms. Nothing is deleted on its own, and a deletion cannot be undone.
 - **Changed:** Accounts that are not administrators have Settings → Notifications, to turn on Web Push for their own timers and calendar alerts. A device that had it on before the update moves to the account that opens Home OS there; until then it belongs to the first administrator.
 
 ---

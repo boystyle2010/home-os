@@ -18,6 +18,12 @@ import (
 // The relay cookie ends with the Home OS session it came from, and so does a
 // connection that is already open.
 func TestRelayFollowsHomeOSSession(t *testing.T) {
+	t.Run("at the next check", func(t *testing.T) { followSession(t, 20*time.Millisecond, func(*Relay) {}) })
+	// Locking does not wait for the next check.
+	t.Run("at once", func(t *testing.T) { followSession(t, time.Hour, (*Relay).Recheck) })
+}
+
+func followSession(t *testing.T, recheck time.Duration, end func(*Relay)) {
 	ha := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/websocket" {
 			fmt.Fprint(w, "HA")
@@ -35,7 +41,7 @@ func TestRelayFollowsHomeOSSession(t *testing.T) {
 	defer ha.Close()
 	r, srv := newRelay(t, ha.URL)
 	defer srv.Close()
-	r.recheck = 20 * time.Millisecond
+	r.recheck = recheck
 	var ended atomic.Bool
 	r.SetSessionCheck(func(user int64, session string) bool { return user == 1 && session == "s1" && !ended.Load() })
 
@@ -83,7 +89,13 @@ func TestRelayFollowsHomeOSSession(t *testing.T) {
 	if _, err := br.ReadByte(); err == nil || err == io.EOF {
 		t.Fatalf("cut while signed in: %v", err)
 	}
+	r.Recheck() // somebody else locked: this connection stays
+	_ = conn.SetReadDeadline(time.Now().Add(150 * time.Millisecond))
+	if _, err := br.ReadByte(); err == nil || err == io.EOF {
+		t.Fatalf("cut by another session: %v", err)
+	}
 	ended.Store(true)
+	end(r)
 	if get(ck) != http.StatusUnauthorized {
 		t.Fatal("still in after the Home OS session ended")
 	}

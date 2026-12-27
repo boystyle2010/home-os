@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -63,6 +64,7 @@ type Manager struct {
 	// secretsRewritten: the session secret was stored as plaintext and is now sealed.
 	secretsRewritten bool
 	onDelete         []func(userID int64)
+	onClosed         func()
 }
 
 // NewManager creates the auth manager. cf may be nil to disable Cloudflare Access.
@@ -198,7 +200,7 @@ func (m *Manager) Status(r *http.Request) Status {
 	if u != nil {
 		st.User = u
 		st.PinEnabled = u.PinEnabled
-		st.Locked = u.PinEnabled && !m.unlocked(r, sess.ID)
+		st.Locked = u.PinEnabled && !m.unlocked(r, sess)
 	}
 	st.SignedIn = u != nil
 	st.Authenticated = u != nil && !st.Locked
@@ -223,7 +225,7 @@ func identityFrom(r *http.Request) identity {
 func (m *Manager) Protect(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sess, u := m.current(r)
-		if u == nil || (u.PinEnabled && !m.unlocked(r, sess.ID)) {
+		if u == nil || (u.PinEnabled && !m.unlocked(r, sess)) {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "authentication required"})
 			return
 		}
@@ -263,13 +265,25 @@ func SessionID(r *http.Request) string {
 }
 
 // AdminSession reports whether this session is still signed in, to an enabled
-// administrator. Signing out, a password change, a demotion or a deletion ends it.
+// administrator, and not locked by its PIN. Signing out, a password change, a
+// demotion or a deletion ends it; the PIN opens a locked one again.
 func (m *Manager) AdminSession(userID int64, sessID string) bool {
 	var n int
+	now := time.Now().Unix()
 	err := m.conn.QueryRow(`SELECT COUNT(*) FROM sessions s JOIN users u ON u.id = s.user_id
-		WHERE s.id = ? AND u.id = ? AND s.expires_at > ? AND u.disabled = 0 AND u.role = ?`,
-		sessID, userID, time.Now().Unix(), RoleAdmin).Scan(&n)
+		WHERE s.id = ? AND u.id = ? AND s.expires_at > ? AND u.disabled = 0 AND u.role = ?
+		AND (u.pin_hash = '' OR s.unlocked_until > ?)`,
+		sessID, userID, now, RoleAdmin, now).Scan(&n)
 	return err == nil && n > 0
+}
+
+// OnSessionClosed sets what runs right after a session was locked or signed out.
+func (m *Manager) OnSessionClosed(fn func()) { m.onClosed = fn }
+
+func (m *Manager) sessionClosed() {
+	if m.onClosed != nil {
+		m.onClosed()
+	}
 }
 
 // OnUserDeleted adds a cleanup for data kept outside the account tables.
@@ -402,10 +416,17 @@ func (m *Manager) unlockSig(sessID string, exp int64) string {
 
 func (m *Manager) setUnlock(w http.ResponseWriter, r *http.Request, sessID string) {
 	exp := time.Now().Add(unlockTTL).Unix()
+	if err := m.st.setUnlockedUntil(sessID, exp); err != nil {
+		log.Printf("auth: unlock: %v", err) // stays locked: the PIN is asked again
+	}
 	m.setCookie(w, r, unlockCookie, strconv.FormatInt(exp, 10)+"."+m.unlockSig(sessID, exp), 0)
 }
 
-func (m *Manager) unlocked(r *http.Request, sessID string) bool {
+// unlocked needs both: the cookie of this browser, and a session that was not locked since.
+func (m *Manager) unlocked(r *http.Request, sess *session) bool {
+	if time.Now().Unix() >= sess.Unlocked {
+		return false
+	}
 	c, err := r.Cookie(unlockCookie)
 	if err != nil {
 		return false
@@ -418,5 +439,5 @@ func (m *Manager) unlocked(r *http.Request, sessID string) bool {
 	if err != nil || time.Now().Unix() >= exp {
 		return false
 	}
-	return subtle.ConstantTimeCompare([]byte(sig), []byte(m.unlockSig(sessID, exp))) == 1
+	return subtle.ConstantTimeCompare([]byte(sig), []byte(m.unlockSig(sess.ID, exp))) == 1
 }

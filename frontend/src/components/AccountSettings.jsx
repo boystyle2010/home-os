@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  Activity, Check, Copy, History, KeyRound, ListChecks, Loader2, Lock, LogIn, LogOut, MonitorSmartphone, Plus, ShieldAlert,
+  Activity, Check, Copy, FileQuestion, History, KeyRound, ListChecks, Loader2, Lock, LogIn, LogOut, MonitorSmartphone, Plus, ShieldAlert,
   ShieldCheck, ShieldOff, Trash2, Unlock, UserCog, UserMinus, UserPlus, Zap,
 } from 'lucide-react';
 import { authError, takeSsoError } from './AuthForm';
@@ -489,6 +489,7 @@ const EVENT_ICON = {
   login: LogIn, login_fail: ShieldAlert, pin_unlock: Unlock, pin_lockout: ShieldAlert, logout: LogOut,
   password_change: KeyRound, pin_set: Lock, pin_off: Lock, pin_auto: Zap, totp_on: ShieldCheck, totp_off: ShieldOff,
   backup_codes: ListChecks, signout_others: MonitorSmartphone, user_create: UserPlus, user_update: UserCog, user_delete: UserMinus,
+  orphan_delete: Trash2,
 };
 
 export function eventTitle(t, e) {
@@ -585,6 +586,7 @@ function EventsPage({ t, ui, isLight, logins, isAdmin }) {
                       {deviceName(e.device)}{e.ip ? ` · ${e.ip}` : ''}
                     </div>
                     {e.detail && e.kind.startsWith('user_') && <div className={`mt-0.5 text-[13px] ${ui.muted}`}>{e.detail}</div>}
+                    {e.detail && e.kind === 'orphan_delete' && <div className={`mt-0.5 text-[13px] ${ui.muted}`}>{t.orphanCount.replace('{n}', e.detail)}</div>}
                     {e.current && (
                       <span className="inline-block mt-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ color: ui.accent, backgroundColor: `${ui.accent}1f` }}>
                         {t.evtThisDevice}
@@ -658,6 +660,104 @@ export function UsersPage({ t, accent, isLight, authStatus }) {
         />
       ))}
       <p className={`text-[13px] leading-relaxed px-5 ${ui.muted}`}>{t.usersHelp}</p>
+      <OrphanData t={t} ui={ui} isLight={isLight} />
+    </div>
+  );
+}
+
+const orphanKey = (o) => `${o.userId}|${o.kind}|${o.id}`;
+
+function OrphanText({ o, t, ui }) {
+  const day = o.date || (o.saved ? new Date(o.saved * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '');
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="block text-[15px] font-medium leading-snug break-words">{o.title || t[`orphan_${o.kind}`]}</span>
+      <span className={`block text-[12.5px] ${ui.muted}`}>{[o.title && t[`orphan_${o.kind}`], day].filter(Boolean).join(' · ')}</span>
+    </span>
+  );
+}
+
+// What deleted accounts left behind (older versions kept it). Nothing is deleted on its
+// own and nothing is ticked in advance: look, pick, read the list once more, delete.
+function OrphanData({ t, ui, isLight }) {
+  const [groups, setGroups] = useState(null); // null: not opened yet
+  const [picked, setPicked] = useState(() => new Set());
+  const [confirming, setConfirming] = useState(false);
+  const { busy, msg, setMsg, run } = useAction(t);
+  const line = isLight ? 'divide-slate-900/[0.06]' : 'divide-white/[0.06]';
+  const all = groups ? groups.flatMap((g) => g.items) : [];
+  const chosen = all.filter((o) => picked.has(orphanKey(o)));
+  const count = (n) => t.orphanCount.replace('{n}', n);
+
+  const view = async () => {
+    const data = await run(() => api('GET', '/api/orphans'));
+    if (data) { setGroups(data.groups); setPicked(new Set()); }
+  };
+  const toggle = (items, on) => setPicked((old) => {
+    const next = new Set(old);
+    items.forEach((o) => (on ? next.add(orphanKey(o)) : next.delete(orphanKey(o))));
+    return next;
+  });
+  const remove = async () => {
+    const data = await run(() => api('POST', '/api/orphans/delete', { items: chosen.map(({ userId, kind, id }) => ({ userId, kind, id })) }));
+    setConfirming(false);
+    if (!data) return;
+    setGroups(data.groups);
+    setPicked(new Set());
+    setMsg({ ok: true, text: t.orphanDeleted.replace('{n}', data.deleted) });
+  };
+
+  return (
+    <div data-orphans className={`liquid-glass border p-4 space-y-3 ${ui.card}`}>
+      <CardTitle ui={ui} icon={<FileQuestion size={18} />} title={t.orphanTitle} subtitle={t.orphanHelp} />
+      {!groups && <Btn ui={ui} kind="ghost" busy={busy} onClick={view} className="w-full">{t.orphanView}</Btn>}
+      {groups && !all.length && <p className={`text-[14px] ${ui.muted}`}>{t.orphanNone}</p>}
+      {!confirming && groups?.map((g) => {
+        const every = g.items.every((o) => picked.has(orphanKey(o)));
+        return (
+          <div key={g.userId} className={`r-tile overflow-hidden ${ui.sub}`}>
+            <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+              <span className="min-w-0 text-[13.5px] font-semibold truncate">{g.username || t.orphanUnknown} <span className={`font-normal ${ui.muted}`}>#{g.userId} · {count(g.items.length)}</span></span>
+              <button type="button" onClick={() => toggle(g.items, !every)} className="shrink-0 min-h-9 text-[13.5px] font-semibold" style={{ color: ui.accent }}>
+                {every ? t.orphanNoneSel : t.orphanAllSel}
+              </button>
+            </div>
+            <div className={`max-h-80 overflow-y-auto divide-y ${line}`}>
+              {g.items.map((o) => (
+                <label key={orphanKey(o)} className="px-3.5 py-2.5 flex items-center gap-3 cursor-pointer">
+                  <input type="checkbox" className="w-5 h-5 shrink-0" style={{ accentColor: ui.accent }}
+                    checked={picked.has(orphanKey(o))} onChange={(e) => toggle([o], e.target.checked)} />
+                  <OrphanText o={o} t={t} ui={ui} />
+                </label>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+      {!confirming && all.length > 0 && (
+        <Btn ui={ui} kind="danger" disabled={!chosen.length} onClick={() => { setMsg(null); setConfirming(true); }} className="w-full">
+          <Trash2 size={16} /> {t.orphanDelete.replace('{n}', chosen.length)}
+        </Btn>
+      )}
+      {confirming && (
+        <div data-orphan-confirm className="space-y-3">
+          <p className="text-[14px] font-semibold text-rose-500">{t.orphanConfirm.replace('{n}', chosen.length)}</p>
+          <div className={`max-h-80 overflow-y-auto r-tile divide-y ${line} ${ui.sub}`}>
+            {chosen.map((o) => (
+              <div key={orphanKey(o)} className="px-3.5 py-2.5 flex items-center gap-3">
+                <Trash2 size={16} className="shrink-0 text-rose-500" />
+                <OrphanText o={o} t={t} ui={ui} />
+                <span className={`shrink-0 text-[12.5px] ${ui.muted}`}>#{o.userId}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <Btn ui={ui} kind="ghost" disabled={busy} onClick={() => setConfirming(false)} className="flex-1">{t.cancel}</Btn>
+            <Btn ui={ui} kind="danger" busy={busy} onClick={remove} className="flex-1">{t.orphanForever}</Btn>
+          </div>
+        </div>
+      )}
+      <Msg msg={msg} />
     </div>
   );
 }

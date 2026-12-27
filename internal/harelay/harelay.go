@@ -75,6 +75,7 @@ type Relay struct {
 	// the relay (nil in tests: any).
 	sessionOKFn func(userID int64, session string) bool
 	recheck     time.Duration // how often an open connection asks again
+	kick        chan struct{} // closed (and replaced) to make open connections ask now
 }
 
 func New(secret []byte, conf func() Config) *Relay {
@@ -94,6 +95,7 @@ func New(secret []byte, conf func() Config) *Relay {
 		used:      map[string]int64{},
 		transport: tr,
 		recheck:   30 * time.Second,
+		kick:      make(chan struct{}),
 	}
 }
 
@@ -113,11 +115,25 @@ type ticket struct {
 }
 
 // SetSessionCheck ends a relay session with the Home OS session it came from:
-// signed out, password changed, account demoted, disabled or deleted.
+// signed out, locked, password changed, account demoted, disabled or deleted.
 func (r *Relay) SetSessionCheck(fn func(userID int64, session string) bool) {
 	r.mu.Lock()
 	r.sessionOKFn = fn
 	r.mu.Unlock()
+}
+
+// Recheck makes every open connection check its Home OS session now, not at the next tick.
+func (r *Relay) Recheck() {
+	r.mu.Lock()
+	close(r.kick)
+	r.kick = make(chan struct{})
+	r.mu.Unlock()
+}
+
+func (r *Relay) kicked() <-chan struct{} {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.kick
 }
 
 func (r *Relay) mac(s string) string {
@@ -217,7 +233,8 @@ func secureRequest(req *http.Request) bool {
 func (r *Relay) setSession(w http.ResponseWriter, req *http.Request, userID int64, session string) {
 	exp := r.now().Add(CookieTTL)
 	http.SetCookie(w, &http.Cookie{
-		Name: CookieName, Value: r.cookieValue(userID, session, exp), Path: "/", Expires: exp, MaxAge: int(CookieTTL / time.Second),
+		// Until the browser closes, like the PIN unlock: every open from Home OS makes a new one.
+		Name: CookieName, Value: r.cookieValue(userID, session, exp), Path: "/",
 		HttpOnly: true, Secure: secureRequest(req),
 		// Lax: sent in the Home OS frame (same site: same host / parent domain), not cross-site.
 		SameSite: http.SameSiteLaxMode,
@@ -245,6 +262,7 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		page(w, http.StatusServiceUnavailable, "Home Assistant through Home OS is turned off", "Turn it on in Home OS → Settings → Home Assistant.")
 		return
 	}
+	kick := r.kicked() // before the check: a lock in between is not missed
 	uid, ok := r.sessionUser(req)
 	if !ok {
 		page(w, http.StatusUnauthorized, "Open Home Assistant from Home OS", "This address only works from the Home Assistant icon in Home OS.")
@@ -300,13 +318,13 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	}
 	ctx, cancel := context.WithCancel(req.Context())
 	defer cancel()
-	go r.watch(ctx, cancel, req)
+	go r.watch(ctx, cancel, req, kick)
 	rp.ServeHTTP(w, req.WithContext(ctx))
 }
 
 // watch cuts a connection that stays open (WebSocket, camera stream) once its Home OS
 // session has ended.
-func (r *Relay) watch(ctx context.Context, cancel context.CancelFunc, req *http.Request) {
+func (r *Relay) watch(ctx context.Context, cancel context.CancelFunc, req *http.Request, kick <-chan struct{}) {
 	tick := time.NewTicker(r.recheck)
 	defer tick.Stop()
 	for {
@@ -314,10 +332,12 @@ func (r *Relay) watch(ctx context.Context, cancel context.CancelFunc, req *http.
 		case <-ctx.Done():
 			return
 		case <-tick.C:
-			if !r.sessionOK(req) {
-				cancel()
-				return
-			}
+		case <-kick:
+			kick = r.kicked()
+		}
+		if !r.sessionOK(req) {
+			cancel()
+			return
 		}
 	}
 }

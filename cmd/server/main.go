@@ -698,6 +698,8 @@ func main() {
 	})
 	haRelay.SetLoginStore(haLogins)
 	haRelay.SetSessionCheck(authMgr.AdminSession)
+	authMgr.OnSessionClosed(haRelay.Recheck)
+	registerOrphans(mux, authMgr, database, push, haRelay)
 	authMgr.OnUserDeleted(haRelay.ForgetUser)
 	haRelay.AdoptLegacy(authMgr.FirstAdminID())
 	haPort := ""

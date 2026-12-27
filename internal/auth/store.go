@@ -68,6 +68,9 @@ var migrations = []string{
 	// When the password or the SSO provider last proved who this is. 0 = not known
 	// (a session made by Cloudflare Access, or before this column existed).
 	`ALTER TABLE sessions ADD COLUMN auth_at INTEGER NOT NULL DEFAULT 0`,
+	// Until when the PIN is considered entered (0 = locked). The browser's unlock
+	// cookie alone does not tell the server that the screen was locked.
+	`ALTER TABLE sessions ADD COLUMN unlocked_until INTEGER NOT NULL DEFAULT 0`,
 }
 
 const (
@@ -332,6 +335,7 @@ type session struct {
 	ExpiresAt   int64
 	PinFailures int
 	AuthAt      int64
+	Unlocked    int64 // unlocked until (unix); only matters with a PIN
 }
 
 func tokenHash(token string) string {
@@ -374,8 +378,8 @@ func (s *store) sessionByToken(token string) (*session, error) {
 	}
 	sess := &session{}
 	var remember int
-	err := s.db.QueryRow(`SELECT id, user_id, remember, expires_at, pin_failures, auth_at FROM sessions WHERE id = ?`, tokenHash(token)).
-		Scan(&sess.ID, &sess.UserID, &remember, &sess.ExpiresAt, &sess.PinFailures, &sess.AuthAt)
+	err := s.db.QueryRow(`SELECT id, user_id, remember, expires_at, pin_failures, auth_at, unlocked_until FROM sessions WHERE id = ?`, tokenHash(token)).
+		Scan(&sess.ID, &sess.UserID, &remember, &sess.ExpiresAt, &sess.PinFailures, &sess.AuthAt, &sess.Unlocked)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, errNotFound
 	}
@@ -388,6 +392,11 @@ func (s *store) sessionByToken(token string) (*session, error) {
 	}
 	sess.Remember = remember != 0
 	return sess, nil
+}
+
+func (s *store) setUnlockedUntil(id string, until int64) error {
+	_, err := s.db.Exec(`UPDATE sessions SET unlocked_until = ? WHERE id = ?`, until, id)
+	return err
 }
 
 func (s *store) deleteSession(id string) error {

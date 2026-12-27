@@ -64,6 +64,7 @@ func (m *Manager) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/auth/logout", func(w http.ResponseWriter, r *http.Request) {
 		if sess, u := m.current(r); sess != nil {
 			_ = m.st.deleteSession(sess.ID)
+			m.sessionClosed()
 			m.logEvent(r, u, "", evLogout, true, "")
 		}
 		m.clearCookies(w, r)
@@ -74,8 +75,16 @@ func (m *Manager) Register(mux *http.ServeMux) {
 		st.SignedIn, st.Authenticated, st.Locked, st.User, st.PinEnabled = false, false, false, nil, false
 		writeJSON(w, http.StatusOK, m.statusPayload(st))
 	})
-	// Lock: forget the PIN unlock on this browser (the password session stays).
+	// Lock: forget the PIN unlock of this session (the password session stays). What
+	// was opened with it, the Home Assistant relay, closes too.
 	mux.HandleFunc("POST /api/auth/lock", func(w http.ResponseWriter, r *http.Request) {
+		if sess, u := m.current(r); u != nil {
+			if err := m.st.setUnlockedUntil(sess.ID, 0); err != nil {
+				fail(w, http.StatusInternalServerError, "server_error")
+				return
+			}
+			m.sessionClosed()
+		}
 		m.setCookie(w, r, unlockCookie, "", -1)
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
@@ -307,6 +316,7 @@ func (m *Manager) handlePin(w http.ResponseWriter, r *http.Request) {
 		if n >= maxPinFailures {
 			// Too many wrong PINs: this device must sign in with the password again.
 			_ = m.st.deleteSession(sess.ID)
+			m.sessionClosed()
 			m.clearCookies(w, r)
 			_ = m.st.set(u.ID, "cf_blocked", 1) // and Cloudflare Access must not sign it straight back in
 			m.logEvent(r, u, "", evPinLockout, false, "")
