@@ -4,7 +4,7 @@ import {
   Activity, Check, Copy, History, KeyRound, ListChecks, Loader2, Lock, LogIn, LogOut, MonitorSmartphone, Plus, ShieldAlert,
   ShieldCheck, ShieldOff, Trash2, Unlock, UserCog, UserMinus, UserPlus, Zap,
 } from 'lucide-react';
-import { authError } from './AuthForm';
+import { authError, takeSsoError } from './AuthForm';
 import { Section, SettingsRow, SolidIcon } from './SettingsBits';
 
 async function api(method, url, body) {
@@ -55,7 +55,16 @@ function Btn({ ui, kind = 'primary', busy, children, className = '', ...props })
 
 function Msg({ msg }) {
   if (!msg) return null;
-  return <div className={`text-[13px] font-medium ${msg.ok ? 'text-emerald-500' : 'text-rose-500'}`} role="status">{msg.text}</div>;
+  return (
+    <div className={`text-[13px] font-medium ${msg.ok ? 'text-emerald-500' : 'text-rose-500'}`} role="status">
+      {msg.text}
+      {msg.reauth && (
+        <a href="/api/account/reauth" data-reauth className="hos-btn-primary mt-3 w-full h-12 r-control flex items-center justify-center gap-2 text-[15px] font-semibold text-white bg-indigo-500">
+          <LogIn size={16} /> {msg.reauth}
+        </a>
+      )}
+    </div>
+  );
 }
 
 function CardTitle({ icon, title, subtitle, ui, right }) {
@@ -79,7 +88,7 @@ function useAction(t) {
     setMsg(null);
     const { ok, data } = await fn();
     setBusy(false);
-    setMsg(ok ? (okText ? { ok: true, text: okText } : null) : { ok: false, text: authError(t, data) });
+    setMsg(ok ? (okText ? { ok: true, text: okText } : null) : { ok: false, text: authError(t, data), reauth: data.error === 'reauth_required' && t.reauthBtn });
     return ok ? data : null;
   }, [t]);
   return { busy, msg, setMsg, run };
@@ -183,9 +192,12 @@ export function SecurityPage({ t, accent, isLight, authStatus, onOpen, onLock, o
   const { account, noAccount, load } = useAccount();
   const [lastLogin, setLastLogin] = useState(null);
   const [confirmOthers, setConfirmOthers] = useState(false);
+  const [ssoMsg, setSsoMsg] = useState(null);
   const { busy, msg, setMsg, run } = useAction(t);
 
   useEffect(() => {
+    const code = takeSsoError(); // back from signing in again at the SSO provider
+    if (code) setSsoMsg({ ok: false, text: authError(t, { error: code }), reauth: t.reauthBtn });
     api('GET', '/api/account/activity?type=logins&limit=1').then(({ ok, data }) => ok && setLastLogin(data[0] || null));
   }, []);
 
@@ -212,6 +224,7 @@ export function SecurityPage({ t, accent, isLight, authStatus, onOpen, onLock, o
 
   return (
     <div className="space-y-6">
+      <Msg msg={ssoMsg} />
       {/* who you are */}
       <div className={`liquid-glass border p-4 flex items-center gap-4 ${ui.card}`}>
         <span

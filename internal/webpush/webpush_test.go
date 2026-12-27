@@ -12,6 +12,8 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"math/big"
 	"net/http"
@@ -69,7 +71,110 @@ func (b *browser) decrypt(t *testing.T, body []byte) []byte {
 	return plain[:len(plain)-1]
 }
 
-func TestSendAll(t *testing.T) {
+// plainBox stands in for auth.key: sealed text is reversible but not the plain text.
+type plainBox struct{ broken bool }
+
+func (plainBox) Seal(p string) (string, error) { return "v1:" + b64.EncodeToString([]byte(p)), nil }
+func (b plainBox) Open(s string) (string, error) {
+	if b.broken {
+		return "", errors.New("cannot open")
+	}
+	raw, err := b64.DecodeString(strings.TrimPrefix(s, "v1:"))
+	return string(raw), err
+}
+
+func devices(t *testing.T, s *Store, user int64) []Subscription {
+	t.Helper()
+	d, err := s.Devices(user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func TestDevicesBelongToAccounts(t *testing.T) {
+	conn, err := db.Init(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	b := newBrowser(t)
+	dev := func(n string) Subscription { return b.sub("https://web.push.apple.com/" + n) }
+
+	// 0.19 stored both values as plain text and devices without an account.
+	legacy, _ := json.Marshal([]Subscription{dev("old1"), dev("old2")})
+	if err := db.SetKV(conn, kvSubs, string(legacy)); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SetKV(conn, kvKeys, `{"d":"`+b64.EncodeToString(b.priv.Bytes())+`"}`); err != nil {
+		t.Fatal(err)
+	}
+	s := New(conn, plainBox{}, func() int64 { return 1 })
+	if done, err := s.Migrate(); !done || err != nil {
+		t.Fatalf("migrate: %v %v", done, err)
+	}
+	if done, _ := s.Migrate(); done {
+		t.Fatal("sealed twice")
+	}
+	for _, k := range []string{kvSubs, kvKeys} {
+		if raw, _ := db.GetKV(conn, k); !strings.HasPrefix(raw, "v1:") {
+			t.Fatalf("%s is not sealed: %s", k, raw)
+		}
+	}
+	if pub, _ := s.PublicKey(); pub != b64.EncodeToString(b.priv.PublicKey().Bytes()) {
+		t.Fatal("the key pair changed: every device would have to turn notifications on again")
+	}
+
+	// Until the device is claimed only the first administrator has it.
+	if len(devices(t, s, 1)) != 2 || len(devices(t, s, 2)) != 0 {
+		t.Fatal("old devices belong to the first administrator")
+	}
+	if ok, _ := s.Claim(2, dev("old2").Endpoint); !ok {
+		t.Fatal("claim")
+	}
+	if ok, _ := s.Claim(1, dev("old2").Endpoint); ok {
+		t.Fatal("a claimed device was taken over")
+	}
+
+	// 20 fake devices of one account do not push out the others.
+	for i := 0; i < MaxDevices+5; i++ {
+		if err := s.Add(3, dev(fmt.Sprint("fake", i))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(devices(t, s, 1)) != 1 || len(devices(t, s, 2)) != 1 || len(devices(t, s, 3)) != MaxDevices {
+		t.Fatalf("devices: %d %d %d", len(devices(t, s, 1)), len(devices(t, s, 2)), len(devices(t, s, 3)))
+	}
+	// Nobody removes or tests someone else's device.
+	if ok, _ := s.Remove(3, dev("old2").Endpoint); ok || len(devices(t, s, 2)) != 1 {
+		t.Fatal("removed another account's device")
+	}
+	if err := s.SendTo(context.Background(), 3, dev("old2").Endpoint, Message{}); err == nil {
+		t.Fatal("sent to another account's device")
+	}
+	// The same browser used by another account moves.
+	if err := s.Add(1, dev("old2")); err != nil || len(devices(t, s, 2)) != 0 || len(devices(t, s, 1)) != 2 {
+		t.Fatalf("move: %v", err)
+	}
+	if err := s.RemoveUser(3); err != nil || len(devices(t, s, 3)) != 0 || len(devices(t, s, 1)) != 2 {
+		t.Fatalf("remove user: %v", err)
+	}
+
+	// Unreadable secrets are an error, never replaced.
+	before, _ := db.GetKV(conn, kvSubs)
+	bad := New(conn, plainBox{broken: true}, func() int64 { return 1 })
+	if _, err := bad.PublicKey(); err == nil {
+		t.Fatal("made a new key pair over an unreadable one")
+	}
+	if err := bad.Add(1, dev("x")); err == nil {
+		t.Fatal("replaced an unreadable list")
+	}
+	if after, _ := db.GetKV(conn, kvSubs); after != before {
+		t.Fatal("the list changed")
+	}
+}
+
+func TestSendUser(t *testing.T) {
 	conn, err := db.Init(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -93,27 +198,27 @@ func TestSendAll(t *testing.T) {
 	AllowHost = func(h string) bool { return h == "127.0.0.1" }
 	defer func() { AllowHost = old }()
 
-	s := New(conn)
+	s := New(conn, plainBox{}, func() int64 { return 1 })
 	s.Client = srv.Client()
 	pubKey, err := s.PublicKey()
 	if err != nil {
 		t.Fatal(err)
 	}
 	a, b := newBrowser(t), newBrowser(t)
-	if err := s.Add(a.sub(srv.URL + "/a")); err != nil {
+	if err := s.Add(1, a.sub(srv.URL+"/a")); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Add(b.sub(srv.URL + "/gone")); err != nil {
+	if err := s.Add(1, b.sub(srv.URL+"/gone")); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Add(a.sub(srv.URL + "/a")); err != nil || len(s.Devices()) != 2 {
-		t.Fatalf("same endpoint must replace: %v %d", err, len(s.Devices()))
+	if err := s.Add(1, a.sub(srv.URL+"/a")); err != nil || len(devices(t, s, 1)) != 2 {
+		t.Fatalf("same endpoint must replace: %v %d", err, len(devices(t, s, 1)))
 	}
-	n, err := s.SendAll(context.Background(), Message{Title: "Hết giờ", Body: "5 phút", Tag: "timer"})
+	n, err := s.SendUser(context.Background(), 1, Message{Title: "Hết giờ", Body: "5 phút", Tag: "timer"})
 	if err != nil || n != 1 {
 		t.Fatalf("sent %d, err %v", n, err)
 	}
-	if d := s.Devices(); len(d) != 1 || !strings.HasSuffix(d[0].Endpoint, "/a") {
+	if d := devices(t, s, 1); len(d) != 1 || !strings.HasSuffix(d[0].Endpoint, "/a") {
 		t.Fatalf("410 device not removed: %+v", d)
 	}
 	h := hits["/a"]
@@ -148,13 +253,13 @@ func TestSendAll(t *testing.T) {
 		t.Fatal("bad VAPID signature")
 	}
 	// the key pair is kept: a new store over the same database has the same public key
-	if k2, _ := New(conn).PublicKey(); k2 != pubKey {
+	if k2, _ := New(conn, plainBox{}, func() int64 { return 1 }).PublicKey(); k2 != pubKey {
 		t.Fatal("VAPID key not kept")
 	}
-	if err := s.SendTo(context.Background(), srv.URL+"/a", Message{Title: "Test"}); err != nil {
+	if err := s.SendTo(context.Background(), 1, srv.URL+"/a", Message{Title: "Test"}); err != nil {
 		t.Fatal(err)
 	}
-	if ok, _ := s.Remove(srv.URL + "/a"); !ok || len(s.Devices()) != 0 {
+	if ok, _ := s.Remove(1, srv.URL+"/a"); !ok || len(devices(t, s, 1)) != 0 {
 		t.Fatal("remove")
 	}
 }

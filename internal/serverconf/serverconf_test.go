@@ -53,6 +53,33 @@ func TestSaveLoad(t *testing.T) {
 	}
 }
 
+// An address saved before addresses were checked must not reach the browser.
+func TestOldAddressesAreCleaned(t *testing.T) {
+	conn, err := db.Init(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if err := db.SetKV(conn, kvKey, `{"appManagerUrl":"javascript:alert(1)","omniDriveUrl":"http://192.168.1.10:8080",
+		"homeAssistant":{"enabled":true,"url":"javascript:alert(2)","relayLan":"data:text/html,x","relayPublic":"https://ha.example.com"}}`); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := s.Get()
+	if h := c.HomeAssistant; c.AppManagerURL != "" || h.URL != "" || h.RelayLan != "" || h.Enabled {
+		t.Fatalf("kept a script address: %+v", c)
+	}
+	if c.OmniDriveURL != "http://192.168.1.10:8080" || c.HomeAssistant.RelayPublic != "https://ha.example.com" {
+		t.Fatalf("dropped a good address: %+v", c)
+	}
+	if _, err := s.Save(c); err != nil {
+		t.Fatalf("settings cannot be saved any more: %v", err)
+	}
+}
+
 func TestHomeAssistantConfig(t *testing.T) {
 	c := Config{HomeAssistant: HomeAssistant{Enabled: true}}
 	if err := Normalize(&c); err == nil {

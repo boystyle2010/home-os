@@ -7,6 +7,15 @@
 - **Fixed:** Two administrators who step down, or remove each other, at the same moment can no longer leave Home OS without an administrator.
 - **Fixed:** Importing a backup never touches auth.key, so a file from another Home OS can no longer stop the server from starting. Its calendar, notes and clock go to the first administrator when their account does not exist here.
 - **Fixed:** A backup file is checked completely before anything is written. A damaged file is refused and the current data stays as it was.
+- **Security:** An account made by SSO without a password must sign in at the provider again (within 10 minutes) before it sets a password or a PIN, or changes two-step verification. An old signed-in browser, or one signed in by Cloudflare Access, is not enough.
+- **Security:** "Link existing accounts by email" needs `email_verified: true` from the SSO provider. A missing claim used to count as verified. Microsoft Entra ID usually does not send it: accounts that are linked already keep working, new ones are not linked by email. An unverified address is no longer stored on a new account.
+- **Security:** The Home Assistant relay follows the Home OS session. Signing out, a new password, or losing the administrator role closes it, including connections that are open (within 30 seconds). Open Home Assistant from Home OS once after this update.
+- **Security:** Web Push devices belong to the account that turned them on. Timers and calendar alerts go only to their owner's devices, nobody sees or removes the devices of another account, and the limit of 20 is per account. The push key and the device list are sealed with auth.key.
+- **Security:** Without a usable ha-relay.key, Home Assistant sign-ins are not remembered. They used to be stored as plain text.
+- **Security:** Home Assistant, AppManager and OmniDrive addresses saved by an older version are checked when they are loaded. One that is not http:// or https:// is dropped.
+- **Fixed:** Deleting an account also deletes its calendar, notes, clock, settings, push devices and remembered Home Assistant sign-in. Timers and calendar alerts of a disabled or deleted account stay silent.
+- **Fixed:** Editing an account is all or nothing. A refused request no longer changes the role first and then fails on the password.
+- **Changed:** Accounts that are not administrators have Settings → Notifications, to turn on Web Push for their own timers and calendar alerts. A device that had it on before the update moves to the account that opens Home OS there; until then it belongs to the first administrator.
 
 ---
 

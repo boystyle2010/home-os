@@ -14,7 +14,7 @@ import (
 )
 
 // Web Push (Settings → Notifications → This device): Clock timers and Calendar reminders
-// reach every browser / Home Screen web app that turned notifications on, next to Bark.
+// reach the browsers / Home Screen web apps of the account they belong to, next to Bark.
 // What is sent follows the same switches as Bark (Timers / Calendar events); unlike Bark
 // it does not need a device key. iPhone: only for Home OS added to the Home Screen over https.
 func registerWebPush(mux *http.ServeMux, authMgr *auth.Manager, conn *sql.DB, push *webpush.Store) {
@@ -30,7 +30,12 @@ func registerWebPush(mux *http.ServeMux, authMgr *auth.Manager, conn *sql.DB, pu
 			Endpoint string `json:"endpoint"` // the page compares it with its own subscription
 		}
 		devs := []dev{}
-		for _, d := range push.Devices() {
+		mine, err := push.Devices(auth.UserID(r))
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		for _, d := range mine {
 			devs = append(devs, dev{d.Name, d.Added, d.Endpoint})
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"publicKey": key, "devices": devs})
@@ -41,7 +46,7 @@ func registerWebPush(mux *http.ServeMux, authMgr *auth.Manager, conn *sql.DB, pu
 			writeError(w, http.StatusBadRequest, "invalid json")
 			return
 		}
-		if err := push.Add(sub); err != nil {
+		if err := push.Add(auth.UserID(r), sub); err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
@@ -55,12 +60,28 @@ func registerWebPush(mux *http.ServeMux, authMgr *auth.Manager, conn *sql.DB, pu
 			writeError(w, http.StatusBadRequest, "invalid json")
 			return
 		}
-		ok, err := push.Remove(body.Endpoint)
+		ok, err := push.Remove(auth.UserID(r), body.Endpoint)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]bool{"removed": ok})
+	}))
+	// A device that turned notifications on before devices had an account.
+	mux.HandleFunc("POST /api/webpush/claim", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Endpoint string `json:"endpoint"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid json")
+			return
+		}
+		ok, err := push.Claim(auth.UserID(r), body.Endpoint)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"claimed": ok})
 	}))
 	mux.HandleFunc("POST /api/webpush/test", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
@@ -76,7 +97,7 @@ func registerWebPush(mux *http.ServeMux, authMgr *auth.Manager, conn *sql.DB, pu
 		if settingsLang(conn) == "en" {
 			text = "Test notification — this device gets notifications from Home OS."
 		}
-		if err := push.SendTo(ctx, body.Endpoint, webpush.Message{Title: title, Body: text, Tag: "test", URL: "/"}); err != nil {
+		if err := push.SendTo(ctx, auth.UserID(r), body.Endpoint, webpush.Message{Title: title, Body: text, Tag: "test", URL: "/"}); err != nil {
 			writeError(w, http.StatusBadGateway, err.Error())
 			return
 		}
@@ -85,17 +106,18 @@ func registerWebPush(mux *http.ServeMux, authMgr *auth.Manager, conn *sql.DB, pu
 }
 
 // withWebPush sends the same text as a Web Push next to Bark (send), when the switch
-// for that kind (on) is on. It counts as sent when either reached a device.
+// for that kind (on) is on: Bark to the household key, Web Push only to the devices of
+// the account the timer or event belongs to. It counts as sent when either reached a device.
 func withWebPush(push *webpush.Store, conf func() serverconf.Notify, on func(serverconf.Notify) bool, tag, url string,
-	send func(title, body string) (bool, error)) func(title, body string) (bool, error) {
-	return func(title, body string) (bool, error) {
+	send func(title, body string) (bool, error)) func(userID int64, title, body string) (bool, error) {
+	return func(userID int64, title, body string) (bool, error) {
 		sent, err := send(title, body)
-		if !on(conf()) || len(push.Devices()) == 0 {
+		if !on(conf()) {
 			return sent, err
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		n, perr := push.SendAll(ctx, webpush.Message{Title: title, Body: body, Tag: tag, URL: url})
+		n, perr := push.SendUser(ctx, userID, webpush.Message{Title: title, Body: body, Tag: tag, URL: url})
 		if perr != nil {
 			log.Printf("web push: %v", perr)
 		}

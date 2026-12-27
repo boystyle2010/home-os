@@ -27,6 +27,7 @@ const (
 	sessionTTL       = 24 * time.Hour      // without "remember": a browser-session cookie, at most a day
 	unlockTTL        = 12 * time.Hour      // after the PIN: until the browser closes, at most 12 h
 	maxPinFailures   = 5                   // then the password is needed again
+	reauthWindow     = 10 * time.Minute    // an account without a password must have signed in this recently to change its security
 )
 
 // Status is what /api/auth/status returns (and what Protect decides on).
@@ -61,6 +62,7 @@ type Manager struct {
 	oidc   *oidcManager
 	// secretsRewritten: the session secret was stored as plaintext and is now sealed.
 	secretsRewritten bool
+	onDelete         []func(userID int64)
 }
 
 // NewManager creates the auth manager. cf may be nil to disable Cloudflare Access.
@@ -251,6 +253,28 @@ func (m *Manager) FirstAdminID() int64 {
 	return id
 }
 
+// SessionID identifies the session of a request inside Protect / Admin. It is
+// the stored hash, so it cannot be used as a cookie.
+func SessionID(r *http.Request) string {
+	if s := identityFrom(r).sess; s != nil {
+		return s.ID
+	}
+	return ""
+}
+
+// AdminSession reports whether this session is still signed in, to an enabled
+// administrator. Signing out, a password change, a demotion or a deletion ends it.
+func (m *Manager) AdminSession(userID int64, sessID string) bool {
+	var n int
+	err := m.conn.QueryRow(`SELECT COUNT(*) FROM sessions s JOIN users u ON u.id = s.user_id
+		WHERE s.id = ? AND u.id = ? AND s.expires_at > ? AND u.disabled = 0 AND u.role = ?`,
+		sessID, userID, time.Now().Unix(), RoleAdmin).Scan(&n)
+	return err == nil && n > 0
+}
+
+// OnUserDeleted adds a cleanup for data kept outside the account tables.
+func (m *Manager) OnUserDeleted(fn func(userID int64)) { m.onDelete = append(m.onDelete, fn) }
+
 // UserActive reports whether the account exists and is not disabled.
 func (m *Manager) UserActive(id int64) bool {
 	if id <= 0 {
@@ -315,12 +339,17 @@ func (m *Manager) clearCookies(w http.ResponseWriter, r *http.Request) {
 // startSession signs the user in on this browser. The PIN is not asked right
 // after a password or SSO sign-in. A Cloudflare Access sign-in (fromCF) only
 // stands in for the password: an account with a PIN still has to enter it.
-func (m *Manager) startSession(w http.ResponseWriter, r *http.Request, u *User, remember, fromCF bool) error {
+// authAt is when the password or the SSO provider proved who this is.
+func (m *Manager) startSession(w http.ResponseWriter, r *http.Request, u *User, remember, fromCF bool, authAt time.Time) error {
+	proved := int64(0)
+	if !fromCF {
+		proved = authAt.Unix()
+	}
 	ttl, maxAge := sessionTTL, 0 // 0 = browser-session cookie
 	if remember {
 		ttl, maxAge = rememberTTL, int(rememberTTL.Seconds())
 	}
-	tok, sess, err := m.st.createSession(u.ID, remember, ttl, r.UserAgent(), strings.TrimPrefix(clientIP(r), "ip:"))
+	tok, sess, err := m.st.createSession(u.ID, remember, ttl, r.UserAgent(), strings.TrimPrefix(clientIP(r), "ip:"), proved)
 	if err != nil {
 		return err
 	}
@@ -358,7 +387,7 @@ func (m *Manager) cfSignIn(w http.ResponseWriter, r *http.Request) *User {
 	if err != nil || u.Disabled || u.cfBlocked {
 		return nil
 	}
-	if m.startSession(w, r, u, false, true) != nil {
+	if m.startSession(w, r, u, false, true, time.Time{}) != nil {
 		return nil
 	}
 	m.logEvent(r, u, "", evLogin, true, "cloudflare")

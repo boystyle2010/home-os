@@ -178,7 +178,7 @@ func (m *Manager) handleSetup(w http.ResponseWriter, r *http.Request) {
 		_ = db.SetKV(m.conn, legacyPinHashKey, "")
 	}
 	m.lim.reset(ip)
-	if err := m.startSession(w, r, u, true, false); err != nil {
+	if err := m.startSession(w, r, u, true, false, time.Now()); err != nil {
 		fail(w, http.StatusInternalServerError, "server_error")
 		return
 	}
@@ -240,7 +240,7 @@ func (m *Manager) handleLogin(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	m.lim.reset(ip, uk)
-	if err := m.startSession(w, r, u, body.Remember, false); err != nil {
+	if err := m.startSession(w, r, u, body.Remember, false, time.Now()); err != nil {
 		fail(w, http.StatusInternalServerError, "server_error")
 		return
 	}
@@ -346,11 +346,16 @@ func (m *Manager) me(w http.ResponseWriter, r *http.Request) (*User, *session) {
 	return u, id.sess
 }
 
-// confirmPassword checks the current password before a security change. Accounts
-// made by SSO without a password are trusted by their fresh SSO session.
-func (m *Manager) confirmPassword(w http.ResponseWriter, r *http.Request, u *User, password string) bool {
+// confirmPassword checks the current password before a security change. An account
+// made by SSO has none: it must have signed in at the provider a moment ago, so an
+// old "keep me signed in" session cannot set a password, a PIN or 2FA.
+func (m *Manager) confirmPassword(w http.ResponseWriter, r *http.Request, u *User, sess *session, password string) bool {
 	if !u.HasPassword {
-		return true
+		if time.Since(time.Unix(sess.AuthAt, 0)) <= reauthWindow {
+			return true
+		}
+		fail(w, http.StatusForbidden, "reauth_required")
+		return false
 	}
 	key := "confirm:" + strconv.FormatInt(u.ID, 10)
 	wait, release := m.lim.Hold(key)
@@ -398,15 +403,17 @@ func (m *Manager) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "password_mismatch")
 		return
 	}
-	if !m.confirmPassword(w, r, u, body.Current) {
+	if !m.confirmPassword(w, r, u, sess, body.Current) {
 		return
 	}
 	hash, err := hashSecret(body.New)
-	if err != nil || m.st.set(u.ID, "password_hash", hash) != nil {
-		fail(w, http.StatusInternalServerError, "server_error")
+	if err == nil {
+		err = m.st.update(u.ID, true, sess.ID, change{"password_hash", hash}) // signs out your other devices
+	}
+	if err != nil {
+		failAccount(w, err)
 		return
 	}
-	_ = m.st.deleteUserSessions(u.ID, sess.ID) // sign out your other devices
 	m.logEvent(r, u, "", evPassword, true, "")
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
@@ -428,7 +435,7 @@ func (m *Manager) handleSetPin(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid_pin")
 		return
 	}
-	if !m.confirmPassword(w, r, u, body.Password) {
+	if !m.confirmPassword(w, r, u, sess, body.Password) {
 		return
 	}
 	hash := ""
@@ -439,11 +446,10 @@ func (m *Manager) handleSetPin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := m.st.set(u.ID, "pin_hash", hash); err != nil {
-		fail(w, http.StatusInternalServerError, "server_error")
+	if err := m.st.update(u.ID, false, "", change{"pin_hash", hash}, change{"pin_len", len(body.Pin)}); err != nil {
+		failAccount(w, err)
 		return
 	}
-	_ = m.st.set(u.ID, "pin_len", len(body.Pin))
 	m.setUnlock(w, r, sess.ID) // you just proved who you are: stay unlocked here
 	if hash != "" {
 		m.logEvent(r, u, "", evPinSet, true, "")
@@ -458,8 +464,8 @@ func (m *Manager) handleTOTPSetup(w http.ResponseWriter, r *http.Request) {
 		Password string `json:"password"`
 	}
 	_ = readJSON(r, &body)
-	u, _ := m.me(w, r)
-	if u == nil || !m.confirmPassword(w, r, u, body.Password) {
+	u, sess := m.me(w, r)
+	if u == nil || !m.confirmPassword(w, r, u, sess, body.Password) {
 		return
 	}
 	secret, err := newTOTPSecret()
@@ -507,16 +513,17 @@ func (m *Manager) handleTOTPEnable(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "server_error")
 		return
 	}
-	for col, v := range map[string]any{"totp_secret": u.totpPending, "totp_pending": "", "totp_enabled": 1, "totp_last": counter, "backup_codes": stored} {
-		if m.st.set(u.ID, col, v) != nil {
-			fail(w, http.StatusInternalServerError, "server_error")
-			return
-		}
+	if err := m.st.update(u.ID, false, "", change{"totp_secret", u.totpPending}, change{"totp_pending", ""}, change{"totp_enabled", 1},
+		change{"totp_last", counter}, change{"backup_codes", stored}); err != nil {
+		failAccount(w, err)
+		return
 	}
 	m.lim.reset(key)
 	m.logEvent(r, u, "", evTOTPOn, true, "")
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "backupCodes": codes})
 }
+
+var totpOff = []change{{"totp_secret", ""}, {"totp_pending", ""}, {"totp_enabled", 0}, {"totp_last", 0}, {"backup_codes", ""}}
 
 func (m *Manager) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 	var body struct {
@@ -524,8 +531,8 @@ func (m *Manager) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 		Code     string `json:"code"`
 	}
 	_ = readJSON(r, &body)
-	u, _ := m.me(w, r)
-	if u == nil || !m.confirmPassword(w, r, u, body.Password) {
+	u, sess := m.me(w, r)
+	if u == nil || !m.confirmPassword(w, r, u, sess, body.Password) {
 		return
 	}
 	if u.TOTPEnabled {
@@ -545,8 +552,9 @@ func (m *Manager) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 		}
 		m.lim.reset(key)
 	}
-	for col, v := range map[string]any{"totp_secret": "", "totp_pending": "", "totp_enabled": 0, "totp_last": 0, "backup_codes": ""} {
-		_ = m.st.set(u.ID, col, v)
+	if err := m.st.update(u.ID, false, "", totpOff...); err != nil {
+		failAccount(w, err)
+		return
 	}
 	m.logEvent(r, u, "", evTOTPOff, true, "")
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -557,8 +565,8 @@ func (m *Manager) handleBackupCodes(w http.ResponseWriter, r *http.Request) {
 		Password string `json:"password"`
 	}
 	_ = readJSON(r, &body)
-	u, _ := m.me(w, r)
-	if u == nil || !m.confirmPassword(w, r, u, body.Password) {
+	u, sess := m.me(w, r)
+	if u == nil || !m.confirmPassword(w, r, u, sess, body.Password) {
 		return
 	}
 	if !u.TOTPEnabled {
@@ -672,39 +680,27 @@ func (m *Manager) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	self := identityFrom(r).user
 	isSelf := self != nil && self.ID == u.ID
-	var changes []string
-	defer func() {
-		if len(changes) > 0 {
-			m.logEvent(r, self, "", evUserUpdate, true, u.Username+": "+strings.Join(changes, ", "))
-		}
-	}()
+	// Check everything first, then write once: a refused request changes nothing.
+	var set []change
+	var done []string
+	signOut, keep := false, ""
 	if body.Role != nil && *body.Role != u.Role {
 		if *body.Role != RoleAdmin && *body.Role != RoleUser {
 			fail(w, http.StatusBadRequest, "invalid_role")
 			return
 		}
-		if err := m.st.setRole(u.ID, *body.Role); err != nil {
-			failAccount(w, err)
-			return
-		}
-		changes = append(changes, "role="+*body.Role)
+		set, done = append(set, change{"role", *body.Role}), append(done, "role="+*body.Role)
 	}
 	if body.Disabled != nil && *body.Disabled != u.Disabled {
 		if *body.Disabled && isSelf {
 			fail(w, http.StatusConflict, "last_admin")
 			return
 		}
-		if err := m.st.setDisabled(u.ID, *body.Disabled); err != nil {
-			failAccount(w, err)
-			return
-		}
+		set = append(set, change{"disabled", *body.Disabled})
 		if *body.Disabled {
-			changes = append(changes, "disabled")
+			done, signOut = append(done, "disabled"), true
 		} else {
-			changes = append(changes, "enabled")
-		}
-		if *body.Disabled {
-			_ = m.st.deleteUserSessions(u.ID, "")
+			done = append(done, "enabled")
 		}
 	}
 	if body.Password != nil {
@@ -713,28 +709,33 @@ func (m *Manager) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		hash, err := hashSecret(*body.Password)
-		if err != nil || m.st.set(u.ID, "password_hash", hash) != nil {
+		if err != nil {
 			fail(w, http.StatusInternalServerError, "server_error")
 			return
 		}
-		keep := ""
+		set, done, signOut = append(set, change{"password_hash", hash}), append(done, "password"), true
 		if isSelf {
 			keep = identityFrom(r).sess.ID
 		}
-		_ = m.st.deleteUserSessions(u.ID, keep)
-		changes = append(changes, "password")
 	}
 	if body.ResetTOTP {
-		for col, v := range map[string]any{"totp_secret": "", "totp_pending": "", "totp_enabled": 0, "totp_last": 0, "backup_codes": ""} {
-			_ = m.st.set(u.ID, col, v)
-		}
-		changes = append(changes, "2fa reset")
+		set, done = append(set, totpOff...), append(done, "2fa reset")
 	}
 	if body.ResetPin {
-		_ = m.st.set(u.ID, "pin_hash", "")
-		changes = append(changes, "pin reset")
+		set, done = append(set, change{"pin_hash", ""}), append(done, "pin reset")
 	}
-	fresh, _ := m.st.userByID(u.ID)
+	if len(set) > 0 {
+		if err := m.st.update(u.ID, signOut, keep, set...); err != nil {
+			failAccount(w, err)
+			return
+		}
+		m.logEvent(r, self, "", evUserUpdate, true, u.Username+": "+strings.Join(done, ", "))
+	}
+	fresh, err := m.st.userByID(u.ID)
+	if err != nil {
+		failAccount(w, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, fresh)
 }
 
@@ -750,6 +751,9 @@ func (m *Manager) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
 	if err := m.st.deleteUser(u.ID); err != nil {
 		failAccount(w, err)
 		return
+	}
+	for _, fn := range m.onDelete {
+		fn(u.ID)
 	}
 	m.logEvent(r, identityFrom(r).user, "", evUserDelete, true, u.Username)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})

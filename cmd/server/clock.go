@@ -131,14 +131,15 @@ func registerClock(mux *http.ServeMux, protect protector, conn *sql.DB) {
 
 // timerAlarm sends the Bark alarm for an ended Clock timer; it returns false when
 // Bark alerts for timers are off.
-type timerAlarm func(title, body string) (bool, error)
+type timerAlarm func(userID int64, title, body string) (bool, error)
 
 // watchTimers rings (through Bark) every Clock timer that ends, so the phone sounds
 // and vibrates even when Home OS is closed — a web page can't do that by itself on
 // iOS. Timers that ended more than two minutes ago (e.g. while the server was down)
 // are not announced.
-func watchTimers(ctx context.Context, conn *sql.DB, alarm timerAlarm) {
-	fired := map[string]int64{} // timer id -> endsAt already announced
+// Timers of a disabled account (active) stay silent.
+func watchTimers(ctx context.Context, conn *sql.DB, active func(int64) bool, alarm timerAlarm) {
+	fired := map[string]int64{} // account|timer id -> endsAt already announced
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
 	for {
@@ -146,28 +147,29 @@ func watchTimers(ctx context.Context, conn *sql.DB, alarm timerAlarm) {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
-			checkTimers(conn, alarm, fired, time.Now().UnixMilli())
+			checkTimers(conn, active, alarm, fired, time.Now().UnixMilli())
 		}
 	}
 }
 
-func checkTimers(conn *sql.DB, alarm timerAlarm, fired map[string]int64, now int64) {
+func checkTimers(conn *sql.DB, active func(int64) bool, alarm timerAlarm, fired map[string]int64, now int64) {
 	timers, err := db.AllTimers(conn)
 	if err != nil {
 		return
 	}
 	live := map[string]bool{}
 	for _, t := range timers {
-		live[t.ID] = true
-		if t.EndsAt <= 0 || t.EndsAt > now || fired[t.ID] == t.EndsAt {
+		key := fmt.Sprintf("%d|%s", t.UserID, t.ID) // two accounts can have the same timer id
+		live[key] = true
+		if t.EndsAt <= 0 || t.EndsAt > now || fired[key] == t.EndsAt {
 			continue
 		}
-		fired[t.ID] = t.EndsAt
-		if now-t.EndsAt > 2*60*1000 {
+		fired[key] = t.EndsAt
+		if now-t.EndsAt > 2*60*1000 || !active(t.UserID) {
 			continue
 		}
 		title, body := timerText(conn, t)
-		if sent, err := alarm(title, body); err != nil {
+		if sent, err := alarm(t.UserID, title, body); err != nil {
 			log.Printf("clock: timer alarm: %v", err)
 		} else if sent {
 			log.Printf("clock: timer %s ended, Bark alarm sent", t.ID)

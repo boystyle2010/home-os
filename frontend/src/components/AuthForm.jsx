@@ -17,7 +17,7 @@ async function post(url, body) {
 }
 
 // Read (once) an SSO error the server put in the address after a failed redirect.
-function takeSsoError() {
+export function takeSsoError() {
   if (typeof window === 'undefined') return '';
   const params = new URLSearchParams(window.location.search);
   const code = params.get('sso_error');

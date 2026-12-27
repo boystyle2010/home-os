@@ -75,7 +75,7 @@ func registerHomeAssistant(mux *http.ServeMux, admin protector, conf func() serv
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, http.StatusOK, map[string]any{
-			"ticket": relay.SignTicket(auth.UserID(r), back), "enter": harelay.PathPrefix + "enter", "port": relayPort,
+			"ticket": relay.SignTicket(auth.UserID(r), auth.SessionID(r), back), "enter": harelay.PathPrefix + "enter", "port": relayPort,
 		})
 	}))
 	mux.HandleFunc("GET /api/homeassistant/logins", admin(func(w http.ResponseWriter, r *http.Request) {

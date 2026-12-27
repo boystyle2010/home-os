@@ -92,12 +92,12 @@ func TestLastAdminGuard(t *testing.T) {
 	m, _, _ := admins(t, 2)
 	a0, _ := m.st.userByName("adm0")
 	a1, _ := m.st.userByName("adm1")
-	if err := m.st.setRole(a1.ID, RoleUser); err != nil {
+	if err := m.st.update(a1.ID, false, "", change{"role", RoleUser}); err != nil {
 		t.Fatalf("one of two administrators can step down: %v", err)
 	}
 	for name, err := range map[string]error{
-		"demote":  m.st.setRole(a0.ID, RoleUser),
-		"disable": m.st.setDisabled(a0.ID, true),
+		"demote":  m.st.update(a0.ID, false, "", change{"role", RoleUser}),
+		"disable": m.st.update(a0.ID, true, "", change{"disabled", true}),
 		"delete":  m.st.deleteUser(a0.ID),
 	} {
 		if err != errLastAdmin {
@@ -112,19 +112,19 @@ func TestLastAdminGuard(t *testing.T) {
 		t.Fatalf("a refused delete signed the administrator out (%d sessions)", sessions)
 	}
 	// A disabled administrator does not count, and can be removed.
-	if err := m.st.setRole(a1.ID, RoleAdmin); err != nil {
+	if err := m.st.update(a1.ID, false, "", change{"role", RoleAdmin}); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.st.setDisabled(a1.ID, true); err != nil {
+	if err := m.st.update(a1.ID, true, "", change{"disabled", true}); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.st.setRole(a0.ID, RoleUser); err != errLastAdmin {
+	if err := m.st.update(a0.ID, false, "", change{"role", RoleUser}); err != errLastAdmin {
 		t.Fatalf("a disabled administrator was counted: %v", err)
 	}
 	if err := m.st.deleteUser(a1.ID); err != nil {
 		t.Fatalf("delete a disabled administrator: %v", err)
 	}
-	if err := m.st.setRole(a1.ID, RoleUser); err != errNotFound {
+	if err := m.st.update(a1.ID, false, "", change{"role", RoleUser}); err != errNotFound {
 		t.Fatalf("missing account: %v", err)
 	}
 }

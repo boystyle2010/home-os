@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/boystyle2010/home-os/internal/db"
+	"github.com/boystyle2010/home-os/internal/safeurl"
 )
 
 const kvKey = "server_config"
@@ -118,9 +119,22 @@ func Load(conn *sql.DB) (*Store, error) {
 		if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
 			return nil, fmt.Errorf("server config: %w", err)
 		}
+		cleanAddresses(&cfg)
 		s.cfg = cfg
 	}
 	return s, nil
+}
+
+// cleanAddresses drops an address an older version saved without checking it: the
+// browser opens these as links or frames, so only http and https may stay.
+func cleanAddresses(c *Config) {
+	h := &c.HomeAssistant
+	for _, f := range []*string{&c.AppManagerURL, &c.OmniDriveURL, &h.URL, &h.RelayLan, &h.RelayPublic} {
+		*f, _ = safeurl.CleanLink(*f)
+	}
+	if h.URL == "" {
+		h.Enabled = false
+	}
 }
 
 func defaults() Config {

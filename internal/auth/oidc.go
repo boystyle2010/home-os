@@ -61,6 +61,7 @@ type oidcPublic struct {
 type oidcFlow struct {
 	nonce, verifier string
 	remember        bool
+	reauth          string // session ID that asked to prove the sign-in again, "" = a normal sign-in
 	created         time.Time
 }
 
@@ -156,14 +157,30 @@ func back(w http.ResponseWriter, r *http.Request, errCode string) {
 	http.Redirect(w, r, target, http.StatusFound)
 }
 
+// backTo is back, or for a repeated sign-in the way back to the security settings.
+func backTo(w http.ResponseWriter, r *http.Request, reauth bool, errCode string) {
+	if !reauth {
+		back(w, r, errCode)
+		return
+	}
+	target := "/?show=security"
+	if errCode != "" {
+		target += "&sso_error=" + url.QueryEscape(errCode)
+	}
+	http.Redirect(w, r, target, http.StatusFound)
+}
+
 func (o *oidcManager) register(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/auth/oidc/login", o.handleLogin)
+	mux.HandleFunc("GET /api/auth/oidc/login", func(w http.ResponseWriter, r *http.Request) { o.handleLogin(w, r, "") })
+	// The same account signs in at the provider again before it changes its security settings.
+	mux.HandleFunc("GET /api/account/reauth", o.m.Protect(func(w http.ResponseWriter, r *http.Request) { o.handleLogin(w, r, SessionID(r)) }))
 	mux.HandleFunc("GET "+callbackPath, o.handleCallback)
 	mux.HandleFunc("GET /api/auth/oidc/config", o.m.Admin(o.handleGetConfig))
 	mux.HandleFunc("PUT /api/auth/oidc/config", o.m.Admin(o.handlePutConfig))
 }
 
-func (o *oidcManager) handleLogin(w http.ResponseWriter, r *http.Request) {
+func (o *oidcManager) handleLogin(w http.ResponseWriter, r *http.Request, reauth string) {
+	back := func(w http.ResponseWriter, r *http.Request, errCode string) { backTo(w, r, reauth != "", errCode) }
 	c := o.config()
 	if !o.ready(c) {
 		back(w, r, "sso_off")
@@ -195,11 +212,20 @@ func (o *oidcManager) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if len(o.flows) > 1000 { // a flood of unfinished sign-ins: start over
 		clear(o.flows)
 	}
-	o.flows[state] = oidcFlow{nonce: nonce, verifier: verifier, remember: r.URL.Query().Get("remember") == "1", created: now}
+	o.flows[state] = oidcFlow{nonce: nonce, verifier: verifier, remember: r.URL.Query().Get("remember") == "1", reauth: reauth, created: now}
 	o.mu.Unlock()
 
 	o.m.setCookie(w, r, oidcCookie, state, int(oidcFlowTTL.Seconds()))
-	http.Redirect(w, r, oc.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), http.StatusFound)
+	opts := []oauth2.AuthCodeOption{oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)}
+	if reauth != "" {
+		// Ask for the password again, not a click through the provider's own session.
+		prompt := "login"
+		if c.Issuer == "https://accounts.google.com" { // knows only none, consent and select_account
+			prompt = "select_account"
+		}
+		opts = append(opts, oauth2.SetAuthURLParam("prompt", prompt))
+	}
+	http.Redirect(w, r, oc.AuthCodeURL(state, opts...), http.StatusFound)
 }
 
 type oidcClaims struct {
@@ -209,6 +235,7 @@ type oidcClaims struct {
 	PreferredUsername string `json:"preferred_username"`
 	Name              string `json:"name"`
 	Nonce             string `json:"nonce"`
+	AuthTime          int64  `json:"auth_time"`
 	Groups            []any  `json:"groups"`
 }
 
@@ -230,9 +257,10 @@ func (o *oidcManager) handleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if q.Get("error") != "" {
-		back(w, r, "sso_denied")
+		backTo(w, r, flow.reauth != "", "sso_denied")
 		return
 	}
+	back := func(w http.ResponseWriter, r *http.Request, errCode string) { backTo(w, r, flow.reauth != "", errCode) }
 	cfg := o.config()
 	if !o.ready(cfg) {
 		back(w, r, "sso_off")
@@ -283,12 +311,36 @@ func (o *oidcManager) handleCallback(w http.ResponseWriter, r *http.Request) {
 		back(w, r, "account_disabled")
 		return
 	}
-	if err := o.m.startSession(w, r, u, flow.remember, false); err != nil {
+	remember := flow.remember
+	if flow.reauth != "" {
+		sess, cur := o.m.current(r)
+		if sess == nil || sess.ID != flow.reauth || cur.ID != u.ID {
+			back(w, r, "sso_other_account")
+			return
+		}
+		remember = sess.Remember
+	}
+	if err := o.m.startSession(w, r, u, remember, false, provedAt(cl.AuthTime, idt.IssuedAt, time.Now())); err != nil {
 		back(w, r, "server_error")
 		return
 	}
+	if flow.reauth != "" {
+		_ = o.m.st.deleteSession(flow.reauth) // replaced by the new one
+	}
 	o.m.logEvent(r, u, "", evLogin, true, "sso")
 	back(w, r, "")
+}
+
+// provedAt is when the user proved who they are at the provider. auth_time is
+// optional; its age is measured on the provider's own clock.
+func provedAt(authTime int64, issued, now time.Time) time.Time {
+	if authTime <= 0 {
+		return now
+	}
+	if age := issued.Sub(time.Unix(authTime, 0)); age > 0 {
+		return now.Add(-age)
+	}
+	return now
 }
 
 func inGroups(have []any, allowed []string) bool {
@@ -313,16 +365,30 @@ func (o *oidcManager) accountFor(cfg oidcConfig, subject string, cl oidcClaims) 
 	if u, err := st.userByOIDC(subject); err == nil {
 		return u, ""
 	}
-	verified := cl.EmailVerified == nil || *cl.EmailVerified // providers without the claim only send verified emails
+	// Only a provider that says so has checked the address. Without the claim anybody
+	// could type an administrator's email there and be let into that account.
+	verified := cl.EmailVerified != nil && *cl.EmailVerified
 	email := strings.TrimSpace(cl.Email)
-	if cfg.LinkByEmail && email != "" && verified {
-		if u, err := st.userByEmailOrName(email); err == nil && !u.SSO {
-			_ = st.set(u.ID, "oidc_subject", subject)
+	if cfg.LinkByEmail && email != "" {
+		u, err := st.userByEmailOrName(email)
+		match := err == nil && !u.SSO
+		if match && cl.EmailVerified == nil {
+			return nil, "sso_email_unverified" // say why, do not make a second account
+		}
+		if match && verified {
+			set := []change{{"oidc_subject", subject}}
 			if u.Email == "" {
-				_ = st.set(u.ID, "email", email)
+				set = append(set, change{"email", email})
+			}
+			if err := st.update(u.ID, false, "", set...); err != nil {
+				return nil, "server_error"
 			}
 			return u, ""
 		}
+	}
+	storedEmail := email // Cloudflare Access signs in by this address, so it must be a checked one
+	if !verified {
+		storedEmail = ""
 	}
 	if !cfg.AutoCreate {
 		return nil, "sso_no_account"
@@ -334,7 +400,7 @@ func (o *oidcManager) accountFor(cfg oidcConfig, subject string, cl oidcClaims) 
 			suffix := strconv.Itoa(i + 1)
 			name = trimTo(base, 32-len(suffix)) + suffix
 		}
-		u, err := st.createUser(name, "", cfg.DefaultRole, subject, email)
+		u, err := st.createUser(name, "", cfg.DefaultRole, subject, storedEmail)
 		if err == nil {
 			return u, ""
 		}

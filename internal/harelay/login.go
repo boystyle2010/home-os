@@ -36,7 +36,8 @@ import (
 // LoginStore keeps the remembered sign-ins (JSON) on the Home OS server.
 // With a 32-byte Key the JSON is sealed with AES-256-GCM ("v1:" + base64(nonce|data)),
 // so the Home Assistant refresh tokens are not readable from the database alone.
-// Plain JSON saved by older versions is still read (and sealed on the next save).
+// Plain JSON saved by older versions is sealed by SealStored. Without a key nothing is
+// remembered: a token is never written as plain text.
 type LoginStore struct {
 	Load func() string
 	Save func(string) error
@@ -77,17 +78,32 @@ func (s *LoginStore) open(raw string) string {
 	return string(plain)
 }
 
-func (s *LoginStore) seal(plain string) string {
+func (s *LoginStore) seal(plain string) (string, error) {
 	g := s.aead()
-	if g == nil || plain == "" {
-		return plain
+	if g == nil {
+		return "", errors.New("no key to seal the sign-ins")
 	}
 	nonce := make([]byte, g.NonceSize())
 	if _, err := rand.Read(nonce); err != nil {
-		return ""
+		return "", err
 	}
 	out := g.Seal(nonce, nonce, []byte(plain), []byte("ha_relay_logins"))
-	return sealPrefix + base64.StdEncoding.EncodeToString(out)
+	return sealPrefix + base64.StdEncoding.EncodeToString(out), nil
+}
+
+// SealStored seals sign-ins an older version left as plain text; true when it changed
+// something. Without a key they are forgotten: Home Assistant asks to sign in again.
+func (s *LoginStore) SealStored() (bool, error) {
+	raw := s.Load()
+	if raw == "" || strings.HasPrefix(raw, sealPrefix) {
+		return false, nil
+	}
+	sealed, err := s.seal(raw)
+	if err != nil {
+		log.Printf("ha relay: %v, the remembered Home Assistant sign-ins are forgotten", err)
+		sealed = ""
+	}
+	return true, s.Save(sealed)
 }
 
 // LoginInfo describes one remembered sign-in, without its token.
@@ -179,7 +195,30 @@ func (r *Relay) saveAll(s *LoginStore, db map[string]map[string]savedLogin) {
 		return
 	}
 	b, _ := json.Marshal(db)
-	_ = s.Save(s.seal(string(b)))
+	sealed, err := s.seal(string(b))
+	if err != nil {
+		log.Printf("ha relay: %v, this Home Assistant sign-in is not remembered", err)
+		if strings.HasPrefix(s.Load(), sealPrefix) {
+			return // readable again when the key file is back
+		}
+		sealed = ""
+	}
+	_ = s.Save(sealed)
+}
+
+// ForgetUser drops every sign-in of a deleted account, whatever the "remember" setting.
+func (r *Relay) ForgetUser(userID int64) {
+	r.loginMu.Lock()
+	defer r.loginMu.Unlock()
+	s := r.loginStore()
+	if s == nil {
+		return
+	}
+	db, key := parseLogins(s.open(s.Load())), strconv.FormatInt(userID, 10)
+	if _, ok := db[key]; ok {
+		delete(db, key)
+		r.saveAll(s, db)
+	}
 }
 
 func (r *Relay) bucket(userID int64) (*LoginStore, map[string]savedLogin) {
@@ -469,13 +508,18 @@ func (r *Relay) restoreScript(w http.ResponseWriter, req *http.Request) {
 }
 
 // LoadKeyFile reads the 32-byte key that seals the remembered sign-ins, creating it
-// (mode 0600) when missing. It lives next to the database, not in it. nil = no sealing.
+// (mode 0600) when missing. It lives next to the database, not in it. nil = no usable key,
+// so no sign-in is remembered; a file that is there is never replaced.
 func LoadKeyFile(path string) []byte {
-	if b, err := os.ReadFile(path); err == nil {
+	if b, err := os.ReadFile(path); !errors.Is(err, os.ErrNotExist) {
+		if err != nil {
+			log.Printf("ha relay key: %v, Home Assistant sign-ins are not remembered", err)
+			return nil
+		}
 		if k, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(b))); err == nil && len(k) == 32 {
 			return k
 		}
-		log.Printf("ha relay key %s: unreadable, remembered Home Assistant sign-ins are not sealed", path)
+		log.Printf("ha relay key %s: not a valid key, Home Assistant sign-ins are not remembered. Delete the file to make a new key", path)
 		return nil
 	}
 	k := make([]byte, 32)

@@ -56,7 +56,7 @@ import AppIcon from './AppIcon';
 import { NavPreview } from './QuickNav';
 import FilesPicker from './FilesPicker';
 import { useOmniDrive } from './OmniDriveUI';
-import { AppManagerCard, HomeAssistantCard, OmniDriveBackupCard, OmniDriveCard, LanIpCard, NotificationsPage, UbuntuUpdateCard, BackupManagerCard, WakeOnLanPage, useServerConfig } from './ServerSettings';
+import { AppManagerCard, HomeAssistantCard, OmniDriveBackupCard, OmniDriveCard, LanIpCard, NotificationsPage, WebPushCard, UbuntuUpdateCard, BackupManagerCard, WakeOnLanPage, useServerConfig } from './ServerSettings';
 import ClockWidget from './ClockWidget';
 import ProBadge from './ProBadge';
 import WeatherSettings from './WeatherSettings';
@@ -532,16 +532,14 @@ export default function SettingsView({
                     accent={accent}
                     onClick={() => setPage('network')}
                   />
-                  {isAdmin && (
-                    <SettingsRow
-                      icon={<Bell size={18} />}
-                      iconColor="#ef4444"
-                      title={t.notifications}
-                      subtitle={server.conf?.notify?.enabled ? t.notifyOnSummary : t.notifyOffSummary}
-                      accent={accent}
-                      onClick={() => setPage('notify')}
-                    />
-                  )}
+                  <SettingsRow
+                    icon={<Bell size={18} />}
+                    iconColor="#ef4444"
+                    title={t.notifications}
+                    subtitle={!isAdmin ? t.webPushTitle : server.conf?.notify?.enabled ? t.notifyOnSummary : t.notifyOffSummary}
+                    accent={accent}
+                    onClick={() => setPage('notify')}
+                  />
                   {isAdmin && (
                     <SettingsRow
                       icon={<Power size={18} />}
@@ -1332,7 +1330,8 @@ export default function SettingsView({
             </>
           )}
 
-          {page === 'notify' && (
+          {page === 'notify' && !isAdmin && <WebPushCard accent={accent} isLight={isLight} t={t} help={t.webPushHelpUser} />}
+          {page === 'notify' && isAdmin && (
             <NotificationsPage server={server} accent={accent} isLight={isLight} t={t} Toggle={(p) => <InlineToggle {...p} accent={accent} />} />
           )}
 

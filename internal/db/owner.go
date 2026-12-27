@@ -20,3 +20,22 @@ func ClaimSharedRows(conn *sql.DB, userID int64) error {
 	}
 	return nil
 }
+
+// DeleteUserData removes what an account saved: calendar, notes, clock and its
+// own settings. It runs in the transaction that deletes the account.
+func DeleteUserData(tx *sql.Tx, userID int64) error {
+	if userID <= 0 {
+		return nil
+	}
+	for _, q := range []string{
+		`DELETE FROM cal_events WHERE user_id = ?`,
+		`DELETE FROM notes WHERE user_id = ?`,
+		`DELETE FROM clock_items WHERE user_id = ?`,
+	} {
+		if _, err := tx.Exec(q, userID); err != nil {
+			return err
+		}
+	}
+	_, err := tx.Exec(`DELETE FROM settings WHERE key = ?`, settingsKey(userID))
+	return err
+}

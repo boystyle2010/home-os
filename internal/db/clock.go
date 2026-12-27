@@ -42,6 +42,7 @@ type ClockTimer struct {
 	DurationMs  int64  `json:"durationMs"`
 	EndsAt      int64  `json:"endsAt"`
 	RemainingMs int64  `json:"remainingMs"`
+	UserID      int64  `json:"-"` // set by AllTimers
 }
 
 // Stopwatch: running while StartedAt > 0; total = ElapsedMs + (now - StartedAt).
@@ -368,20 +369,21 @@ func idsUser(it any) int64 {
 
 // AllTimers returns every account's timers so the server can ring them.
 func AllTimers(conn *sql.DB) ([]ClockTimer, error) {
-	rows, err := conn.Query(`SELECT id, data FROM clock_items WHERE kind = 'timer'`)
+	rows, err := conn.Query(`SELECT user_id, id, data FROM clock_items WHERE kind = 'timer'`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	var out []ClockTimer
 	for rows.Next() {
+		var uid int64
 		var id, data string
-		if err := rows.Scan(&id, &data); err != nil {
+		if err := rows.Scan(&uid, &id, &data); err != nil {
 			return nil, err
 		}
 		var t ClockTimer
 		if json.Unmarshal([]byte(data), &t) == nil {
-			t.ID = id
+			t.ID, t.UserID = id, uid
 			out = append(out, t)
 		}
 	}

@@ -29,6 +29,8 @@ type fakeIdP struct {
 	nonce     string
 	challenge string
 	claims    map[string]any
+	path      string     // where the sign-in starts ("" = the sign-in screen)
+	query     url.Values // what the last sign-in asked the provider
 }
 
 func newFakeIdP(t *testing.T) *fakeIdP {
@@ -68,7 +70,11 @@ func newFakeIdP(t *testing.T) *fakeIdP {
 // signIn runs the browser side of the flow and returns where Home OS sent it.
 func (f *fakeIdP) signIn(t *testing.T, c *client, claims map[string]any) string {
 	t.Helper()
-	res, err := c.c.Get(c.srv.URL + "/api/auth/oidc/login?remember=1")
+	path := f.path
+	if path == "" {
+		path = "/api/auth/oidc/login?remember=1"
+	}
+	res, err := c.c.Get(c.srv.URL + path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,6 +84,7 @@ func (f *fakeIdP) signIn(t *testing.T, c *client, claims map[string]any) string 
 		t.Fatalf("login did not redirect to the provider: %d %s", res.StatusCode, res.Header.Get("Location"))
 	}
 	q := loc.Query()
+	f.query = q
 	if q.Get("code_challenge_method") != "S256" || q.Get("nonce") == "" || q.Get("state") == "" {
 		t.Fatalf("missing PKCE/nonce/state: %v", q)
 	}

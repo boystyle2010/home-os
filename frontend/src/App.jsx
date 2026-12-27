@@ -751,6 +751,7 @@ export default function App() {
   useEffect(() => {
     const show = (k) => {
       if (k === 'clock') setBuiltin({ kind: 'clock', tab: 'timers' });
+      else if (k === 'security') openSettingsPage('security'); // signed in again at the SSO provider
       else if (k === 'calendar' || k === 'weather' || k === 'notes') setBuiltin({ kind: k });
     };
     const params = new URLSearchParams(window.location.search);
@@ -763,6 +764,13 @@ export default function App() {
     }
     const onMsg = (e) => e.data && e.data.type === 'homeos:show' && show(e.data.show);
     navigator.serviceWorker?.addEventListener('message', onMsg);
+    // Notifications turned on here before devices had an account: this device is now this account's.
+    if (navigator.serviceWorker && window.Notification?.permission === 'granted') {
+      navigator.serviceWorker.ready
+        .then((reg) => reg.pushManager?.getSubscription())
+        .then((sub) => sub && fetch('/api/webpush/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) }))
+        .catch(() => {});
+    }
     return () => navigator.serviceWorker?.removeEventListener('message', onMsg);
   }, []);
 

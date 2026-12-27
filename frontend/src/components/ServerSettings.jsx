@@ -582,7 +582,8 @@ function deviceName() {
   return [dev, standalone ? 'Home Screen' : br].filter(Boolean).join(' · ') || 'Browser';
 }
 
-function WebPushCard({ accent, isLight, t }) {
+// help: an account that is not an administrator does not see the household switches.
+export function WebPushCard({ accent, isLight, t, help = t.webPushHelp }) {
   const s = useStyles(isLight);
   const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const ios = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -687,7 +688,7 @@ function WebPushCard({ accent, isLight, t }) {
           </div>
         </div>
       </div>
-      <p className={`text-[13px] ${s.muted}`}>{t.webPushHelp}</p>
+      <p className={`text-[13px] ${s.muted}`}>{help}</p>
       {note && !st.on && <p className="text-[13px] font-medium" style={{ color: 'var(--warn, #f59e0b)' }}>{note}</p>}
       <div className="flex flex-wrap gap-2">
         {st.on ? (

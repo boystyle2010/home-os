@@ -3,7 +3,8 @@
 // library is used: the message is encrypted for the browser with RFC 8291 (aes128gcm,
 // ECDH P-256 + HKDF-SHA256) and the push service gets a VAPID token (RFC 8292, ES256).
 //
-// The VAPID key pair and the device list live in the settings table (KV). Changing the
+// The VAPID key pair and the device list live in the settings table (KV), sealed with
+// auth.key. A device belongs to the account that turned it on. Changing the
 // key pair means every device has to turn notifications on again.
 package webpush
 
@@ -36,9 +37,10 @@ import (
 )
 
 const (
-	kvKeys = "webpush_vapid"
-	kvSubs = "webpush_subs"
-	// MaxDevices: the oldest device is dropped when one more turns notifications on.
+	kvKeys     = "webpush_vapid"
+	kvSubs     = "webpush_subs"
+	sealPrefix = "v1:"
+	// MaxDevices per account: its oldest device is dropped when one more turns notifications on.
 	MaxDevices = 20
 	// Subject is the VAPID contact (RFC 8292 "sub"); Apple requires one.
 	Subject = "https://github.com/boystyle2010/home-os"
@@ -64,6 +66,7 @@ type Subscription struct {
 	Auth     string `json:"auth"`   // auth secret, base64url (16 bytes)
 	Name     string `json:"name"`   // "iPhone", "Mac · Safari"… (from the browser)
 	Added    int64  `json:"added"`  // unix seconds
+	UserID   int64  `json:"user"`   // account; 0 = saved before devices had one
 }
 
 // Message is what the service worker shows.
@@ -74,16 +77,24 @@ type Message struct {
 	URL   string `json:"url,omitempty"` // opened when the notification is tapped
 }
 
-type Store struct {
-	conn   *sql.DB
-	mu     sync.Mutex
-	key    *ecdsa.PrivateKey
-	pub    []byte // uncompressed P-256 point, 65 bytes
-	Client *http.Client
+// Box seals the secrets of the store (auth.Manager).
+type Box interface {
+	Seal(string) (string, error)
+	Open(string) (string, error)
 }
 
-func New(conn *sql.DB) *Store {
-	return &Store{conn: conn, Client: &http.Client{Timeout: 15 * time.Second}}
+type Store struct {
+	conn    *sql.DB
+	box     Box
+	primary func() int64 // the first administrator
+	mu      sync.Mutex
+	key     *ecdsa.PrivateKey
+	pub     []byte // uncompressed P-256 point, 65 bytes
+	Client  *http.Client
+}
+
+func New(conn *sql.DB, box Box, primary func() int64) *Store {
+	return &Store{conn: conn, box: box, primary: primary, Client: &http.Client{Timeout: 15 * time.Second}}
 }
 
 var b64 = base64.RawURLEncoding
@@ -103,7 +114,11 @@ func (s *Store) loadKey() error {
 		return nil
 	}
 	var d []byte
-	if raw, err := db.GetKV(s.conn, kvKeys); err == nil && raw != "" {
+	raw, err := s.load(kvKeys)
+	if err != nil {
+		return err // never replace a key pair that is only unreadable now
+	}
+	if raw != "" {
 		var st struct {
 			D string `json:"d"`
 		}
@@ -112,7 +127,6 @@ func (s *Store) loadKey() error {
 		}
 	}
 	var priv *ecdh.PrivateKey
-	var err error
 	if len(d) == 32 {
 		priv, err = ecdh.P256().NewPrivateKey(d)
 	}
@@ -121,7 +135,7 @@ func (s *Store) loadKey() error {
 			return err
 		}
 		st, _ := json.Marshal(map[string]string{"d": b64.EncodeToString(priv.Bytes())})
-		if err := db.SetKV(s.conn, kvKeys, string(st)); err != nil {
+		if err := s.save(kvKeys, string(st)); err != nil {
 			return err
 		}
 	}
@@ -134,24 +148,82 @@ func (s *Store) loadKey() error {
 	return nil
 }
 
-// Devices lists the devices with notifications on, newest first.
-func (s *Store) Devices() []Subscription {
+// Devices lists one account's devices with notifications on, newest first.
+func (s *Store) Devices(userID int64) ([]Subscription, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.subs()
+	all, err := s.subs()
+	var out []Subscription
+	for _, d := range all {
+		if s.owns(userID, d) {
+			out = append(out, d)
+		}
+	}
+	return out, err
 }
 
-func (s *Store) subs() []Subscription {
-	var out []Subscription
-	if raw, err := db.GetKV(s.conn, kvSubs); err == nil && raw != "" {
-		_ = json.Unmarshal([]byte(raw), &out)
+// owns: a device saved before devices had an account counts as the first
+// administrator's until the account that uses it opens Home OS there (Claim).
+func (s *Store) owns(userID int64, d Subscription) bool {
+	if userID <= 0 {
+		return false
 	}
-	return out
+	return d.UserID == userID || (d.UserID == 0 && s.primary() == userID)
+}
+
+func (s *Store) subs() ([]Subscription, error) {
+	raw, err := s.load(kvSubs)
+	if err != nil || raw == "" {
+		return nil, err
+	}
+	var out []Subscription
+	return out, json.Unmarshal([]byte(raw), &out)
 }
 
 func (s *Store) saveSubs(list []Subscription) error {
+	if len(list) == 0 {
+		return db.SetKV(s.conn, kvSubs, "")
+	}
 	raw, _ := json.Marshal(list)
-	return db.SetKV(s.conn, kvSubs, string(raw))
+	return s.save(kvSubs, string(raw))
+}
+
+// load and save keep the VAPID key and the devices sealed in the database.
+func (s *Store) load(key string) (string, error) {
+	raw, err := db.GetKV(s.conn, key)
+	if err != nil || !strings.HasPrefix(raw, sealPrefix) {
+		return raw, err // empty, or stored before 0.20 (Migrate seals it)
+	}
+	return s.box.Open(raw)
+}
+
+func (s *Store) save(key, plain string) error {
+	sealed, err := s.box.Seal(plain)
+	if err != nil {
+		return err
+	}
+	return db.SetKV(s.conn, key, sealed)
+}
+
+// Migrate seals what an older version stored as plain text; true when it did.
+func (s *Store) Migrate() (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	done := false
+	for _, k := range []string{kvKeys, kvSubs} {
+		raw, err := db.GetKV(s.conn, k)
+		if err != nil {
+			return done, err
+		}
+		if raw == "" || strings.HasPrefix(raw, sealPrefix) {
+			continue
+		}
+		if err := s.save(k, raw); err != nil {
+			return done, err
+		}
+		done = true
+	}
+	return done, nil
 }
 
 // Check validates a subscription sent by a browser.
@@ -174,96 +246,141 @@ func Check(sub Subscription) error {
 	return nil
 }
 
-// Add stores a device (the same endpoint replaces the old entry).
-func (s *Store) Add(sub Subscription) error {
+// Add stores a device of one account (the same endpoint replaces the old entry,
+// also when another account used this browser before). The limit is per account,
+// so nobody can push out someone else's devices.
+func (s *Store) Add(userID int64, sub Subscription) error {
 	if err := Check(sub); err != nil {
 		return err
 	}
-	if len(sub.Name) > 60 {
-		sub.Name = sub.Name[:60]
+	if userID <= 0 {
+		return errors.New("no account")
 	}
-	sub.Added = time.Now().Unix()
+	sub.Name = strings.ToValidUTF8(sub.Name[:min(len(sub.Name), 60)], "")
+	sub.Added, sub.UserID = time.Now().Unix(), userID
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	list := []Subscription{sub}
-	for _, o := range s.subs() {
-		if o.Endpoint != sub.Endpoint && len(list) < MaxDevices {
-			list = append(list, o)
+	old, err := s.subs()
+	if err != nil {
+		return err
+	}
+	list, mine := []Subscription{sub}, 1
+	for _, o := range old {
+		if o.Endpoint == sub.Endpoint {
+			continue
 		}
+		if o.UserID == userID {
+			if mine >= MaxDevices {
+				continue
+			}
+			mine++
+		}
+		list = append(list, o)
 	}
 	return s.saveSubs(list)
 }
 
-// Remove forgets a device; true when it was there.
-func (s *Store) Remove(endpoint string) (bool, error) {
+// Claim gives a device saved before devices had an account to the account that
+// uses it. A device that has an account already keeps it.
+func (s *Store) Claim(userID int64, endpoint string) (bool, error) {
+	if userID <= 0 || endpoint == "" {
+		return false, nil
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var list []Subscription
-	found := false
-	for _, o := range s.subs() {
-		if o.Endpoint == endpoint {
-			found = true
-			continue
-		}
-		list = append(list, o)
+	list, err := s.subs()
+	if err != nil {
+		return false, err
 	}
-	if !found {
+	for i := range list {
+		if list[i].Endpoint == endpoint && list[i].UserID == 0 {
+			list[i].UserID = userID
+			return true, s.saveSubs(list)
+		}
+	}
+	return false, nil
+}
+
+// Remove forgets one of the account's devices; true when it was there.
+func (s *Store) Remove(userID int64, endpoint string) (bool, error) {
+	return s.drop(func(d Subscription) bool { return d.Endpoint == endpoint && s.owns(userID, d) })
+}
+
+// RemoveUser forgets every device of a deleted account.
+func (s *Store) RemoveUser(userID int64) error {
+	_, err := s.drop(func(d Subscription) bool { return d.UserID == userID && userID > 0 })
+	return err
+}
+
+func (s *Store) drop(match func(Subscription) bool) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all, err := s.subs()
+	if err != nil {
+		return false, err
+	}
+	var list []Subscription
+	for _, o := range all {
+		if !match(o) {
+			list = append(list, o)
+		}
+	}
+	if len(list) == len(all) {
 		return false, nil
 	}
 	return true, s.saveSubs(list)
 }
 
-// SendAll sends m to every device and returns how many accepted it. Devices the push
-// service says are gone (404 / 410) are removed.
-func (s *Store) SendAll(ctx context.Context, m Message) (int, error) {
-	payload, _ := json.Marshal(m)
-	s.mu.Lock()
-	err := s.loadKey()
-	list := s.subs()
-	s.mu.Unlock()
-	if err != nil {
+// SendUser sends m to every device of one account and returns how many accepted it.
+// Devices the push service says are gone (404 / 410) are removed.
+func (s *Store) SendUser(ctx context.Context, userID int64, m Message) (int, error) {
+	list, err := s.Devices(userID)
+	if err != nil || len(list) == 0 {
 		return 0, err
 	}
 	sent := 0
 	var firstErr error
 	for _, sub := range list {
-		code, err := s.send(ctx, sub, payload)
+		err := s.deliver(ctx, sub, m)
 		switch {
 		case err == nil:
 			sent++
-		case code == http.StatusNotFound || code == http.StatusGone:
-			_, _ = s.Remove(sub.Endpoint)
-		default:
-			if firstErr == nil {
-				firstErr = err
-			}
+		case errors.Is(err, errGone):
+		case firstErr == nil:
+			firstErr = err
 		}
 	}
 	return sent, firstErr
 }
 
-// SendTo sends m to one device (the "Send test" button).
-func (s *Store) SendTo(ctx context.Context, endpoint string, m Message) error {
-	payload, _ := json.Marshal(m)
-	s.mu.Lock()
-	err := s.loadKey()
-	var sub *Subscription
-	for _, o := range s.subs() {
-		if o.Endpoint == endpoint {
-			o := o
-			sub = &o
+// SendTo sends m to one device of the account (the "Send test" button).
+func (s *Store) SendTo(ctx context.Context, userID int64, endpoint string, m Message) error {
+	list, err := s.Devices(userID)
+	if err != nil {
+		return err
+	}
+	for _, sub := range list {
+		if sub.Endpoint == endpoint {
+			return s.deliver(ctx, sub, m)
 		}
 	}
+	return errors.New("this device is not registered")
+}
+
+var errGone = errors.New("web push: this device no longer accepts notifications")
+
+func (s *Store) deliver(ctx context.Context, sub Subscription, m Message) error {
+	s.mu.Lock()
+	err := s.loadKey()
 	s.mu.Unlock()
 	if err != nil {
 		return err
 	}
-	if sub == nil {
-		return errors.New("this device is not registered")
-	}
-	code, err := s.send(ctx, *sub, payload)
+	payload, _ := json.Marshal(m)
+	code, err := s.send(ctx, sub, payload)
 	if code == http.StatusNotFound || code == http.StatusGone {
-		_, _ = s.Remove(endpoint)
+		_, _ = s.drop(func(d Subscription) bool { return d.Endpoint == sub.Endpoint })
+		return errGone
 	}
 	return err
 }

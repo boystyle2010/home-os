@@ -70,7 +70,26 @@ func main() {
 	if err != nil {
 		log.Fatalf("ha relay secret: %v", err)
 	}
-	if authMgr.SecretsRewritten() || serverConf.RewroteSecrets() || haRewritten {
+	haLogins := &harelay.LoginStore{
+		Load: func() string { v, _ := db.GetKV(database, "ha_relay_logins"); return v },
+		Save: func(v string) error { return db.SetKV(database, "ha_relay_logins", v) },
+		Key:  harelay.LoadKeyFile(filepath.Join(cfg.DataDir, "ha-relay.key")),
+	}
+	loginsRewritten, err := haLogins.SealStored()
+	if err != nil {
+		log.Printf("ha relay sign-ins: %v", err)
+	}
+	push := webpush.New(database, authMgr, authMgr.FirstAdminID)
+	pushRewritten, err := push.Migrate()
+	if err != nil {
+		log.Fatalf("web push secrets: %v", err)
+	}
+	authMgr.OnUserDeleted(func(id int64) {
+		if err := push.RemoveUser(id); err != nil {
+			log.Printf("web push: devices of a deleted account: %v", err)
+		}
+	})
+	if authMgr.SecretsRewritten() || serverConf.RewroteSecrets() || haRewritten || loginsRewritten || pushRewritten {
 		if err := db.Scrub(database); err != nil {
 			log.Printf("scrub sealed secrets: %v", err)
 		}
@@ -406,13 +425,12 @@ func main() {
 		func() serverconf.Notify { return serverConf.Get().Notify },
 	)
 	go mon.Run(context.Background())
-	push := webpush.New(database)
 	registerWebPush(mux, authMgr, database, push)
 	notifyConf := func() serverconf.Notify { return serverConf.Get().Notify }
 	// a Clock timer that ends tags "timer" (a new one replaces the old notification); tapping opens the Clock
-	go watchTimers(context.Background(), database, withWebPush(push, notifyConf,
+	go watchTimers(context.Background(), database, authMgr.UserActive, withWebPush(push, notifyConf,
 		func(n serverconf.Notify) bool { return n.Timers }, "timer", "/?show=clock", mon.Alarm))
-	go watchReminders(context.Background(), database, withWebPush(push, notifyConf,
+	go watchReminders(context.Background(), database, authMgr.UserActive, withWebPush(push, notifyConf,
 		func(n serverconf.Notify) bool { return n.Events }, "", "/?show=calendar", mon.Remind))
 
 	mux.HandleFunc("GET /api/apps/health", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
@@ -678,12 +696,9 @@ func main() {
 		h := serverConf.Get().HomeAssistant
 		return harelay.Config{Enabled: h.Enabled && h.Relay(), Target: h.URL, Remember: h.RelayRemember}
 	})
-	haRelay.SetLoginStore(&harelay.LoginStore{
-		Load: func() string { v, _ := db.GetKV(database, "ha_relay_logins"); return v },
-		Save: func(v string) error { return db.SetKV(database, "ha_relay_logins", v) },
-		Key:  harelay.LoadKeyFile(filepath.Join(cfg.DataDir, "ha-relay.key")),
-	})
-	haRelay.SetUserCheck(authMgr.UserActive)
+	haRelay.SetLoginStore(haLogins)
+	haRelay.SetSessionCheck(authMgr.AdminSession)
+	authMgr.OnUserDeleted(haRelay.ForgetUser)
 	haRelay.AdoptLegacy(authMgr.FirstAdminID())
 	haPort := ""
 	if p := strings.TrimSpace(cfg.HAPort); p != "" && p != "0" && p != "off" {

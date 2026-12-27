@@ -41,11 +41,13 @@ func TestRememberLogin(t *testing.T) {
 	saved := ""
 	remember := true
 	r := New([]byte("secret-for-tests"), func() Config { return Config{Enabled: true, Target: ha.URL, Remember: remember} })
-	r.SetLoginStore(&LoginStore{Load: func() string { return saved }, Save: func(v string) error { saved = v; return nil }})
+	store := &LoginStore{Load: func() string { return saved }, Save: func(v string) error { saved = v; return nil }, Key: make([]byte, 32)}
+	r.SetLoginStore(store)
+	plain := func() string { return store.open(saved) }
 	srv := httptest.NewServer(r)
 	defer srv.Close()
 	var sess *http.Cookie
-	for _, c := range enter(t, srv, r.SignTicket(1, "")).Cookies() {
+	for _, c := range enter(t, srv, r.SignTicket(1, "s1", "")).Cookies() {
 		if c.Name == CookieName {
 			sess = c
 		}
@@ -82,7 +84,7 @@ func TestRememberLogin(t *testing.T) {
 	if code != 200 || !strings.Contains(body, `"refresh_token":"rt-c1"`) {
 		t.Fatalf("token answer: %d %s", code, body)
 	}
-	if !strings.Contains(saved, "rt-c1") || !r.HasLogin(1) {
+	if !strings.Contains(plain(), "rt-c1") || !r.HasLogin(1) {
 		t.Fatalf("not remembered: %q", saved)
 	}
 	_, page := do("GET", "/", nil, true)
@@ -122,13 +124,13 @@ func TestRememberLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	if !strings.Contains(saved, "rt-m1") {
+	if !strings.Contains(plain(), "rt-m1") {
 		t.Fatalf("multipart sign-in not remembered: %q", saved)
 	}
 	// setting off: nothing kept, ForgetLogins clears
 	remember = false
 	do("POST", "/auth/token", url.Values{"grant_type": {"authorization_code"}, "code": {"c2"}, "client_id": {client}}, true)
-	if strings.Contains(saved, "rt-c2") {
+	if strings.Contains(plain(), "rt-c2") {
 		t.Fatal("remembered while turned off")
 	}
 	saved = `{"x":{"refresh_token":"y"}}`
@@ -144,7 +146,7 @@ func TestThemeFirstPaint(t *testing.T) {
 	r := New([]byte("secret-for-tests"), func() Config { return Config{Enabled: true, Target: ha.URL} })
 	srv := httptest.NewServer(r)
 	defer srv.Close()
-	resp, err := client().Get(srv.URL + PathPrefix + "enter?theme=dark&t=" + url.QueryEscape(r.SignTicket(1, "")))
+	resp, err := client().Get(srv.URL + PathPrefix + "enter?theme=dark&t=" + url.QueryEscape(r.SignTicket(1, "s1", "")))
 	if err != nil {
 		t.Fatal(err)
 	}

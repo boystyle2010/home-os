@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/boystyle2010/home-os/internal/db"
 )
 
 const schema = `
@@ -63,6 +65,9 @@ var migrations = []string{
 	// Set by a PIN lockout: Cloudflare Access no longer signs this account in on
 	// its own until a password / SSO sign-in (else every lockout is undone by it).
 	`ALTER TABLE users ADD COLUMN cf_blocked INTEGER NOT NULL DEFAULT 0`,
+	// When the password or the SSO provider last proved who this is. 0 = not known
+	// (a session made by Cloudflare Access, or before this column existed).
+	`ALTER TABLE sessions ADD COLUMN auth_at INTEGER NOT NULL DEFAULT 0`,
 }
 
 const (
@@ -255,20 +260,51 @@ func guarded(q execer, id int64, query string, args ...any) error {
 	return errLastAdmin
 }
 
-func (s *store) setRole(id int64, role string) error {
-	if role == RoleAdmin {
-		return s.set(id, "role", role)
-	}
-	return guarded(s.db, id, `UPDATE users SET role = ?`, role)
+// change is one column of a user. Column names are fixed strings from this package.
+type change struct {
+	col string
+	val any
 }
 
-func (s *store) setDisabled(id int64, disabled bool) error {
-	if !disabled {
-		return s.set(id, "disabled", false)
+// update writes all changes of a user in one statement, so a refused or failed
+// request changes nothing. signOut also ends the user's sessions except keepID.
+func (s *store) update(id int64, signOut bool, keepID string, changes ...change) error {
+	var sets []string
+	var args []any
+	demotes := false
+	for _, c := range changes {
+		sets = append(sets, c.col+" = ?")
+		args = append(args, c.val)
+		demotes = demotes || (c.col == "role" && c.val != RoleAdmin) || (c.col == "disabled" && c.val != false)
 	}
-	return guarded(s.db, id, `UPDATE users SET disabled = 1`)
+	query := `UPDATE users SET ` + strings.Join(sets, ", ")
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if demotes {
+		err = guarded(tx, id, query, args...)
+	} else {
+		var res sql.Result
+		if res, err = tx.Exec(query+` WHERE id = ?`, append(args, id)...); err == nil {
+			if n, _ := res.RowsAffected(); n == 0 {
+				err = errNotFound
+			}
+		}
+	}
+	if err != nil {
+		return err
+	}
+	if signOut {
+		if _, err := tx.Exec(`DELETE FROM sessions WHERE user_id = ? AND id != ?`, id, keepID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
+// deleteUser removes the account with its sessions, calendar, notes, clock and settings.
 func (s *store) deleteUser(id int64) error {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -279,6 +315,9 @@ func (s *store) deleteUser(id int64) error {
 		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM sessions WHERE user_id = ?`, id); err != nil {
+		return err
+	}
+	if err := db.DeleteUserData(tx, id); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -292,6 +331,7 @@ type session struct {
 	Remember    bool
 	ExpiresAt   int64
 	PinFailures int
+	AuthAt      int64
 }
 
 func tokenHash(token string) string {
@@ -309,18 +349,18 @@ func randomToken() (string, error) {
 
 // createSession stores a new session and returns the token for the cookie
 // (only its SHA-256 is stored, so a database copy cannot be replayed).
-func (s *store) createSession(userID int64, remember bool, ttl time.Duration, ua, ip string) (string, *session, error) {
+func (s *store) createSession(userID int64, remember bool, ttl time.Duration, ua, ip string, authAt int64) (string, *session, error) {
 	tok, err := randomToken()
 	if err != nil {
 		return "", nil, err
 	}
 	now := time.Now()
-	sess := &session{ID: tokenHash(tok), UserID: userID, Remember: remember, ExpiresAt: now.Add(ttl).Unix()}
+	sess := &session{ID: tokenHash(tok), UserID: userID, Remember: remember, ExpiresAt: now.Add(ttl).Unix(), AuthAt: authAt}
 	if len(ua) > 200 {
 		ua = ua[:200]
 	}
-	_, err = s.db.Exec(`INSERT INTO sessions (id, user_id, remember, created_at, expires_at, last_seen, user_agent, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		sess.ID, userID, remember, now.Unix(), sess.ExpiresAt, now.Unix(), ua, ip)
+	_, err = s.db.Exec(`INSERT INTO sessions (id, user_id, remember, created_at, expires_at, last_seen, user_agent, ip, auth_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		sess.ID, userID, remember, now.Unix(), sess.ExpiresAt, now.Unix(), ua, ip, authAt)
 	if err != nil {
 		return "", nil, err
 	}
@@ -334,8 +374,8 @@ func (s *store) sessionByToken(token string) (*session, error) {
 	}
 	sess := &session{}
 	var remember int
-	err := s.db.QueryRow(`SELECT id, user_id, remember, expires_at, pin_failures FROM sessions WHERE id = ?`, tokenHash(token)).
-		Scan(&sess.ID, &sess.UserID, &remember, &sess.ExpiresAt, &sess.PinFailures)
+	err := s.db.QueryRow(`SELECT id, user_id, remember, expires_at, pin_failures, auth_at FROM sessions WHERE id = ?`, tokenHash(token)).
+		Scan(&sess.ID, &sess.UserID, &remember, &sess.ExpiresAt, &sess.PinFailures, &sess.AuthAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, errNotFound
 	}

@@ -14,14 +14,15 @@ import (
 )
 
 // eventReminder sends one Calendar reminder; false when reminders are off.
-type eventReminder func(title, body string) (bool, error)
+type eventReminder func(userID int64, title, body string) (bool, error)
 
 // allDayAt is the clock time all-day reminders are counted from (like iOS).
 const allDayAt = 9 * time.Hour
 
 // watchReminders sends a Bark notification at the reminder time of every
 // Calendar event (repeats included), so it reaches the phone with Home OS closed.
-func watchReminders(ctx context.Context, conn *sql.DB, remind eventReminder) {
+// Events of a disabled account (active) stay silent.
+func watchReminders(ctx context.Context, conn *sql.DB, active func(int64) bool, remind eventReminder) {
 	sent := map[string]int64{} // event id|occurrence date -> fire time (ms)
 	tick := time.NewTicker(20 * time.Second)
 	defer tick.Stop()
@@ -30,7 +31,7 @@ func watchReminders(ctx context.Context, conn *sql.DB, remind eventReminder) {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
-			checkReminders(conn, remind, sent, time.Now())
+			checkReminders(conn, active, remind, sent, time.Now())
 		}
 	}
 }
@@ -108,19 +109,19 @@ func startsOn(e db.Event, first, day time.Time) bool {
 	}
 }
 
-func checkReminders(conn *sql.DB, remind eventReminder, sent map[string]int64, now time.Time) {
+func checkReminders(conn *sql.DB, active func(int64) bool, remind eventReminder, sent map[string]int64, now time.Time) {
 	events, err := db.ListAllEvents(conn)
 	if err != nil {
 		return
 	}
 	lang := settingsLang(conn)
 	for _, r := range dueReminders(events, now, 2*time.Minute) {
-		if sent[r.key] == r.at.UnixMilli() {
+		if sent[r.key] == r.at.UnixMilli() || !active(r.ev.UserID) {
 			continue
 		}
 		sent[r.key] = r.at.UnixMilli()
 		title, body := reminderText(lang, r, now)
-		if ok, err := remind(title, body); err != nil {
+		if ok, err := remind(r.ev.UserID, title, body); err != nil {
 			log.Printf("calendar: reminder: %v", err)
 		} else if ok {
 			log.Printf("calendar: reminder sent for %s", r.key)

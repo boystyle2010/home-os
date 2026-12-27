@@ -8,8 +8,9 @@
 //
 // Nobody gets through without Home OS: the frame first opens /__homeos/enter?t=<ticket>,
 // a one-time ticket (60 s, HMAC-SHA256 with a secret only the Home OS server knows) that
-// Home OS hands out to signed-in users only. The relay then sets its own signed cookie
-// (hos_ha) and forwards requests that carry it; anything else gets 401 and never reaches
+// Home OS hands out to signed-in administrators only. The relay then sets its own signed cookie
+// (hos_ha), valid as long as the Home OS session it came from, and forwards requests that
+// carry it; anything else gets 401 and never reaches
 // Home Assistant. Home Assistant's own sign-in still applies behind it.
 //
 // Behind Cloudflare Access the relay host can stay protected by Access: the frame can't
@@ -21,6 +22,7 @@
 package harelay
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -69,7 +71,10 @@ type Relay struct {
 
 	store   *LoginStore // remembered Home Assistant sign-in (nil: off)
 	loginMu sync.Mutex
-	userOK  func(int64) bool // nil in tests: any user id is accepted
+	// sessionOKFn reports whether the Home OS session a cookie came from may still use
+	// the relay (nil in tests: any).
+	sessionOKFn func(userID int64, session string) bool
+	recheck     time.Duration // how often an open connection asks again
 }
 
 func New(secret []byte, conf func() Config) *Relay {
@@ -88,6 +93,7 @@ func New(secret []byte, conf func() Config) *Relay {
 		now:       time.Now,
 		used:      map[string]int64{},
 		transport: tr,
+		recheck:   30 * time.Second,
 	}
 }
 
@@ -103,12 +109,14 @@ type ticket struct {
 	Nonce string `json:"n"`
 	Back  string `json:"b,omitempty"` // where to go after a top-level (Access) visit
 	User  int64  `json:"u"`           // Home OS account the ticket was issued to
+	Sess  string `json:"s"`           // and its Home OS session
 }
 
-// SetUserCheck drops a relay session when the account is gone or disabled.
-func (r *Relay) SetUserCheck(fn func(int64) bool) {
+// SetSessionCheck ends a relay session with the Home OS session it came from:
+// signed out, password changed, account demoted, disabled or deleted.
+func (r *Relay) SetSessionCheck(fn func(userID int64, session string) bool) {
 	r.mu.Lock()
-	r.userOK = fn
+	r.sessionOKFn = fn
 	r.mu.Unlock()
 }
 
@@ -118,12 +126,12 @@ func (r *Relay) mac(s string) string {
 	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
 }
 
-// SignTicket makes a one-time ticket for one Home OS account. back (optional) is a
+// SignTicket makes a one-time ticket for one Home OS session. back (optional) is a
 // Home OS URL built by the server, never taken from the browser as is.
-func (r *Relay) SignTicket(userID int64, back string) string {
+func (r *Relay) SignTicket(userID int64, session, back string) string {
 	n := make([]byte, 16)
 	_, _ = rand.Read(n)
-	payload, _ := json.Marshal(ticket{Exp: r.now().Add(TicketTTL).Unix(), Nonce: hex.EncodeToString(n), Back: back, User: userID})
+	payload, _ := json.Marshal(ticket{Exp: r.now().Add(TicketTTL).Unix(), Nonce: hex.EncodeToString(n), Back: back, User: userID, Sess: session})
 	body := base64.RawURLEncoding.EncodeToString(payload)
 	return "t1." + body + "." + r.mac("t1."+body)
 }
@@ -164,10 +172,10 @@ func (r *Relay) verifyTicket(tok string) (*ticket, error) {
 	return &t, nil
 }
 
-// cookie is c2.<user id>.<expiry>.<mac>. The old c1 cookie (expiry only, not
-// bound to an account) is rejected.
-func (r *Relay) cookieValue(userID int64, exp time.Time) string {
-	s := "c2." + strconv.FormatInt(userID, 10) + "." + strconv.FormatInt(exp.Unix(), 10)
+// cookie is c3.<user id>.<session>.<expiry>.<mac>. Older cookies, not bound to a
+// Home OS session, are rejected.
+func (r *Relay) cookieValue(userID int64, session string, exp time.Time) string {
+	s := "c3." + strconv.FormatInt(userID, 10) + "." + session + "." + strconv.FormatInt(exp.Unix(), 10)
 	return s + "." + r.mac(s)
 }
 
@@ -177,21 +185,21 @@ func (r *Relay) sessionUser(req *http.Request) (int64, bool) {
 		return 0, false
 	}
 	parts := strings.Split(c.Value, ".")
-	if len(parts) != 4 || parts[0] != "c2" {
+	if len(parts) != 5 || parts[0] != "c3" {
 		return 0, false
 	}
-	if !hmac.Equal([]byte(r.mac(parts[0]+"."+parts[1]+"."+parts[2])), []byte(parts[3])) {
+	if !hmac.Equal([]byte(r.mac(strings.Join(parts[:4], "."))), []byte(parts[4])) {
 		return 0, false
 	}
 	uid, err1 := strconv.ParseInt(parts[1], 10, 64)
-	exp, err2 := strconv.ParseInt(parts[2], 10, 64)
+	exp, err2 := strconv.ParseInt(parts[3], 10, 64)
 	if err1 != nil || err2 != nil || uid < 0 || r.now().Unix() >= exp {
 		return 0, false
 	}
 	r.mu.Lock()
-	okFn := r.userOK
+	okFn := r.sessionOKFn
 	r.mu.Unlock()
-	if okFn != nil && !okFn(uid) {
+	if okFn != nil && !okFn(uid, parts[2]) {
 		return 0, false
 	}
 	return uid, true
@@ -206,10 +214,10 @@ func secureRequest(req *http.Request) bool {
 	return req.TLS != nil || strings.EqualFold(req.Header.Get("X-Forwarded-Proto"), "https")
 }
 
-func (r *Relay) setSession(w http.ResponseWriter, req *http.Request, userID int64) {
+func (r *Relay) setSession(w http.ResponseWriter, req *http.Request, userID int64, session string) {
 	exp := r.now().Add(CookieTTL)
 	http.SetCookie(w, &http.Cookie{
-		Name: CookieName, Value: r.cookieValue(userID, exp), Path: "/", Expires: exp, MaxAge: int(CookieTTL / time.Second),
+		Name: CookieName, Value: r.cookieValue(userID, session, exp), Path: "/", Expires: exp, MaxAge: int(CookieTTL / time.Second),
 		HttpOnly: true, Secure: secureRequest(req),
 		// Lax: sent in the Home OS frame (same site: same host / parent domain), not cross-site.
 		SameSite: http.SameSiteLaxMode,
@@ -237,11 +245,11 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		page(w, http.StatusServiceUnavailable, "Home Assistant through Home OS is turned off", "Turn it on in Home OS → Settings → Home Assistant.")
 		return
 	}
-	if !r.sessionOK(req) {
+	uid, ok := r.sessionUser(req)
+	if !ok {
 		page(w, http.StatusUnauthorized, "Open Home Assistant from Home OS", "This address only works from the Home Assistant icon in Home OS.")
 		return
 	}
-	uid, _ := r.sessionUser(req)
 	target, err := url.Parse(conf.Target)
 	if err != nil || target.Host == "" {
 		page(w, http.StatusBadGateway, "Home Assistant address is not valid", "Check it in Home OS → Settings → Home Assistant.")
@@ -290,7 +298,28 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			page(w, http.StatusBadGateway, "Can't reach Home Assistant", "Home OS could not connect to "+target.Host+": "+err.Error())
 		},
 	}
-	rp.ServeHTTP(w, req)
+	ctx, cancel := context.WithCancel(req.Context())
+	defer cancel()
+	go r.watch(ctx, cancel, req)
+	rp.ServeHTTP(w, req.WithContext(ctx))
+}
+
+// watch cuts a connection that stays open (WebSocket, camera stream) once its Home OS
+// session has ended.
+func (r *Relay) watch(ctx context.Context, cancel context.CancelFunc, req *http.Request) {
+	tick := time.NewTicker(r.recheck)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			if !r.sessionOK(req) {
+				cancel()
+				return
+			}
+		}
+	}
 }
 
 // ping answers whether a request from the Home OS page gets through to the relay (and
@@ -322,7 +351,7 @@ func (r *Relay) enter(w http.ResponseWriter, req *http.Request) {
 		page(w, http.StatusForbidden, "Open Home Assistant from Home OS", "This link is not valid any more ("+err.Error()+"). Tap the Home Assistant icon in Home OS again.")
 		return
 	}
-	r.setSession(w, req, t.User)
+	r.setSession(w, req, t.User, t.Sess)
 	if th := req.URL.Query().Get("theme"); th == "dark" || th == "light" {
 		http.SetCookie(w, &http.Cookie{
 			Name: ThemeCookie, Value: th, Path: "/", MaxAge: int(CookieTTL / time.Second),

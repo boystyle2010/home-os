@@ -6,6 +6,8 @@ import (
 	"github.com/boystyle2010/home-os/internal/db"
 )
 
+func everyone(int64) bool { return true }
+
 func TestCheckTimersRingsOnce(t *testing.T) {
 	conn, err := db.Init(t.TempDir())
 	if err != nil {
@@ -30,20 +32,20 @@ func TestCheckTimersRingsOnce(t *testing.T) {
 	add(`{"durationMs":60000,"remainingMs":30000}`)                   // paused
 
 	var got []string
-	alarm := func(title, body string) (bool, error) {
+	alarm := func(_ int64, title, body string) (bool, error) {
 		got = append(got, title+" "+body)
 		return true, nil
 	}
 	fired := map[string]int64{}
-	checkTimers(conn, alarm, fired, now)
+	checkTimers(conn, everyone, alarm, fired, now)
 	if len(got) != 1 || got[0] != "Hết giờ! Tea (03:00) đã kết thúc." {
 		t.Fatalf("alarms = %q", got)
 	}
-	checkTimers(conn, alarm, fired, now+1000)
+	checkTimers(conn, everyone, alarm, fired, now+1000)
 	if len(got) != 1 {
 		t.Fatalf("rang twice: %q", got)
 	}
-	checkTimers(conn, alarm, fired, now+31000)
+	checkTimers(conn, everyone, alarm, fired, now+31000)
 	if len(got) != 2 || got[1] != "Hết giờ! Hẹn giờ (01:00) đã kết thúc." {
 		t.Fatalf("second timer: %q", got)
 	}
