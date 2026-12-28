@@ -51,12 +51,9 @@ type LocalAccount struct {
 	Disabled bool
 }
 
-type querier interface {
-	Query(query string, args ...any) (*sql.Rows, error)
-}
-
-func localAccounts(q querier) ([]LocalAccount, error) {
-	rows, err := q.Query(`SELECT id, username, role, disabled FROM users ORDER BY id`)
+// Accounts lists the accounts of this machine, oldest first.
+func (m *Manager) Accounts() ([]LocalAccount, error) {
+	rows, err := m.conn.Query(`SELECT id, username, role, disabled FROM users ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -71,9 +68,6 @@ func localAccounts(q querier) ([]LocalAccount, error) {
 	}
 	return out, rows.Err()
 }
-
-// Accounts lists the accounts of this machine, oldest first.
-func (m *Manager) Accounts() ([]LocalAccount, error) { return localAccounts(m.conn) }
 
 // MachineID tells one Home OS from another. It says nothing about the secret.
 func (m *Manager) MachineID() string { return m.unlockSig("machine", 0)[:12] }
@@ -104,7 +98,7 @@ func (m *Manager) TryPassword(w http.ResponseWriter, r *http.Request, try func()
 	return true
 }
 
-// LogBackup records an encrypted export or a restore.
+// LogBackup records an export or a restore.
 func (m *Manager) LogBackup(r *http.Request, restore bool, detail string) {
 	kind := evBackupExport
 	if restore {
@@ -221,9 +215,6 @@ type AccountPlan struct {
 	sso   *BackupSSO
 }
 
-// ErrAccountsChanged: an account was added, removed or changed since the preview.
-var ErrAccountsChanged = errors.New("the accounts of this Home OS changed, look at the backup again")
-
 // PlanAccounts decides ids. Call CheckAccounts first.
 func (m *Manager) PlanAccounts(local []LocalAccount, list []BackupAccount, sso *BackupSSO) (*AccountPlan, error) {
 	var next int64
@@ -250,23 +241,6 @@ func (m *Manager) PlanAccounts(local []LocalAccount, list []BackupAccount, sso *
 		}
 	}
 	return p, nil
-}
-
-// SameAccounts fails when the accounts are not the ones of the preview any more.
-func SameAccounts(tx *sql.Tx, local []LocalAccount) error {
-	now, err := localAccounts(tx)
-	if err != nil {
-		return err
-	}
-	if len(now) != len(local) {
-		return ErrAccountsChanged
-	}
-	for i := range now {
-		if now[i] != local[i] {
-			return ErrAccountsChanged
-		}
-	}
-	return nil
 }
 
 // Restore replaces the accounts and the SSO configuration inside tx and signs

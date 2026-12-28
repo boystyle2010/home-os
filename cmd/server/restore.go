@@ -120,6 +120,56 @@ func (b *backups) omniDrive(ctx context.Context) ([]byte, error) {
 	return json.Marshal(p)
 }
 
+// errChanged: something the restore replaces is not what the preview showed.
+var errChanged = errors.New("this Home OS changed, look at the backup again")
+
+// stateHash covers everything a restore can replace. What Home OS writes on its own
+// (last sign-in, container ids, timers) is left out.
+func stateHash(q interface {
+	Query(string, ...any) (*sql.Rows, error)
+}) (string, error) {
+	h := sha256.New()
+	for _, query := range []string{
+		`SELECT id, username, password_hash, role, disabled, pin_hash, pin_len, pin_auto, totp_secret, totp_enabled, oidc_subject, email FROM users ORDER BY id`,
+		`SELECT key, value FROM settings WHERE key IN ('ui_config', 'server_config', 'auth_oidc_config') OR key LIKE 'ui_config:%' ORDER BY key`,
+		`SELECT id, name, group_name, icon, local_url, tunnel_url, open_mode, tile_size, sort_order FROM apps ORDER BY id`,
+		`SELECT * FROM cal_events ORDER BY id`,
+		`SELECT * FROM notes ORDER BY id`,
+		`SELECT * FROM clock_items WHERE kind IN ('city', 'countdown') ORDER BY user_id, id`,
+	} {
+		if err := hashRows(h, q.Query, query); err != nil {
+			return "", err
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func hashRows(h io.Writer, run func(string, ...any) (*sql.Rows, error), query string) error {
+	rows, err := run(query)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	cols, err := rows.Columns()
+	if err != nil {
+		return err
+	}
+	vals, into := make([]any, len(cols)), make([]any, len(cols))
+	for i := range vals {
+		into[i] = &vals[i]
+	}
+	fmt.Fprintf(h, "%q", cols)
+	for rows.Next() {
+		if err := rows.Scan(into...); err != nil {
+			return err
+		}
+		for _, v := range vals {
+			fmt.Fprintf(h, "%q,", fmt.Sprint(v))
+		}
+	}
+	return rows.Err()
+}
+
 func badFile(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", db.ErrBadBackup, fmt.Sprintf(format, args...))
 }
@@ -181,7 +231,8 @@ type restorePlan struct {
 	encrypted bool
 	local     []auth.LocalAccount
 	accounts  *auth.AccountPlan // nil for a plain file
-	id        string            // what the administrator looked at
+	state     string            // stateHash when the file was opened
+	id        string            // what the administrator looked at: the file and the state
 }
 
 // open decrypts and checks a file. Nothing is written.
@@ -208,6 +259,9 @@ func (b *backups) open(ctx context.Context, raw []byte, password string) (*resto
 		f.Version, f.ExportedAt = f.Data.Version, f.Data.ExportedAt
 	}
 	var err error
+	if p.state, err = stateHash(b.conn); err != nil {
+		return nil, err
+	}
 	if p.local, err = b.auth.Accounts(); err != nil {
 		return nil, err
 	}
@@ -217,7 +271,7 @@ func (b *backups) open(ctx context.Context, raw []byte, password string) (*resto
 		}
 	}
 	h := sha256.New()
-	fmt.Fprintf(h, "%x|%v", sha256.Sum256(raw), p.local)
+	fmt.Fprintf(h, "%x|%s", sha256.Sum256(raw), p.state)
 	p.id = hex.EncodeToString(h.Sum(nil)[:16])
 	return p, nil
 }
@@ -301,7 +355,7 @@ type preview struct {
 	LanIP       string           `json:"lanIp"`
 	Moved       int              `json:"moved"`      // rows that go to the first administrator …
 	MovedTo     string           `json:"movedTo"`    // … when the accounts are not restored
-	Suggested   bool             `json:"suggestAll"` // an empty machine: restore the accounts too
+	Suggested   bool             `json:"suggestAll"` // nothing was set up here yet: restore the accounts and server settings too
 }
 
 func (b *backups) preview(p *restorePlan) (*preview, error) {
@@ -352,7 +406,12 @@ func (b *backups) preview(p *restorePlan) (*preview, error) {
 		out.SSO = f.SSO.Issuer()
 	}
 	out.Tokens, out.LanIP = f.Server.Secrets(), f.Server.LanIP
-	out.Suggested = len(p.local) == 1 && out.Now.Events == 0 && out.Now.Notes == 0
+	sso, err := db.GetKV(b.conn, "auth_oidc_config")
+	if err != nil {
+		return nil, err
+	}
+	here := b.conf.Get()
+	out.Suggested = len(p.local) == 1 && out.Now == previewCounts{} && sso == "" && here.Secrets() == 0 && here.LanIP == "" && !here.HomeAssistant.Enabled
 	return out, nil
 }
 
@@ -388,23 +447,23 @@ func (b *backups) apply(p *restorePlan, accounts, server bool) error {
 			return err
 		}
 		defer tx.Rollback()
-		if err := auth.SameAccounts(tx, p.local); err != nil {
+		if now, err := stateHash(tx); err != nil {
 			return err
+		} else if now != p.state {
+			return errChanged
 		}
 		if accounts {
 			if err := b.auth.Restore(tx, p.accounts); err != nil {
 				return err
 			}
-		}
-		if err := f.Data.Apply(tx); err != nil {
-			return err
-		}
-		for _, a := range f.Accounts {
-			if id, same := owner(a.ID); same {
-				if err := db.PutAccountSettings(tx, id, string(f.Personal[a.ID])); err != nil {
+			for _, a := range f.Accounts { // personal settings belong to the account
+				if err := db.PutAccountSettings(tx, p.accounts.IDs[a.ID], string(f.Personal[a.ID])); err != nil {
 					return err
 				}
 			}
+		}
+		if err := f.Data.Apply(tx); err != nil {
+			return err
 		}
 		if key != "" {
 			if err := db.PutKV(tx, key, value); err != nil {
@@ -479,7 +538,7 @@ func backupError(w http.ResponseWriter, err error) {
 		code, status = "backup_large", http.StatusRequestEntityTooLarge
 	case errors.Is(err, backupfile.ErrFormat), errors.Is(err, db.ErrBadBackup):
 		code = "backup_invalid"
-	case errors.Is(err, auth.ErrAccountsChanged):
+	case errors.Is(err, errChanged):
 		code, status = "backup_changed", http.StatusConflict
 	default:
 		log.Printf("backup: %v", err)
@@ -564,7 +623,7 @@ func (b *backups) register(mux *http.ServeMux, admin func(http.HandlerFunc) http
 			return
 		}
 		if fields["plan"] != p.id {
-			backupError(w, auth.ErrAccountsChanged)
+			backupError(w, errChanged)
 			return
 		}
 		accounts, server := p.encrypted && fields["accounts"] == "true", p.encrypted && fields["server"] == "true"

@@ -180,7 +180,7 @@ as OmniDrive **1.1.13** from its `main`). Home OS side is in `CHANGELOG.md` → 
   `POST /api/omnidrive/import {path, kind: wallpaper|icon}` → `iconStore.SaveWallpaper` / `SaveUpload`
   (their own size / type checks). OmniDrive `GET /__wpro_api/v1/image` (token, pictures ≤ 15 MB, no SVG).
 - **Backups:** config `omniDriveBackup {folder, auto}`; `omniDriveBackup.run` (`cmd/server/omnidrive.go`) exports
-  like `/api/backup/export`, POSTs to OmniDrive `v1/homeos_backup?folder=` with header `X-HomeOS-Ticket`
+  the plain JSON (`db.ExportBackup`), POSTs to OmniDrive `v1/homeos_backup?folder=` with header `X-HomeOS-Ticket`
   (signed with the SSO code — the read-only token is never allowed to write). Last result in KV
   `omnidrive_backup_last` `{at, ok, file, kept, error, lastOk}`. `schedule()` checks every 15 min:
   `dueBackup` = auto + folder + code, last good ≥ 24 h ago, not within 1 h after a failure.
@@ -189,7 +189,8 @@ as OmniDrive **1.1.13** from its `main`). Home OS side is in `CHANGELOG.md` → 
 - **Encrypted backup:** `internal/backupfile` = JSON `{format, formatVersion: 2, kdf: pbkdf2-sha512, iterations 600k, salt, cipher, nonce, data}`,
   gzip + AES-256-GCM, header = AAD, iterations bounded on open, one key derivation at a time. `cmd/server/restore.go`: `seal` (runs the
   restore checks on its own output, so a file that could not be restored fails at export), `open` (check everything) → `preview` → `apply`.
-  `plan` = hash of file + local accounts: the restore refuses when either changed. One transaction for accounts, data, personal settings and
+  `plan` = hash of file + `stateHash` (every row a restore can replace, checked again inside the transaction): the restore refuses when either
+  changed. A new kind of data in the backup → add its query to `stateHash`. One transaction for accounts, data, personal settings and
   `server_config` (`serverconf.Store.Replace`). auth.key is never in the file: secrets are opened at export and sealed with the key of the
   machine that restores (`internal/auth/backup.go`). An account of the same name keeps its id, any other gets a never-used id.
   New account column / server secret / kind of data → add it to `BackupAccount` / `secretFields` / `BackupPayload`. Tests: `cmd/server/restore_test.go`.

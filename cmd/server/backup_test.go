@@ -2,80 +2,33 @@ package main
 
 import (
 	"bytes"
-	"database/sql"
 	"encoding/base64"
-	"net/http"
-	"net/http/httptest"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/boystyle2010/home-os/internal/auth"
 	"github.com/boystyle2010/home-os/internal/db"
 )
 
-type backupServer struct {
-	t    *testing.T
-	dir  string
-	conn *sql.DB
-	mgr  *auth.Manager
-	mux  *http.ServeMux
-}
-
-func newBackupServer(t *testing.T) *backupServer {
-	t.Helper()
-	dir := t.TempDir()
-	conn, err := db.Init(dir)
+func (h *home) key() string {
+	h.t.Helper()
+	b, err := os.ReadFile(filepath.Join(h.dir, "auth.key"))
 	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { conn.Close() })
-	mgr, err := auth.NewManager(conn, nil, dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(`INSERT INTO users (id, username, role, created_at) VALUES (1, 'admin', 'admin', 0)`); err != nil {
-		t.Fatal(err)
-	}
-	s := &backupServer{t: t, dir: dir, conn: conn, mgr: mgr, mux: http.NewServeMux()}
-	open := func(h http.HandlerFunc) http.HandlerFunc { return h }
-	registerBackup(s.mux, open, conn, mgr)
-	return s
-}
-
-func (s *backupServer) key() string {
-	b, err := os.ReadFile(filepath.Join(s.dir, "auth.key"))
-	if err != nil {
-		s.t.Fatal(err)
+		h.t.Fatal(err)
 	}
 	return base64.StdEncoding.EncodeToString(b)
 }
 
-func (s *backupServer) call(method, path, body string) (int, string) {
-	w := httptest.NewRecorder()
-	s.mux.ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader(body)))
-	return w.Code, w.Body.String()
-}
-
-// data is the export without its date.
-func (s *backupServer) data() string {
-	p, err := db.ExportBackup(s.conn, "")
-	if err != nil {
-		s.t.Fatal(err)
+// restorePlain looks at a plain file and restores it.
+func (p *person) restorePlain(file string) (int, map[string]any) {
+	p.h.t.Helper()
+	code, out := p.upload("/api/backup/preview", []byte(file), nil)
+	if code != 200 {
+		return code, out
 	}
-	var b bytes.Buffer
-	b.Write(p.Settings)
-	for _, a := range p.Apps {
-		b.WriteString("|app " + a.ID)
-	}
-	for _, n := range p.Notes {
-		b.WriteString("|note " + n.ID + " " + n.Body)
-	}
-	for _, e := range p.Events {
-		b.WriteString("|event " + e.ID)
-	}
-	return b.String()
+	return p.upload("/api/backup/restore", []byte(file), map[string]string{"current": "new password", "plan": out["plan"].(string)})
 }
 
 const otherMachine = `{"version":"0.19.0","settings":{"theme":"dark"},
@@ -91,21 +44,19 @@ func TestBackupOfAnotherMachine(t *testing.T) {
 		"broken key":             "not base64!",
 	} {
 		t.Run(name, func(t *testing.T) {
-			s := newBackupServer(t)
-			before := s.key()
-			if code, body := s.call("POST", "/api/backup/import", strings.Replace(otherMachine, "KEY", key, 1)); code != 200 {
-				t.Fatalf("import %d %s", code, body)
+			h, me := empty(t, "someone")
+			before := h.key()
+			if code, out := me.restorePlain(strings.Replace(otherMachine, "KEY", key, 1)); code != 200 {
+				t.Fatalf("restore %d %v", code, out)
 			}
-			if s.key() != before {
+			if h.key() != before {
 				t.Fatal("auth.key was replaced")
 			}
-			if _, err := auth.NewManager(s.conn, nil, s.dir); err != nil {
-				t.Fatalf("restart after the import: %v", err)
-			}
+			h = h.restart()
 			// The rows belonged to account 7, which does not exist here.
-			notes, _ := db.ListNotes(s.conn, 1)
-			events, _ := db.ListEvents(s.conn, 1)
-			apps, _ := db.ListApps(s.conn)
+			notes, _ := db.ListNotes(h.conn, 1)
+			events, _ := db.ListEvents(h.conn, 1)
+			apps, _ := db.ListApps(h.conn)
 			if len(notes) != 1 || len(events) != 1 || len(apps) != 1 || apps[0].ID != "new" {
 				t.Fatalf("data missing: %v %v %v", notes, events, apps)
 			}
@@ -114,11 +65,11 @@ func TestBackupOfAnotherMachine(t *testing.T) {
 }
 
 func TestBadBackupChangesNothing(t *testing.T) {
-	s := newBackupServer(t)
-	if code, body := s.call("POST", "/api/backup/import", `{"settings":{"a":1},"apps":[{"id":"old","name":"Old"}],"notes":[{"id":"nt_0","body":"Keep"}]}`); code != 200 {
-		t.Fatalf("seed %d %s", code, body)
+	h, me := empty(t, "someone")
+	if code, out := me.restorePlain(`{"settings":{"a":1},"apps":[{"id":"old","name":"Old"}],"notes":[{"id":"nt_0","body":"Keep"}]}`); code != 200 {
+		t.Fatalf("seed %d %v", code, out)
 	}
-	before, key := s.data(), s.key()
+	before, key := h.state(), h.key()
 	for name, body := range map[string]string{
 		"cut short":       otherMachine[:len(otherMachine)-20],
 		"trailing data":   otherMachine + `{"x":1}`,
@@ -131,19 +82,43 @@ func TestBadBackupChangesNothing(t *testing.T) {
 		"bad time zone":   `{"apps":[{"id":"x"}],"worldClocks":[{"id":"c","name":"n","tz":"No/Where"}]}`,
 		"bad countdown":   `{"apps":[{"id":"x"}],"countdowns":[{"id":"c","title":"t","date":"x"}]}`,
 	} {
-		if code, out := s.call("POST", "/api/backup/import", body); code != 400 {
-			t.Errorf("%s: %d %s, want 400", name, code, out)
+		for _, path := range []string{"preview", "restore"} {
+			if code, out := me.upload("/api/backup/"+path, []byte(body), map[string]string{"current": "new password"}); code != 400 || out["error"] != "backup_invalid" {
+				t.Errorf("%s, %s: %d %v, want 400", name, path, code, out)
+			}
 		}
-		if s.data() != before || s.key() != key {
+		if h.state() != before || h.key() != key {
 			t.Fatalf("%s: the state changed", name)
 		}
 	}
 }
 
-func TestExportHasNoKey(t *testing.T) {
-	s := newBackupServer(t)
-	code, body := s.call("GET", "/api/backup/export", "")
-	if code != 200 || strings.Contains(body, "authKey") || strings.Contains(body, s.key()) {
-		t.Fatalf("export %d %s", code, body)
+// The plain file has the notes of every account: it needs the password, and the
+// addresses of older versions, which asked for nothing, are gone.
+func TestPlainExport(t *testing.T) {
+	o := household(t)
+	before := o.state()
+	for name, c := range map[string]struct {
+		who     *person
+		current string
+		code    int
+	}{"nobody": {o.person(), bossPw, 401}, "no password": {o.boss, "", 401}, "wrong password": {o.boss, "nope", 401}, "right": {o.boss, bossPw, 200}} {
+		b, _ := json.Marshal(map[string]string{"current": c.current})
+		code, raw := c.who.send("POST", "/api/backup/export", "application/json", bytes.NewReader(b))
+		if code != c.code || (code != 200) == bytes.Contains(raw, []byte("kidnote")) {
+			t.Errorf("%s: %d %.200s", name, code, raw)
+		}
+		if bytes.Contains(raw, []byte(o.key())) || bytes.Contains(raw, []byte("authKey")) {
+			t.Errorf("%s: the key is in it", name)
+		}
+	}
+	if code, _ := o.boss.send("GET", "/api/backup/export", "", nil); code != 404 && code != 405 {
+		t.Errorf("GET export: %d", code)
+	}
+	if code, _ := o.boss.send("POST", "/api/backup/import", "application/json", strings.NewReader(otherMachine)); code != 404 && code != 405 {
+		t.Errorf("import without a preview: %d", code)
+	}
+	if o.state() != before {
+		t.Fatal("something changed")
 	}
 }

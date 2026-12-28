@@ -314,8 +314,7 @@ All endpoints except health and sign-in require a signed-in (and, with a PIN, un
 | `GET` | `/api/appmanager/status?fresh=1` | AppManager Pro apps with update info (through the saved token) |
 | `POST` | `/api/appmanager/apps/{name}/{action}` | `start` · `stop` · `restart` · `update` · `check` through AppManager |
 | `GET` | `/api/appmanager/jobs/{id}` | Progress of an AppManager update job |
-| `GET` | `/api/backup/export` | Download a JSON backup (settings, apps, events, notes) |
-| `POST` | `/api/backup/import` | Restore a JSON backup |
+| `POST` | `/api/backup/export` | Plain JSON backup (settings, apps, events, notes), body `{current}` = your account password |
 | `POST` | `/api/backup/encrypted` | Encrypted backup, body `{password, current, images}` (`current` = your account password) |
 | `POST` | `/api/backup/preview` | What a backup file would do (multipart `file`, `password`) |
 | `POST` | `/api/backup/restore` | Restore it: also `plan` (from the preview), `current`, `accounts`, `server` |

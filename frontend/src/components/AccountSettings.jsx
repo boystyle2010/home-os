@@ -496,6 +496,7 @@ export function eventTitle(t, e) {
   let key = `evt_${e.kind}`;
   if (e.kind === 'login' || e.kind === 'login_fail') key += `_${e.detail || 'password'}`;
   else if (e.kind === 'pin_unlock') key += e.ok ? '' : '_fail';
+  else if (e.kind === 'backup_export' && e.detail === 'plain') key += '_plain';
   else if (e.kind === 'pin_auto') key += `_${e.detail}`;
   return t[key] || e.kind;
 }

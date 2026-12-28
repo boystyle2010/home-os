@@ -45,6 +45,22 @@ function SwitchLine({ ui, title, help, checked, onChange, id }) {
   );
 }
 
+// The finished file: downloads by itself, the button is for browsers that wait for a tap.
+function SaveLink({ t, file }) {
+  const link = useRef(null);
+  useEffect(() => {
+    if (!file) return undefined;
+    link.current?.click();
+    return () => URL.revokeObjectURL(file.url);
+  }, [file]);
+  if (!file) return null;
+  return (
+    <a ref={link} href={file.url} download={file.name} data-backup-file className="hos-btn-ghost w-full min-h-11 r-control flex items-center justify-center gap-2 text-[14.5px] font-semibold">
+      <Download size={16} /> {t.bkSave}
+    </a>
+  );
+}
+
 function ExportCard({ t, ui, hasPassword }) {
   const [pw, setPw] = useState('');
   const [again, setAgain] = useState('');
@@ -53,13 +69,6 @@ function ExportCard({ t, ui, hasPassword }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const [file, setFile] = useState(null); // {url, name}
-  const link = useRef(null);
-  useEffect(() => {
-    if (!file) return undefined;
-    link.current?.click(); // iPhone may need the second, real tap on the button
-    return () => URL.revokeObjectURL(file.url);
-  }, [file]);
-
   const make = async (e) => {
     e.preventDefault();
     if (pw !== again) { setMsg({ ok: false, text: t.authErr_password_mismatch }); return; }
@@ -83,14 +92,33 @@ function ExportCard({ t, ui, hasPassword }) {
         {busy ? t.bkMaking : t.bkMake}
       </Btn>
       <Msg msg={msg} />
-      {file && (
-        <>
-          <a ref={link} href={file.url} download={file.name} data-backup-file className="hos-btn-ghost w-full min-h-11 r-control flex items-center justify-center gap-2 text-[14.5px] font-semibold">
-            <Download size={16} /> {t.bkSave}
-          </a>
-          <p className={`text-[13px] leading-snug ${ui.muted}`}>{t.bkSaved}</p>
-        </>
-      )}
+      <SaveLink t={t} file={file} />
+      {file && <p className={`text-[13px] leading-snug ${ui.muted}`}>{t.bkSaved}</p>}
+    </form>
+  );
+}
+
+function PlainCard({ t, ui, hasPassword }) {
+  const [current, setCurrent] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const [file, setFile] = useState(null);
+  const make = async (e) => {
+    e.preventDefault();
+    setBusy(true); setMsg(null); setFile(null);
+    const { ok, data, blob } = await postJson('/api/backup/export', { current });
+    setBusy(false);
+    if (!ok) { setMsg(problem(t, data)); return; }
+    setCurrent('');
+    setFile({ url: URL.createObjectURL(blob), name: `home-os-backup-${stamp()}.json` });
+  };
+  return (
+    <form onSubmit={make} className={`liquid-glass border p-4 space-y-3 ${ui.card}`} data-backup-plain>
+      <CardTitle ui={ui} icon={<FileText size={18} />} title={t.bkPlainTitle} subtitle={t.bkPlainHelp} />
+      {hasPassword && <PasswordInput ui={ui} label={t.bkYourPw} value={current} onChange={setCurrent} autoComplete="current-password" name="current" />}
+      <Btn ui={ui} kind="ghost" type="submit" busy={busy} disabled={hasPassword && !current} className="w-full">{t.exportJson}</Btn>
+      <Msg msg={msg} />
+      <SaveLink t={t} file={file} />
     </form>
   );
 }
@@ -147,7 +175,7 @@ function RestoreCard({ t, ui, hasPassword }) {
     const { ok, data } = await send('/api/backup/restore', { body: form });
     if (!ok) {
       setBusy(false);
-      if (data.error === 'backup_changed') setPv(null); // shown again with the current accounts
+      if (data.error === 'backup_changed') await look(file, pw); // show what is here now
       setMsg(problem(t, data));
       return;
     }
@@ -235,12 +263,7 @@ export function BackupPage({ t, accent, isLight, authStatus }) {
     <div className="space-y-6" data-backup-page>
       <ExportCard t={t} ui={ui} hasPassword={hasPassword} />
       <RestoreCard t={t} ui={ui} hasPassword={hasPassword} />
-      <div className={`liquid-glass border p-4 space-y-3 ${ui.card}`}>
-        <CardTitle ui={ui} icon={<FileText size={18} />} title={t.bkPlainTitle} subtitle={t.bkPlainHelp} />
-        <a href="/api/backup/export" download="home-os-backup.json" className="hos-btn-ghost w-full min-h-11 r-control flex items-center justify-center gap-2 text-[14.5px] font-semibold">
-          <Download size={16} /> {t.exportJson}
-        </a>
-      </div>
+      <PlainCard t={t} ui={ui} hasPassword={hasPassword} />
     </div>
   );
 }
@@ -250,6 +273,7 @@ export function DrivePassword({ server, t, accent, isLight }) {
   const ui = useUi({ isLight, accent });
   const [open, setOpen] = useState(false);
   const [pw, setPw] = useState('');
+  const [again, setAgain] = useState('');
   const [current, setCurrent] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -264,21 +288,22 @@ export function DrivePassword({ server, t, accent, isLight }) {
     setBusy(false);
     if (!ok) { setMsg(problem(t, data)); return; }
     server.setConf(data.config);
-    setPw(''); setCurrent(''); setOpen(false);
+    setPw(''); setAgain(''); setCurrent(''); setOpen(false);
   };
   return (
     <div className="space-y-2" data-od-backup-password>
       <p className="text-[13px] leading-snug" style={{ color: set ? 'var(--ok)' : 'var(--warn)' }}>{set ? t.odBackupSealed : t.odBackupPlain}</p>
       {!open && <Btn ui={ui} kind="ghost" onClick={() => setOpen(true)}>{set ? t.odBackupPwChange : t.odBackupPwSet}</Btn>}
       {open && (
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save(pw); }}>
+        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (pw === again) save(pw); else setMsg({ ok: false, text: t.authErr_password_mismatch }); }}>
           <PasswordInput ui={ui} label={t.bkFilePw} value={pw} onChange={setPw} autoComplete="new-password" maxLength={256} name="drive-password" />
+          <PasswordInput ui={ui} label={t.bkFilePwAgain} value={again} onChange={setAgain} autoComplete="new-password" maxLength={256} name="drive-password-again" />
           <p className="text-[13px] leading-snug" style={{ color: 'var(--warn)' }}>{t.bkPwLost}</p>
           {hasPassword && <PasswordInput ui={ui} label={t.bkYourPw} value={current} onChange={setCurrent} autoComplete="current-password" name="current" />}
           <div className="flex flex-wrap gap-2">
-            <Btn ui={ui} kind="ghost" onClick={() => { setOpen(false); setMsg(null); setPw(''); setCurrent(''); }}>{t.cancel}</Btn>
+            <Btn ui={ui} kind="ghost" onClick={() => { setOpen(false); setMsg(null); setPw(''); setAgain(''); setCurrent(''); }}>{t.cancel}</Btn>
             {set && <Btn ui={ui} kind="danger" busy={busy} disabled={hasPassword && !current} onClick={() => save('')}>{t.odBackupPwOff}</Btn>}
-            <Btn ui={ui} type="submit" busy={busy} disabled={pw.length < MIN || (hasPassword && !current)} className="flex-1">{t.odBackupPwSave}</Btn>
+            <Btn ui={ui} type="submit" busy={busy} disabled={pw.length < MIN || !again || (hasPassword && !current)} className="flex-1">{t.odBackupPwSave}</Btn>
           </div>
         </form>
       )}

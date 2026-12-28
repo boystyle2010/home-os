@@ -9,6 +9,7 @@ import (
 	"encoding/base32"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -290,7 +291,7 @@ func TestEncryptedBackupHidesEverything(t *testing.T) {
 		}
 	}
 	// The plain file still has no accounts and no secrets.
-	_, plain := o.boss.send("GET", "/api/backup/export", "", nil)
+	_, plain := o.boss.send("POST", "/api/backup/export", "application/json", strings.NewReader(`{"current":"`+bossPw+`"}`))
 	for _, s := range []string{"amp_", "hos_", o.secret, "accounts", "sso"} {
 		if bytes.Contains(plain, []byte(s)) {
 			t.Errorf("%q is in the plain file", s)
@@ -428,6 +429,9 @@ func TestRestoreDataOnly(t *testing.T) {
 	file := o.export(false)
 	h, me := empty(t, "someone")
 	me.ok("POST", "/api/users", map[string]string{"username": "KID", "password": kidPw, "role": "user"})
+	if err := db.SaveSettingsJSON(h.conn, 2, `{"theme":"mine"}`); err != nil {
+		t.Fatal(err)
+	}
 	_, pv := me.upload("/api/backup/preview", file, map[string]string{"password": filePw})
 	if pv["moved"] != 1.0 || pv["movedTo"] != "someone" || pv["images"] != 0.0 {
 		t.Fatalf("preview: %v", pv)
@@ -449,8 +453,8 @@ func TestRestoreDataOnly(t *testing.T) {
 			t.Errorf("%s belongs to %d", n.Body, n.UserID)
 		}
 	}
-	if own, _ := db.AccountSettings(h.conn); len(own) != 1 || !strings.Contains(own[2], "kid") {
-		t.Fatalf("personal settings: %v", own)
+	if own, _ := db.AccountSettings(h.conn); len(own) != 1 || own[2] != `{"theme":"mine"}` {
+		t.Fatalf("personal settings changed without the accounts switch: %v", own)
 	}
 }
 
@@ -617,26 +621,99 @@ func TestRefusedRestoreChangesNothing(t *testing.T) {
 	}
 }
 
-// Accounts that change between the preview and the restore: look again.
-func TestRestoreAfterAccountsChanged(t *testing.T) {
+// Whatever changes between the preview and the restore is not overwritten silently,
+// also when the restore is already running.
+func TestRestoreAfterChanges(t *testing.T) {
 	o := household(t)
 	file := o.export(false)
 	h, me := empty(t, "someone")
-	_, pv := me.upload("/api/backup/preview", file, map[string]string{"password": filePw})
-	p, err := h.b.open(context.Background(), file, filePw) // a restore that is already running
-	if err != nil {
+	if _, err := db.SaveNote(h.conn, 1, db.Note{Body: "first"}); err != nil {
 		t.Fatal(err)
 	}
-	me.ok("POST", "/api/users", map[string]string{"username": "new", "password": kidPw, "role": "user"})
-	code, out := me.upload("/api/backup/restore", file, map[string]string{"password": filePw, "current": "new password", "plan": pv["plan"].(string), "accounts": "true"})
-	if code != 409 || out["error"] != "backup_changed" {
+	conf := func(edit func(*serverconf.Config)) error {
+		c := h.conf.Get()
+		edit(&c)
+		_, err := h.conf.Save(c)
+		return err
+	}
+	for _, c := range []struct {
+		name string
+		do   func() error
+	}{
+		{"a new note", func() error { _, err := db.SaveNote(h.conn, 1, db.Note{Body: "second"}); return err }},
+		{"an edited note", func() error {
+			_, err := h.conn.Exec(`UPDATE notes SET body = 'edited' WHERE body = 'second'`)
+			return err
+		}},
+		{"an event", func() error {
+			_, err := db.SaveEvent(h.conn, 1, db.Event{Title: "x", Date: "2026-12-30", AllDay: true})
+			return err
+		}},
+		{"an app", func() error { return db.UpsertApp(h.conn, db.App{ID: "a", Name: "A"}) }},
+		{"a token", func() error { return conf(func(c *serverconf.Config) { c.AppManagerToken = "amp_other" }) }},
+		{"the look", func() error { return db.SaveSettingsJSON(h.conn, 0, `{"theme":"light"}`) }},
+		{"an account", func() error {
+			me.ok("POST", "/api/users", map[string]string{"username": "new", "password": kidPw, "role": "user"})
+			return nil
+		}},
+	} {
+		_, pv := me.upload("/api/backup/preview", file, map[string]string{"password": filePw})
+		running, err := h.b.open(context.Background(), file, filePw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.do(); err != nil {
+			t.Fatal(c.name, err)
+		}
+		before := h.state()
+		code, out := me.upload("/api/backup/restore", file, map[string]string{"password": filePw, "current": "new password", "plan": pv["plan"].(string), "accounts": "true", "server": "true"})
+		if code != 409 || out["error"] != "backup_changed" {
+			t.Fatalf("%s: %d %v", c.name, code, out)
+		}
+		if err := h.b.apply(running, true, true); !errors.Is(err, errChanged) {
+			t.Fatalf("%s: applied over it: %v", c.name, err)
+		}
+		if h.state() != before {
+			t.Fatalf("%s: something was written", c.name)
+		}
+	}
+	// What Home OS writes on its own does not get in the way.
+	_, pv := me.upload("/api/backup/preview", file, map[string]string{"password": filePw})
+	if _, err := h.conn.Exec(`UPDATE apps SET container_id = 'recreated'`); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := h.person().login("new", kidPw, ""); code != 200 {
+		t.Fatal(code)
+	}
+	if code, out := me.upload("/api/backup/restore", file, map[string]string{"password": filePw, "current": "new password", "plan": pv["plan"].(string)}); code != 200 {
 		t.Fatal(code, out)
 	}
-	if err := h.b.apply(p, true, true); err == nil || !strings.Contains(err.Error(), "changed") {
-		t.Fatalf("applied over other accounts: %v", err)
-	}
-	if list, _ := h.auth.Accounts(); len(list) != 2 || h.conf.Get().AppManagerToken != "" {
-		t.Fatal("something was written")
+}
+
+// The switches are only on by themselves where nothing was set up yet.
+func TestSuggestOnlyOnEmptyMachine(t *testing.T) {
+	file := household(t).export(false)
+	for name, do := range map[string]func(h *home, me *person) error{
+		"":     func(*home, *person) error { return nil },
+		"app":  func(h *home, _ *person) error { return db.UpsertApp(h.conn, db.App{ID: "a", Name: "A"}) },
+		"note": func(h *home, _ *person) error { _, err := db.SaveNote(h.conn, 1, db.Note{Body: "x"}); return err },
+		"sso":  func(h *home, _ *person) error { return db.SetKV(h.conn, "auth_oidc_config", `{}`) },
+		"token": func(h *home, _ *person) error {
+			_, err := h.conf.Save(serverconf.Config{AppManagerToken: "amp_x"})
+			return err
+		},
+		"account": func(_ *home, me *person) error {
+			me.ok("POST", "/api/users", map[string]string{"username": "new", "password": kidPw, "role": "user"})
+			return nil
+		},
+	} {
+		h, me := empty(t, "someone")
+		if err := do(h, me); err != nil {
+			t.Fatal(name, err)
+		}
+		if _, pv := me.upload("/api/backup/preview", file, map[string]string{"password": filePw}); pv["suggestAll"] != (name == "") {
+			t.Errorf("%q: suggestAll = %v", name, pv["suggestAll"])
+		}
 	}
 }
 
@@ -674,15 +751,6 @@ func TestRestorePlainFile(t *testing.T) {
 		t.Fatalf("%+v", d)
 	}
 	h.restart()
-}
-
-// The encrypted file sent to the old import address is refused, not read as empty.
-func TestOldImportRefusesEncryptedFile(t *testing.T) {
-	o := household(t)
-	file, before := o.export(false), o.state()
-	if code, _ := o.boss.send("POST", "/api/backup/import", "application/json", bytes.NewReader(file)); code != 400 || o.state() != before {
-		t.Fatalf("import: %d", code)
-	}
 }
 
 // A password that looks like a sealed value must not end up in the clear, or stop
