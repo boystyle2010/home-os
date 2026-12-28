@@ -734,7 +734,7 @@ func TestSuggestOnlyOnEmptyMachine(t *testing.T) {
 			return change(h, func(c *serverconf.Config) { c.OmniDriveBackup.Folder = "/b" })
 		},
 		"Bark": func(h *home, _ *person) error {
-			return change(h, func(c *serverconf.Config) { c.Notify.Server = "https://bark.example.com" })
+			return change(h, func(c *serverconf.Config) { c.Notify.BarkServer = "https://bark.example.com" })
 		},
 		"LAN IP": func(h *home, _ *person) error {
 			return change(h, func(c *serverconf.Config) { c.LanIP = "192.168.1.10" })
