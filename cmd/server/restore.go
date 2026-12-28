@@ -412,10 +412,10 @@ func (b *backups) preview(p *restorePlan) (*preview, error) {
 }
 
 // untouched reports that nobody saved a setting, a timer or a notification device
-// here. A saved row counts even when it holds the defaults.
+// here, or set a PIN or 2FA. A saved row counts even when it holds the defaults.
 func untouched(conn *sql.DB) (bool, error) {
 	var n int
-	err := conn.QueryRow(`SELECT (SELECT COUNT(*) FROM clock_items) + (SELECT COUNT(*) FROM settings WHERE value != '' AND
+	err := conn.QueryRow(`SELECT (SELECT COUNT(*) FROM clock_items) + (SELECT COUNT(*) FROM users WHERE pin_hash != '' OR totp_enabled = 1) + (SELECT COUNT(*) FROM settings WHERE value != '' AND
 		(key IN ('ui_config', 'server_config', 'auth_oidc_config', 'webpush_subs') OR key LIKE 'ui_config:%'))`).Scan(&n)
 	return n == 0, err
 }

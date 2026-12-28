@@ -717,7 +717,20 @@ func TestSuggestOnlyOnEmptyMachine(t *testing.T) {
 	}
 	file := household(t).export(false)
 	for name, do := range map[string]func(h *home, me *person) error{
-		"":     func(*home, *person) error { return nil },
+		"": func(_ *home, me *person) error { // a PIN that was taken away again leaves nothing to lose
+			me.ok("PUT", "/api/account/pin", map[string]string{"pin": "4711", "password": "new password"})
+			me.ok("PUT", "/api/account/pin", map[string]string{"pin": "", "password": "new password"})
+			return nil
+		},
+		"PIN": func(_ *home, me *person) error {
+			me.ok("PUT", "/api/account/pin", map[string]string{"pin": "4711", "password": "new password"})
+			return nil
+		},
+		"2FA": func(_ *home, me *person) error {
+			_, out := me.call("POST", "/api/account/totp/setup", map[string]string{"password": "new password"})
+			me.ok("POST", "/api/account/totp/enable", map[string]string{"code": otpAt(t, out["secret"].(string), time.Now())})
+			return nil
+		},
 		"app":  func(h *home, _ *person) error { return db.UpsertApp(h.conn, db.App{ID: "a", Name: "A"}) },
 		"note": func(h *home, _ *person) error { _, err := db.SaveNote(h.conn, 1, db.Note{Body: "x"}); return err },
 		"sso":  func(h *home, _ *person) error { return db.SetKV(h.conn, "auth_oidc_config", `{}`) },
