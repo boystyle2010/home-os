@@ -396,3 +396,65 @@ func (s *Store) get(ctx context.Context, rawURL string, limit int64) ([]byte, st
 	}
 	return data, ctype, nil
 }
+
+// ── Backup ─────────────────────────────────────────────────────────────────
+
+var refRe = regexp.MustCompile(`img:((?:up|fav|wp)-[a-f0-9]{16}\.(?:png|jpg|webp|gif|ico))`)
+
+// Refs lists the stored pictures that text mentions, each once.
+func Refs(text string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, m := range refRe.FindAllStringSubmatch(text, -1) {
+		if !seen[m[1]] {
+			seen[m[1]] = true
+			out = append(out, m[1])
+		}
+	}
+	return out
+}
+
+// Read returns a stored picture.
+func (s *Store) Read(name string) ([]byte, error) {
+	if !fileRe.MatchString(name) {
+		return nil, os.ErrNotExist
+	}
+	return os.ReadFile(filepath.Join(s.dir, name))
+}
+
+// CheckImage verifies that data really is the picture name stands for: the name
+// carries its hash and its type.
+func CheckImage(name string, data []byte) error {
+	sum := sha256.Sum256(data)
+	prefix, _, _ := strings.Cut(name, "-")
+	if !fileRe.MatchString(name) || name != fmt.Sprintf("%s-%s.%s", prefix, hex.EncodeToString(sum[:8]), imageExt(data)) {
+		return fmt.Errorf("picture %.40q is damaged", name)
+	}
+	return nil
+}
+
+// Put stores a picture that CheckImage accepted; false when it was already there.
+func (s *Store) Put(name string, data []byte) (bool, error) {
+	if err := CheckImage(name, data); err != nil {
+		return false, err
+	}
+	if old, err := s.Read(name); err == nil && bytes.Equal(old, data) {
+		return false, nil
+	}
+	path := filepath.Join(s.dir, name)
+	if err := os.WriteFile(path+".tmp", data, 0o644); err != nil {
+		_ = os.Remove(path + ".tmp")
+		return false, err
+	}
+	return true, os.Rename(path+".tmp", path)
+}
+
+// Drop removes a picture that Put just added.
+func (s *Store) Drop(name string) {
+	if fileRe.MatchString(name) {
+		_ = os.Remove(filepath.Join(s.dir, name))
+	}
+}
+
+// Dir is where the pictures are.
+func (s *Store) Dir() string { return s.dir }

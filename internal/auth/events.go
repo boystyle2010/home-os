@@ -11,23 +11,25 @@ import (
 // Security events: sign-ins (good and bad), PIN unlocks, and account changes. They feed
 // "Sign-in history" and "Activity" in Settings → Account & security. Secrets are never logged.
 const (
-	evLogin        = "login"       // detail: password | sso | cloudflare | setup
-	evLoginFail    = "login_fail"  // detail: password | otp | disabled
-	evPinUnlock    = "pin_unlock"  // ok=false: wrong PIN
-	evPinLockout   = "pin_lockout" // too many wrong PINs: signed out
-	evLogout       = "logout"
-	evPassword     = "password_change"
-	evPinSet       = "pin_set"
-	evPinOff       = "pin_off"
-	evPinAuto      = "pin_auto" // detail: on | off
-	evTOTPOn       = "totp_on"
-	evTOTPOff      = "totp_off"
-	evBackupCodes  = "backup_codes"
-	evSignoutOther = "signout_others"
-	evUserCreate   = "user_create" // by an administrator; detail: the new account
-	evUserUpdate   = "user_update" // detail: account + what changed
-	evUserDelete   = "user_delete"
-	evOrphans      = "orphan_delete" // data of deleted accounts removed; detail: how many items
+	evLogin         = "login"       // detail: password | sso | cloudflare | setup
+	evLoginFail     = "login_fail"  // detail: password | otp | disabled
+	evPinUnlock     = "pin_unlock"  // ok=false: wrong PIN
+	evPinLockout    = "pin_lockout" // too many wrong PINs: signed out
+	evLogout        = "logout"
+	evPassword      = "password_change"
+	evPinSet        = "pin_set"
+	evPinOff        = "pin_off"
+	evPinAuto       = "pin_auto" // detail: on | off
+	evTOTPOn        = "totp_on"
+	evTOTPOff       = "totp_off"
+	evBackupCodes   = "backup_codes"
+	evSignoutOther  = "signout_others"
+	evUserCreate    = "user_create" // by an administrator; detail: the new account
+	evUserUpdate    = "user_update" // detail: account + what changed
+	evUserDelete    = "user_delete"
+	evBackupExport  = "backup_export"  // an encrypted backup was downloaded
+	evBackupRestore = "backup_restore" // detail: accounts, when they were replaced too
+	evOrphans       = "orphan_delete"  // data of deleted accounts removed; detail: how many items
 )
 
 var loginKinds = []string{evLogin, evLoginFail, evPinUnlock, evPinLockout, evLogout}

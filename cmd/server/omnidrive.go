@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/boystyle2010/home-os/internal/appmanager"
+	"github.com/boystyle2010/home-os/internal/auth"
+	"github.com/boystyle2010/home-os/internal/backupfile"
 	"github.com/boystyle2010/home-os/internal/icons"
 	"github.com/boystyle2010/home-os/internal/omnidrive"
 	"github.com/boystyle2010/home-os/internal/serverconf"
@@ -132,13 +134,14 @@ type backupResult struct {
 	Kept   int    `json:"kept,omitempty"`
 	Error  string `json:"error,omitempty"`
 	LastOK int64  `json:"lastOk,omitempty"` // Unix ms of the last good backup
+	Sealed bool   `json:"sealed,omitempty"` // the saved file is encrypted
 }
 
 type omniDriveBackup struct {
 	od       *omnidrive.Client
 	base     func(context.Context) string
 	conf     func() serverconf.Config
-	export   func() ([]byte, error)
+	export   func(context.Context) ([]byte, error)
 	loadLast func() string
 	saveLast func(string)
 	mu       sync.Mutex
@@ -164,7 +167,7 @@ func (b *omniDriveBackup) run(ctx context.Context) backupResult {
 		res.Error = "choose an OmniDrive folder for the backups"
 	}
 	if res.Error == "" {
-		payload, err := b.export()
+		payload, err := b.export(ctx)
 		if err != nil {
 			res.Error = "could not read the Home OS settings: " + err.Error()
 		} else {
@@ -173,6 +176,7 @@ func (b *omniDriveBackup) run(ctx context.Context) backupResult {
 				res.Error = err.Error()
 			} else {
 				res.OK, res.File, res.Kept, res.LastOK = true, out.File, out.Kept, res.At
+				res.Sealed = backupfile.Encrypted(payload)
 			}
 		}
 	}
@@ -214,4 +218,35 @@ func dueBackup(c serverconf.Config, last backupResult, now time.Time) bool {
 		return false
 	}
 	return last.LastOK == 0 || now.Sub(time.UnixMilli(last.LastOK)) >= 24*time.Hour
+}
+
+// registerBackupPassword sets or removes the password that encrypts the OmniDrive
+// backups. The account password is asked: whoever knows the backup password can read
+// every token in those files.
+func registerBackupPassword(mux *http.ServeMux, authMgr *auth.Manager, conf *serverconf.Store) {
+	mux.HandleFunc("POST /api/omnidrive/backup/password", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Password string `json:"password"` // "" = off
+			Current  string `json:"current"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid json")
+			return
+		}
+		if in.Password != "" && !backupfile.GoodPassword(in.Password) {
+			backupError(w, backupfile.ErrPassword)
+			return
+		}
+		if !authMgr.Confirm(w, r, in.Current) {
+			return
+		}
+		c := conf.Get()
+		c.OmniDriveBackup.Password = in.Password
+		saved, err := conf.Save(c)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"config": saved.Public()})
+	}))
 }

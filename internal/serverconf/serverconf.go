@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/boystyle2010/home-os/internal/backupfile"
 	"github.com/boystyle2010/home-os/internal/db"
 	"github.com/boystyle2010/home-os/internal/safeurl"
 )
@@ -46,6 +47,9 @@ type WakeDevice struct {
 type OmniDriveBackup struct {
 	Folder string `json:"folder"`
 	Auto   bool   `json:"auto"`
+	// Password encrypts these backups ("" = plain JSON without accounts and tokens).
+	// Never sent to the browser.
+	Password string `json:"password,omitempty"`
 }
 
 type Config struct {
@@ -219,6 +223,9 @@ func Normalize(c *Config) error {
 		}
 		c.OmniDriveBackup.Folder = f
 	}
+	if p := c.OmniDriveBackup.Password; p != "" && !backupfile.GoodPassword(p) {
+		return backupfile.ErrPassword
+	}
 	if c.OmniDriveBackup.Auto && c.OmniDriveBackup.Folder == "" {
 		return errors.New("choose an OmniDrive folder for the daily backup")
 	}
@@ -315,6 +322,10 @@ func (c Config) Public() map[string]any {
 	out["ubuntuUpdateSsoCodeSet"] = c.UbuntuUpdateSSOCode != ""
 	delete(out, "backupManagerSsoCode")
 	out["backupManagerSsoCodeSet"] = c.BackupManagerSSOCode != ""
+	if b, ok := out["omniDriveBackup"].(map[string]any); ok {
+		delete(b, "password")
+		b["passwordSet"] = c.OmniDriveBackup.Password != ""
+	}
 	if n, ok := out["notify"].(map[string]any); ok {
 		delete(n, "deviceKey")
 		n["deviceKeySet"] = c.Notify.DeviceKey != ""

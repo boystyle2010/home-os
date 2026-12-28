@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  Activity, Check, Copy, FileQuestion, History, KeyRound, ListChecks, Loader2, Lock, LogIn, LogOut, MonitorSmartphone, Plus, ShieldAlert,
+  Activity, ArchiveRestore, Check, Copy, Download, FileQuestion, History, KeyRound, ListChecks, Loader2, Lock, LogIn, LogOut, MonitorSmartphone, Plus, ShieldAlert,
   ShieldCheck, ShieldOff, Trash2, Unlock, UserCog, UserMinus, UserPlus, Zap,
 } from 'lucide-react';
 import { authError, takeSsoError } from './AuthForm';
@@ -23,7 +23,7 @@ async function api(method, url, body) {
 }
 
 // Shared look of the Settings cards, passed down from SettingsView.
-function useUi({ isLight, accent }) {
+export function useUi({ isLight, accent }) {
   return {
     card: isLight ? 'bg-white/70 border-slate-900/[0.06] text-slate-900' : 'bg-white/[0.035] border-white/[0.07] text-slate-100',
     muted: isLight ? 'text-slate-500' : 'text-slate-400',
@@ -33,11 +33,11 @@ function useUi({ isLight, accent }) {
   };
 }
 
-function Input({ ui, className = '', ...props }) {
+export function Input({ ui, className = '', ...props }) {
   return <input {...props} className={`w-full px-3.5 py-2.5 r-control border outline-none text-[15px] ${ui.field} ${className}`} />;
 }
 
-function Btn({ ui, kind = 'primary', busy, children, className = '', ...props }) {
+export function Btn({ ui, kind = 'primary', busy, children, className = '', ...props }) {
   const skin = kind === 'primary' ? 'hos-btn-primary' : kind === 'danger' ? 'hos-btn-danger' : 'hos-btn-ghost';
   return (
     <button
@@ -53,7 +53,7 @@ function Btn({ ui, kind = 'primary', busy, children, className = '', ...props })
   );
 }
 
-function Msg({ msg }) {
+export function Msg({ msg }) {
   if (!msg) return null;
   return (
     <div className={`text-[13px] font-medium ${msg.ok ? 'text-emerald-500' : 'text-rose-500'}`} role="status">
@@ -67,7 +67,7 @@ function Msg({ msg }) {
   );
 }
 
-function CardTitle({ icon, title, subtitle, ui, right }) {
+export function CardTitle({ icon, title, subtitle, ui, right }) {
   return (
     <div className="flex items-start gap-3">
       <span className="w-9 h-9 shrink-0 rounded-xl grid place-items-center text-white" style={{ backgroundColor: ui.accent }}>{icon}</span>
@@ -489,7 +489,7 @@ const EVENT_ICON = {
   login: LogIn, login_fail: ShieldAlert, pin_unlock: Unlock, pin_lockout: ShieldAlert, logout: LogOut,
   password_change: KeyRound, pin_set: Lock, pin_off: Lock, pin_auto: Zap, totp_on: ShieldCheck, totp_off: ShieldOff,
   backup_codes: ListChecks, signout_others: MonitorSmartphone, user_create: UserPlus, user_update: UserCog, user_delete: UserMinus,
-  orphan_delete: Trash2,
+  orphan_delete: Trash2, backup_export: Download, backup_restore: ArchiveRestore,
 };
 
 export function eventTitle(t, e) {

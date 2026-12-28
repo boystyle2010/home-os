@@ -219,6 +219,15 @@ func main() {
 		writeJSON(w, http.StatusOK, system.ReadUptime())
 	}))
 	// 2b. Server-side configuration (LAN IP, notifications, Wake-on-LAN, AppManager)
+	serverConfApplied := func(c serverconf.Config) {
+		ip, _ := lanIPSource()
+		dockerClient.SetLanIP(ip)
+		amClient.Invalidate()
+		odClient.Invalidate()
+		if h := c.HomeAssistant; haRelay != nil && (!h.Enabled || !h.Relay() || !h.RelayRemember) {
+			haRelay.ForgetLogins() // "remember sign-in" off: drop the saved Home Assistant login
+		}
+	}
 	mux.HandleFunc("GET /api/server/config", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"config":   serverConf.Get().Public(),
@@ -241,6 +250,8 @@ func main() {
 			return
 		}
 		body := in.Config
+		// The password of the OmniDrive backups has its own request (POST /api/omnidrive/backup/password).
+		body.OmniDriveBackup.Password = serverConf.Get().OmniDriveBackup.Password
 		// The browser never gets the token back: an empty field keeps the saved one.
 		if in.ClearAppManagerToken {
 			body.AppManagerToken = ""
@@ -280,13 +291,7 @@ func main() {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		ip, _ := lanIPSource()
-		dockerClient.SetLanIP(ip)
-		amClient.Invalidate()
-		odClient.Invalidate()
-		if h := saved.HomeAssistant; haRelay != nil && (!h.Enabled || !h.Relay() || !h.RelayRemember) {
-			haRelay.ForgetLogins() // "remember sign-in" off: drop the saved Home Assistant login
-		}
+		serverConfApplied(saved)
 		writeJSON(w, http.StatusOK, map[string]any{"config": saved.Public(), "envLanIp": os.Getenv("HOMEOS_LAN_IP")})
 	}))
 
@@ -727,19 +732,16 @@ func main() {
 		return ""
 	}
 	registerOmniDrive(mux, authMgr.Protect, odClient, odBase, func() string { return serverConf.Get().OmniDriveToken })
+	fullBackups := &backups{conn: database, auth: authMgr, conf: serverConf, icons: iconStore, applied: serverConfApplied}
+	fullBackups.register(mux, authMgr.Admin)
 	odBackup := &omniDriveBackup{
 		od: odClient, base: odBase, conf: serverConf.Get,
-		export: func() ([]byte, error) {
-			p, err := db.ExportBackup(database, config.Version)
-			if err != nil {
-				return nil, err
-			}
-			return json.Marshal(p)
-		},
+		export:   fullBackups.omniDrive,
 		loadLast: func() string { v, _ := db.GetKV(database, "omnidrive_backup_last"); return v },
 		saveLast: func(v string) { _ = db.SetKV(database, "omnidrive_backup_last", v) },
 	}
 	registerOmniDriveFiles(mux, authMgr.Protect, authMgr.Admin, odClient, odBase, func() string { return serverConf.Get().OmniDriveToken }, iconStore, odBackup)
+	registerBackupPassword(mux, authMgr, serverConf)
 	go odBackup.schedule(context.Background())
 
 	// 3c. Weather (Open-Meteo through the server, cached) for the widgets and the Weather app.

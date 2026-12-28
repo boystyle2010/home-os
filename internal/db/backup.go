@@ -63,10 +63,10 @@ func badBackup(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrBadBackup, fmt.Sprintf(format, args...))
 }
 
-// check validates the whole file. Nothing may be skipped silently: an import
+// Check validates the whole file. Nothing may be skipped silently: an import
 // replaces the current rows, so a dropped row would be lost data.
 // owner maps the account of a row to an account of this machine (nil = keep).
-func (p *BackupPayload) check(owner func(int64) int64) error {
+func (p *BackupPayload) Check(owner func(int64) int64) error {
 	if owner == nil {
 		owner = func(id int64) int64 { return id }
 	}
@@ -163,7 +163,7 @@ func (p *BackupPayload) check(owner func(int64) int64) error {
 // ImportBackup checks the whole file, then replaces the data in one
 // transaction. On any error the database is left as it was.
 func ImportBackup(conn *sql.DB, payload BackupPayload, owner func(int64) int64) error {
-	if err := payload.check(owner); err != nil {
+	if err := payload.Check(owner); err != nil {
 		return err
 	}
 	tx, err := conn.Begin()
@@ -171,15 +171,16 @@ func ImportBackup(conn *sql.DB, payload BackupPayload, owner func(int64) int64) 
 		return err
 	}
 	defer tx.Rollback()
+	if err := payload.Apply(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
 
+// Apply writes a payload that Check accepted.
+func (payload *BackupPayload) Apply(tx *sql.Tx) error {
 	if len(payload.Settings) > 0 {
-		if _, err := tx.Exec(`
-			INSERT INTO settings (key, value, updated_at)
-			VALUES (?, ?, CURRENT_TIMESTAMP)
-			ON CONFLICT(key) DO UPDATE SET
-				value = excluded.value,
-				updated_at = CURRENT_TIMESTAMP
-		`, uiConfigKey, string(payload.Settings)); err != nil {
+		if err := PutKV(tx, uiConfigKey, string(payload.Settings)); err != nil {
 			return err
 		}
 	}
@@ -211,8 +212,5 @@ func ImportBackup(conn *sql.DB, payload BackupPayload, owner func(int64) int64) 
 	if err := replacePIM(tx, payload.Events, payload.Notes); err != nil {
 		return err
 	}
-	if err := replaceClock(tx, payload.Cities, payload.Countdowns); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return replaceClock(tx, payload.Cities, payload.Countdowns)
 }

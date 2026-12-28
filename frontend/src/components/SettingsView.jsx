@@ -33,7 +33,6 @@ import {
   LogOut,
   Users,
   KeyRound,
-  Upload,
   Wifi,
   X,
   Terminal,
@@ -60,6 +59,7 @@ import { AppManagerCard, HomeAssistantCard, OmniDriveBackupCard, OmniDriveCard, 
 import ClockWidget from './ClockWidget';
 import ProBadge from './ProBadge';
 import WeatherSettings from './WeatherSettings';
+import { BackupPage } from './BackupSettings';
 import { SSOPage, SecurityPage, SecuritySubPage, UsersPage } from './AccountSettings';
 import { ChangedTag, Section, SettingsRow, SolidIcon } from './SettingsBits';
 
@@ -244,7 +244,6 @@ export default function SettingsView({
   const rememberScroll = () => {
     if (scrollRef.current) scrollMemo.current[page] = scrollRef.current.scrollTop;
   };
-  const [statusMsg, setStatusMsg] = useState('');
   const [saveState, setSaveState] = useState('idle'); // idle | saving | saved | error
   const [confirmClose, setConfirmClose] = useState(false);
   const [showChanges, setShowChanges] = useState(false);
@@ -572,7 +571,6 @@ export default function SettingsView({
                     subtitle={authStatus?.user ? `${authStatus.user.username} · ${authStatus.user.role === 'admin' ? t.roleAdmin : t.roleUser}` : authStatus?.pinEnabled ? t.pinStatusOn : t.pinStatusOff}
                     accent={accent}
                     onClick={() => {
-                      setStatusMsg('');
                       setPage('security');
                     }}
                   />
@@ -594,7 +592,6 @@ export default function SettingsView({
                       subtitle={t.backupSubtitle}
                       accent={accent}
                       onClick={() => {
-                        setStatusMsg('');
                         setPage('backup');
                       }}
                     />
@@ -1406,48 +1403,7 @@ export default function SettingsView({
           {page === 'users' && <UsersPage t={t} accent={accent} isLight={isLight} authStatus={authStatus} />}
           {page === 'sso' && <SSOPage t={t} accent={accent} isLight={isLight} />}
 
-          {page === 'backup' && (
-            <div className={`liquid-glass border p-4 space-y-3 ${cardBg}`}>
-              <p className={`text-[14px] leading-relaxed ${muted}`}>{t.backupSubtitle}</p>
-              <a
-                href="/api/backup/export"
-                download="home-os-backup.json"
-                className="hos-btn-primary w-full h-12 r-control font-semibold text-[15.5px] text-white flex items-center justify-center gap-2"
-                style={{ backgroundColor: accent }}
-              >
-                <Download size={16} />
-                {t.exportJson}
-              </a>
-              <label
-                className="hos-btn-ghost w-full h-12 r-control flex items-center justify-center gap-2 text-[15.5px] font-semibold cursor-pointer"
-              >
-                <Upload size={16} />
-                <span>{t.importJson}</span>
-                <input
-                  type="file"
-                  accept="application/json"
-                  className="hidden"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    const text = await file.text();
-                    const res = await fetch('/api/backup/import', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: text,
-                    }).catch(() => null);
-                    if (res?.ok) {
-                      setStatusMsg(t.backupSuccess);
-                      onRefreshAll();
-                    } else {
-                      setStatusMsg(t.invalidBackup);
-                    }
-                  }}
-                />
-              </label>
-              {statusMsg && <div className="text-center text-[14px] font-medium opacity-80">{statusMsg}</div>}
-            </div>
-          )}
+          {page === 'backup' && <BackupPage t={t} accent={accent} isLight={isLight} authStatus={authStatus} />}
 
           {page === 'about' && <AboutPage t={t} lang={draft.lang} authStatus={authStatus} health={health} isLight={isLight} accent={accent} iconSrc={appIconUrl(draft)} network={network} cardBg={cardBg} rowDivider={rowDivider} muted={muted} />}
         </div>

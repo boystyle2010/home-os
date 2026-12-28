@@ -95,6 +95,7 @@ It is a single ~11 MB Go binary with the React UI embedded, stores everything in
 - Optional per-account **PIN** to unlock a browser that is already signed in (5 wrong PINs → password again). Passwords and PINs are stored as salted PBKDF2-SHA512 hashes; TOTP and SSO secrets are encrypted with AES-256-GCM. Sign-in is rate limited per IP and per username. **Cloudflare Access** sessions are recognised.
 - Administrators manage accounts in Settings (add, reset a password, role, disable, turn off 2FA, delete) and are the only ones who can change server settings and backups.
 - **Backup & restore** of apps, settings, calendar, notes and clock as a JSON file. It holds no key or password, and a file from another Home OS can be imported.
+- **Encrypted backup**: one password-protected file that also has the accounts (with 2FA), SSO, tokens and server settings, to set Home OS up again on a new machine. You see what is in a file before anything changes.
 - English and Vietnamese UI, installable PWA, fonts bundled locally (works offline on your LAN).
 
 ## 📦 Installation
@@ -315,6 +316,10 @@ All endpoints except health and sign-in require a signed-in (and, with a PIN, un
 | `GET` | `/api/appmanager/jobs/{id}` | Progress of an AppManager update job |
 | `GET` | `/api/backup/export` | Download a JSON backup (settings, apps, events, notes) |
 | `POST` | `/api/backup/import` | Restore a JSON backup |
+| `POST` | `/api/backup/encrypted` | Encrypted backup, body `{password, current, images}` (`current` = your account password) |
+| `POST` | `/api/backup/preview` | What a backup file would do (multipart `file`, `password`) |
+| `POST` | `/api/backup/restore` | Restore it: also `plan` (from the preview), `current`, `accounts`, `server` |
+| `POST` | `/api/omnidrive/backup/password` | Password of the OmniDrive backups, `""` = off |
 | `ANY` | `/proxy/{id}/…` | In-app reverse proxy (HTTP + WebSocket) |
 
 ## 🛠️ Development
@@ -339,6 +344,7 @@ Project layout:
 cmd/server/          HTTP server, routes
 internal/auth/       accounts, sessions, PIN, TOTP, OpenID Connect, Cloudflare Access
 internal/db/         SQLite (apps, settings, backup)
+internal/backupfile/ Encrypted backup container (PBKDF2 + AES-256-GCM)
 internal/docker/     Docker Engine client over the Unix socket
 internal/network/    LAN / tunnel detection
 internal/proxy/      In-app reverse proxy + runtime shim

@@ -24,6 +24,7 @@ func secretFields(c *Config) []*string {
 		&c.UbuntuUpdateSSOCode,
 		&c.BackupManagerSSOCode,
 		&c.Notify.DeviceKey,
+		&c.OmniDriveBackup.Password,
 	}
 }
 
@@ -58,10 +59,25 @@ func (s *Store) UseBox(b Box) error {
 }
 
 func (s *Store) persistLocked(mem Config) error {
+	return s.writeLocked(mem, func(raw string) error { return db.SetKV(s.conn, kvKey, raw) })
+}
+
+// Replace checks c, then hands write the row to store, secrets sealed. The running
+// server takes c over only when write succeeds, so it can commit more than this row.
+func (s *Store) Replace(c Config, write func(key, value string) error) error {
+	if err := Normalize(&c); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.writeLocked(c, func(raw string) error { return write(kvKey, raw) })
+}
+
+func (s *Store) writeLocked(mem Config, write func(raw string) error) error {
 	disk := mem
 	if s.box != nil {
 		for _, f := range secretFields(&disk) {
-			if *f == "" || strings.HasPrefix(*f, "v1:") {
+			if *f == "" { // in memory a secret is always plain, also one that starts with "v1:"
 				continue
 			}
 			sealed, err := s.box.Seal(*f)
@@ -75,9 +91,20 @@ func (s *Store) persistLocked(mem Config) error {
 	if err != nil {
 		return err
 	}
-	if err := db.SetKV(s.conn, kvKey, string(raw)); err != nil {
+	if err := write(string(raw)); err != nil {
 		return err
 	}
 	s.cfg = mem
 	return nil
+}
+
+// Secrets counts the tokens and codes that are set.
+func (c Config) Secrets() int {
+	n := 0
+	for _, f := range secretFields(&c) {
+		if *f != "" {
+			n++
+		}
+	}
+	return n
 }

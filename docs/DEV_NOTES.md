@@ -185,6 +185,14 @@ as OmniDrive **1.1.13** from its `main`). Home OS side is in `CHANGELOG.md` → 
   `omnidrive_backup_last` `{at, ok, file, kept, error, lastOk}`. `schedule()` checks every 15 min:
   `dueBackup` = auto + folder + code, last good ≥ 24 h ago, not within 1 h after a failure.
   UI: `OmniDriveBackupCard` (folder + daily switch save at once).
+  With `omniDriveBackup.password` (sealed, own request `POST /api/omnidrive/backup/password`) the file is encrypted, without pictures.
+- **Encrypted backup:** `internal/backupfile` = JSON `{format, formatVersion: 2, kdf: pbkdf2-sha512, iterations 600k, salt, cipher, nonce, data}`,
+  gzip + AES-256-GCM, header = AAD, iterations bounded on open, one key derivation at a time. `cmd/server/restore.go`: `seal` (runs the
+  restore checks on its own output, so a file that could not be restored fails at export), `open` (check everything) → `preview` → `apply`.
+  `plan` = hash of file + local accounts: the restore refuses when either changed. One transaction for accounts, data, personal settings and
+  `server_config` (`serverconf.Store.Replace`). auth.key is never in the file: secrets are opened at export and sealed with the key of the
+  machine that restores (`internal/auth/backup.go`). An account of the same name keeps its id, any other gets a never-used id.
+  New account column / server secret / kind of data → add it to `BackupAccount` / `secretFields` / `BackupPayload`. Tests: `cmd/server/restore_test.go`.
 - **Radius:** OmniDrive reads Home OS `--radius-card` (≥ 24 Rounded, ≤ 8 Crisp, else Soft).
 - Fixed on the way: *Your photo* preview was empty after a change (React cleared `background-image`
   when the `background` shorthand went from a value to undefined) → one `background` shorthand.

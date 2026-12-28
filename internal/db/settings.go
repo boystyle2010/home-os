@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strconv"
 )
 
 const uiConfigKey = "ui_config"
@@ -22,7 +23,14 @@ func SetKV(conn *sql.DB, key, val string) error {
 		_, err := conn.Exec(`DELETE FROM settings WHERE key = ?`, key)
 		return err
 	}
-	_, err := conn.Exec(`
+	return PutKV(conn, key, val)
+}
+
+// PutKV writes one value, also inside a transaction.
+func PutKV(q interface {
+	Exec(string, ...any) (sql.Result, error)
+}, key, val string) error {
+	_, err := q.Exec(`
 		INSERT INTO settings (key, value, updated_at)
 		VALUES (?, ?, CURRENT_TIMESTAMP)
 		ON CONFLICT(key) DO UPDATE SET
@@ -30,6 +38,38 @@ func SetKV(conn *sql.DB, key, val string) error {
 			updated_at = CURRENT_TIMESTAMP
 	`, key, val)
 	return err
+}
+
+// AccountSettings returns the UI settings that accounts saved for themselves.
+func AccountSettings(conn *sql.DB) (map[int64]string, error) {
+	rows, err := conn.Query(`SELECT key, value FROM settings WHERE key LIKE '` + uiConfigKey + `:%'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]string{}
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+		if id, err := strconv.ParseInt(k[len(uiConfigKey)+1:], 10, 64); err == nil && id > 0 {
+			out[id] = v
+		}
+	}
+	return out, rows.Err()
+}
+
+// PutAccountSettings writes the UI settings of one account; "" removes them.
+func PutAccountSettings(tx *sql.Tx, userID int64, raw string) error {
+	if userID <= 0 {
+		return errors.New("no account")
+	}
+	if raw == "" {
+		_, err := tx.Exec(`DELETE FROM settings WHERE key = ?`, settingsKey(userID))
+		return err
+	}
+	return PutKV(tx, settingsKey(userID), raw)
 }
 
 // settingsKey is the household default (user 0, also the lock screen) or one account's copy.

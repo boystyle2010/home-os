@@ -3,6 +3,7 @@ import { BellRing, Check, Loader2, Pencil, Plus, Power, Send, Trash2 } from 'luc
 import { loadAppManager } from './AppManagerUI';
 import { fmtBytes, loadOmniDrive } from './OmniDriveUI';
 import { Switch } from './AccountSettings';
+import { DrivePassword } from './BackupSettings';
 import FilesPicker from './FilesPicker';
 import { HaSteps, checkHomeAssistant, haLogins, haMixedContent, haRelayLanDefault } from './HomeAssistantUI';
 
@@ -37,7 +38,7 @@ export function useServerConfig() {
       return { ok: false, error: null };
     }
   };
-  return { conf, envLanIp, save };
+  return { conf, setConf, envLanIp, save };
 }
 
 const ipLike = /^\d{1,3}(\.\d{1,3}){3}$/;
@@ -524,6 +525,7 @@ export function OmniDriveBackupCard({ server, accent, isLight, t, Toggle }) {
       {Toggle && bk.folder && (
         <Toggle label={t.odBackupAuto} checked={!!bk.auto} onToggle={() => save({ auto: !bk.auto })} />
       )}
+      <DrivePassword server={server} t={t} accent={accent} isLight={isLight} />
       {last && (last.at || last.error) ? (
         <p className="text-[13px] leading-snug" style={{ color: last.ok ? 'var(--ok)' : 'var(--warn)' }} data-od-backup-status>
           {last.ok
