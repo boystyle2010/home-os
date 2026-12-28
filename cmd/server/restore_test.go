@@ -636,6 +636,12 @@ func TestRestoreAfterChanges(t *testing.T) {
 		_, err := h.conf.Save(c)
 		return err
 	}
+	set := func(column string, v any) func() error {
+		return func() error {
+			_, err := h.conn.Exec(`UPDATE users SET `+column+` = ? WHERE username = 'new'`, v)
+			return err
+		}
+	}
 	for _, c := range []struct {
 		name string
 		do   func() error
@@ -656,6 +662,11 @@ func TestRestoreAfterChanges(t *testing.T) {
 			me.ok("POST", "/api/users", map[string]string{"username": "new", "password": kidPw, "role": "user"})
 			return nil
 		}},
+		{"a started 2FA setup", set("totp_pending", "x")},
+		{"a used 2FA code", set("totp_last", 5)},
+		{"a used backup code", set("backup_codes", "[]")},
+		{"a Cloudflare block", set("cf_blocked", 1)},
+		{"a disabled account", set("disabled", 1)},
 	} {
 		_, pv := me.upload("/api/backup/preview", file, map[string]string{"password": filePw})
 		running, err := h.b.open(context.Background(), file, filePw)
@@ -677,6 +688,12 @@ func TestRestoreAfterChanges(t *testing.T) {
 			t.Fatalf("%s: something was written", c.name)
 		}
 	}
+	if err := set("disabled", 0)(); err != nil {
+		t.Fatal(err)
+	}
+	if err := set("cf_blocked", 0)(); err != nil {
+		t.Fatal(err)
+	}
 	// What Home OS writes on its own does not get in the way.
 	_, pv := me.upload("/api/backup/preview", file, map[string]string{"password": filePw})
 	if _, err := h.conn.Exec(`UPDATE apps SET container_id = 'recreated'`); err != nil {
@@ -692,6 +709,12 @@ func TestRestoreAfterChanges(t *testing.T) {
 
 // The switches are only on by themselves where nothing was set up yet.
 func TestSuggestOnlyOnEmptyMachine(t *testing.T) {
+	change := func(h *home, edit func(*serverconf.Config)) error {
+		c := h.conf.Get()
+		edit(&c)
+		_, err := h.conf.Save(c)
+		return err
+	}
 	file := household(t).export(false)
 	for name, do := range map[string]func(h *home, me *person) error{
 		"":     func(*home, *person) error { return nil },
@@ -699,9 +722,31 @@ func TestSuggestOnlyOnEmptyMachine(t *testing.T) {
 		"note": func(h *home, _ *person) error { _, err := db.SaveNote(h.conn, 1, db.Note{Body: "x"}); return err },
 		"sso":  func(h *home, _ *person) error { return db.SetKV(h.conn, "auth_oidc_config", `{}`) },
 		"token": func(h *home, _ *person) error {
-			_, err := h.conf.Save(serverconf.Config{AppManagerToken: "amp_x"})
+			return change(h, func(c *serverconf.Config) { c.AppManagerToken = "amp_x" })
+		},
+		"AppManager address": func(h *home, _ *person) error {
+			return change(h, func(c *serverconf.Config) { c.AppManagerURL = "http://192.168.1.10:8900" })
+		},
+		"OmniDrive address": func(h *home, _ *person) error {
+			return change(h, func(c *serverconf.Config) { c.OmniDriveURL = "http://192.168.1.10:8080" })
+		},
+		"backup folder": func(h *home, _ *person) error {
+			return change(h, func(c *serverconf.Config) { c.OmniDriveBackup.Folder = "/b" })
+		},
+		"Bark": func(h *home, _ *person) error {
+			return change(h, func(c *serverconf.Config) { c.Notify.Server = "https://bark.example.com" })
+		},
+		"LAN IP": func(h *home, _ *person) error {
+			return change(h, func(c *serverconf.Config) { c.LanIP = "192.168.1.10" })
+		},
+		"shared look":   func(h *home, _ *person) error { return db.SaveSettingsJSON(h.conn, 0, `{"theme":"dark"}`) },
+		"personal look": func(h *home, _ *person) error { return db.SaveSettingsJSON(h.conn, 1, `{"theme":"dark"}`) },
+		"timer": func(h *home, _ *person) error {
+			item, _ := db.DecodeClockItem("timer", []byte(`{"durationMs":60000}`))
+			_, err := db.SaveClockItem(h.conn, 1, "timer", "", item)
 			return err
 		},
+		"notification device": func(h *home, _ *person) error { return db.SetKV(h.conn, "webpush_subs", "v1:x") },
 		"account": func(_ *home, me *person) error {
 			me.ok("POST", "/api/users", map[string]string{"username": "new", "password": kidPw, "role": "user"})
 			return nil

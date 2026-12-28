@@ -130,7 +130,7 @@ func stateHash(q interface {
 }) (string, error) {
 	h := sha256.New()
 	for _, query := range []string{
-		`SELECT id, username, password_hash, role, disabled, pin_hash, pin_len, pin_auto, totp_secret, totp_enabled, oidc_subject, email FROM users ORDER BY id`,
+		`SELECT id, username, password_hash, role, disabled, pin_hash, pin_len, pin_auto, totp_secret, totp_pending, totp_enabled, totp_last, backup_codes, oidc_subject, email, cf_blocked FROM users ORDER BY id`,
 		`SELECT key, value FROM settings WHERE key IN ('ui_config', 'server_config', 'auth_oidc_config') OR key LIKE 'ui_config:%' ORDER BY key`,
 		`SELECT id, name, group_name, icon, local_url, tunnel_url, open_mode, tile_size, sort_order FROM apps ORDER BY id`,
 		`SELECT * FROM cal_events ORDER BY id`,
@@ -406,13 +406,18 @@ func (b *backups) preview(p *restorePlan) (*preview, error) {
 		out.SSO = f.SSO.Issuer()
 	}
 	out.Tokens, out.LanIP = f.Server.Secrets(), f.Server.LanIP
-	sso, err := db.GetKV(b.conn, "auth_oidc_config")
-	if err != nil {
-		return nil, err
-	}
-	here := b.conf.Get()
-	out.Suggested = len(p.local) == 1 && out.Now == previewCounts{} && sso == "" && here.Secrets() == 0 && here.LanIP == "" && !here.HomeAssistant.Enabled
-	return out, nil
+	fresh, err := untouched(b.conn)
+	out.Suggested = fresh && len(p.local) == 1 && out.Now == previewCounts{}
+	return out, err
+}
+
+// untouched reports that nobody saved a setting, a timer or a notification device
+// here. A saved row counts even when it holds the defaults.
+func untouched(conn *sql.DB) (bool, error) {
+	var n int
+	err := conn.QueryRow(`SELECT (SELECT COUNT(*) FROM clock_items) + (SELECT COUNT(*) FROM settings WHERE value != '' AND
+		(key IN ('ui_config', 'server_config', 'auth_oidc_config', 'webpush_subs') OR key LIKE 'ui_config:%'))`).Scan(&n)
+	return n == 0, err
 }
 
 // apply writes the plan in one transaction: all of it, or nothing.
