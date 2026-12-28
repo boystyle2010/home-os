@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { BellRing, Check, Loader2, Plus, Power, Send, Trash2 } from 'lucide-react';
+import { BellRing, Check, Loader2, Pencil, Plus, Power, Send, Trash2 } from 'lucide-react';
 import { loadAppManager } from './AppManagerUI';
 import { fmtBytes, loadOmniDrive } from './OmniDriveUI';
+import { Switch } from './AccountSettings';
 import FilesPicker from './FilesPicker';
 import { HaSteps, checkHomeAssistant, haLogins, haMixedContent, haRelayLanDefault } from './HomeAssistantUI';
 
@@ -588,7 +589,8 @@ export function WebPushCard({ accent, isLight, t, help = t.webPushHelp }) {
   const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const ios = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   const standalone = window.navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches;
-  const [st, setSt] = useState({ loading: true, on: false, devices: 0, key: '', endpoint: '' });
+  const [st, setSt] = useState({ loading: true, on: false, devices: [], key: '', endpoint: '' });
+  const [edit, setEdit] = useState(null); // { endpoint, name } while a device is renamed
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState({ text: '', ok: false });
 
@@ -603,7 +605,7 @@ export function WebPushCard({ accent, isLight, t, help = t.webPushHelp }) {
         endpoint = sub ? sub.endpoint : '';
       }
       const devices = d.devices || [];
-      setSt({ loading: false, on: !!endpoint && devices.some((x) => x.endpoint === endpoint), devices: devices.length, key: d.publicKey, endpoint });
+      setSt({ loading: false, on: !!endpoint && devices.some((x) => x.endpoint === endpoint), devices, key: d.publicKey, endpoint });
     } catch {
       setSt((p) => ({ ...p, loading: false }));
     }
@@ -668,6 +670,29 @@ export function WebPushCard({ accent, isLight, t, help = t.webPushHelp }) {
     setBusy('');
   };
 
+  // One change of one of this account's devices; the list is read again either way.
+  const change = async (endpoint, patch) => {
+    setBusy('change');
+    setMsg({ text: '', ok: false });
+    setSt((p) => ({ ...p, devices: p.devices.map((d) => (d.endpoint === endpoint ? { ...d, ...patch } : d)) }));
+    try {
+      await post('/api/webpush/device', { endpoint, ...patch });
+    } catch (e) {
+      setMsg({ text: e.message, ok: false });
+    }
+    setBusy('');
+    load();
+  };
+  const rename = (e) => {
+    e.preventDefault();
+    const name = edit.name.trim();
+    const { endpoint } = edit;
+    setEdit(null);
+    if (name) change(endpoint, { name });
+  };
+  const mine = st.on ? st.devices.find((d) => d.endpoint === st.endpoint) : null;
+  const inset = `r-tile overflow-hidden divide-y ${isLight ? 'bg-slate-900/[0.035] divide-slate-900/[0.06]' : 'bg-white/[0.045] divide-white/[0.06]'}`;
+
   let note = '';
   if (!window.isSecureContext) note = t.webPushHttps;
   else if (ios && !standalone) note = t.webPushIos;
@@ -684,12 +709,48 @@ export function WebPushCard({ accent, isLight, t, help = t.webPushHelp }) {
           <div className="text-[15px] font-medium">{t.webPushTitle}</div>
           <div className={`text-[12.5px] ${s.muted}`}>
             {st.loading ? '…' : st.on ? t.webPushOn : t.off}
-            {st.devices > 0 ? ` · ${t.webPushDevices.replace('{n}', st.devices)}` : ''}
+            {st.devices.length > 0 ? ` · ${t.webPushDevices.replace('{n}', st.devices.length)}` : ''}
           </div>
         </div>
       </div>
       <p className={`text-[13px] ${s.muted}`}>{help}</p>
       {note && !st.on && <p className="text-[13px] font-medium" style={{ color: 'var(--warn, #f59e0b)' }}>{note}</p>}
+      {mine && (
+        <div className={inset} data-webpush-kinds>
+          {[['timers', t.webPushTimers], ['events', t.webPushEvents]].map(([k, label]) => (
+            <div key={k} className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+              <span className="text-[15px] font-medium">{label}</span>
+              <Switch ui={{ accent }} checked={mine[k]} disabled={!!busy} label={label} onChange={(on) => change(st.endpoint, { [k]: on })} />
+            </div>
+          ))}
+        </div>
+      )}
+      {st.devices.length > 0 && (
+        <div className={inset} data-webpush-devices>
+          {st.devices.map((d) =>
+            edit?.endpoint === d.endpoint ? (
+              <form key={d.endpoint} onSubmit={rename} className="p-2.5 flex items-center gap-2">
+                <input className={s.field} value={edit.name} maxLength={40} autoFocus aria-label={t.webPushRename}
+                  onChange={(e) => setEdit({ ...edit, name: e.target.value })} onKeyDown={(e) => e.key === 'Escape' && setEdit(null)} />
+                <button type="submit" className={s.ghost} disabled={!edit.name.trim()} aria-label={t.save}><Check size={16} /></button>
+              </form>
+            ) : (
+              <div key={d.endpoint} className="pl-3.5 pr-1 py-1 flex items-center gap-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-medium truncate">{d.name || t.webPushUnnamed}</span>
+                  <span className={`block text-[12.5px] ${s.muted}`}>
+                    {[d.endpoint === st.endpoint && t.webPushThis, [d.timers && t.webPushTimers, d.events && t.webPushEvents].filter(Boolean).join(', ') || t.webPushNothing].filter(Boolean).join(' · ')}
+                  </span>
+                </span>
+                <button type="button" disabled={!!busy} aria-label={`${t.webPushRename}: ${d.name}`} onClick={() => setEdit({ endpoint: d.endpoint, name: d.name })}
+                  className={`w-11 h-11 shrink-0 grid place-items-center ${s.muted}`}>
+                  <Pencil size={16} />
+                </button>
+              </div>
+            ),
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         {st.on ? (
           <>

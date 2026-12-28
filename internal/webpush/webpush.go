@@ -32,6 +32,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/boystyle2010/home-os/internal/db"
 )
@@ -67,6 +68,47 @@ type Subscription struct {
 	Name     string `json:"name"`   // "iPhone", "Mac · Safari"… (from the browser)
 	Added    int64  `json:"added"`  // unix seconds
 	UserID   int64  `json:"user"`   // account; 0 = saved before devices had one
+	Kinds    *Kinds `json:"kinds,omitempty"`
+}
+
+// Kinds is what one device wants. A device without it (saved before kinds existed, or
+// never changed) gets everything.
+type Kinds struct {
+	Timers bool `json:"timers"`
+	Events bool `json:"events"`
+}
+
+// Kind of a notification.
+type Kind string
+
+const (
+	KindTimer Kind = "timer" // a Clock timer ended
+	KindEvent Kind = "event" // a Calendar alert
+)
+
+// Wanted is what the device gets now.
+func (d Subscription) Wanted() Kinds {
+	if d.Kinds == nil {
+		return Kinds{Timers: true, Events: true}
+	}
+	return *d.Kinds
+}
+
+func (d Subscription) wants(k Kind) bool {
+	switch w := d.Wanted(); k {
+	case KindTimer:
+		return w.Timers
+	case KindEvent:
+		return w.Events
+	}
+	return true
+}
+
+// Change is an edit of one device; a nil field stays as it is.
+type Change struct {
+	Name   *string
+	Timers *bool
+	Events *bool
 }
 
 // Message is what the service worker shows.
@@ -248,7 +290,8 @@ func Check(sub Subscription) error {
 
 // Add stores a device of one account (the same endpoint replaces the old entry,
 // also when another account used this browser before). The limit is per account,
-// so nobody can push out someone else's devices.
+// so nobody can push out someone else's devices. A device this account already has keeps
+// its name and its kinds; a browser that comes from another account starts fresh.
 func (s *Store) Add(userID int64, sub Subscription) error {
 	if err := Check(sub); err != nil {
 		return err
@@ -257,12 +300,20 @@ func (s *Store) Add(userID int64, sub Subscription) error {
 		return errors.New("no account")
 	}
 	sub.Name = strings.ToValidUTF8(sub.Name[:min(len(sub.Name), 60)], "")
-	sub.Added, sub.UserID = time.Now().Unix(), userID
+	sub.Added, sub.UserID, sub.Kinds = time.Now().Unix(), userID, nil
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	old, err := s.subs()
 	if err != nil {
 		return err
+	}
+	for _, o := range old {
+		if o.Endpoint == sub.Endpoint && s.owns(userID, o) {
+			sub.Kinds = o.Kinds
+			if o.Name != "" {
+				sub.Name = o.Name
+			}
+		}
 	}
 	list, mine := []Subscription{sub}, 1
 	for _, o := range old {
@@ -299,6 +350,63 @@ func (s *Store) Claim(userID int64, endpoint string) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+// ErrName: a device name that is empty or too long.
+var ErrName = errors.New("a device name has 1 to 40 characters")
+
+// Update changes the name or the kinds of one of the account's devices; false when the
+// account has no such device.
+func (s *Store) Update(userID int64, endpoint string, c Change) (bool, error) {
+	name := ""
+	if c.Name != nil {
+		name = strings.Join(strings.Fields(strings.ToValidUTF8(*c.Name, "")), " ")
+		if n := utf8.RuneCountInString(name); n == 0 || n > 40 {
+			return false, ErrName
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list, err := s.subs()
+	if err != nil {
+		return false, err
+	}
+	for i := range list {
+		d := &list[i]
+		if d.Endpoint != endpoint || !s.owns(userID, *d) {
+			continue
+		}
+		if c.Name != nil {
+			d.Name = name
+		}
+		k := d.Wanted()
+		if c.Timers != nil {
+			k.Timers = *c.Timers
+		}
+		if c.Events != nil {
+			k.Events = *c.Events
+		}
+		if c.Timers != nil || c.Events != nil {
+			d.Kinds = &k
+		}
+		return true, s.saveSubs(list)
+	}
+	return false, nil
+}
+
+// Counts is the number of devices per account (administrators see this, never the
+// devices of someone else).
+func (s *Store) Counts() (map[int64]int, error) {
+	all, err := s.All()
+	out := map[int64]int{}
+	for _, d := range all {
+		id := d.UserID
+		if id == 0 {
+			id = s.primary()
+		}
+		out[id]++
+	}
+	return out, err
 }
 
 // Remove forgets one of the account's devices; true when it was there.
@@ -343,9 +451,10 @@ func (s *Store) drop(match func(Subscription) bool) (bool, error) {
 	return true, s.saveSubs(list)
 }
 
-// SendUser sends m to every device of one account and returns how many accepted it.
+// SendUser sends m to the devices of one account that want this kind and returns how many
+// accepted it.
 // Devices the push service says are gone (404 / 410) are removed.
-func (s *Store) SendUser(ctx context.Context, userID int64, m Message) (int, error) {
+func (s *Store) SendUser(ctx context.Context, userID int64, kind Kind, m Message) (int, error) {
 	list, err := s.Devices(userID)
 	if err != nil || len(list) == 0 {
 		return 0, err
@@ -353,6 +462,9 @@ func (s *Store) SendUser(ctx context.Context, userID int64, m Message) (int, err
 	sent := 0
 	var firstErr error
 	for _, sub := range list {
+		if !sub.wants(kind) {
+			continue
+		}
 		err := s.deliver(ctx, sub, m)
 		switch {
 		case err == nil:

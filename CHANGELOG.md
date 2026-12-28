@@ -18,6 +18,7 @@
 - **Security:** Locking Home OS with the PIN also closes the Home Assistant relay, including connections that are open. "Lock Screen Now", the lock when you leave Home OS, signing out and a PIN lockout close it at once. The end of the 12-hour unlock, a password change, and an account that is disabled, deleted or loses its access close open connections within 30 seconds. Enter the PIN and open Home Assistant again. A lock now counts on the server, so an old unlock cookie is worth nothing. Accounts with a PIN enter it once after this update.
 - **Added:** Settings → Accounts shows data that older versions left behind when an account was deleted: calendar, notes, clock, settings, notification devices and remembered Home Assistant sign-ins. An administrator reads the list, picks items and confirms. Nothing is deleted on its own, and a deletion cannot be undone.
 - **Changed:** Accounts that are not administrators have Settings → Notifications, to turn on Web Push for their own timers and calendar alerts. A device that had it on before the update moves to the account that opens Home OS there; until then it belongs to the first administrator.
+- **Added:** Each device chooses what Web Push sends to it: timers, event alerts, or both. You can also rename your devices. Devices that are on already keep getting both, and Bark is unchanged. Settings → Accounts shows administrators how many devices each account has, nothing more.
 
 ---
 

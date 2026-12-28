@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"time"
@@ -28,6 +29,8 @@ func registerWebPush(mux *http.ServeMux, authMgr *auth.Manager, conn *sql.DB, pu
 			Name     string `json:"name"`
 			Added    int64  `json:"added"`
 			Endpoint string `json:"endpoint"` // the page compares it with its own subscription
+			Timers   bool   `json:"timers"`
+			Events   bool   `json:"events"`
 		}
 		devs := []dev{}
 		mine, err := push.Devices(auth.UserID(r))
@@ -36,7 +39,8 @@ func registerWebPush(mux *http.ServeMux, authMgr *auth.Manager, conn *sql.DB, pu
 			return
 		}
 		for _, d := range mine {
-			devs = append(devs, dev{d.Name, d.Added, d.Endpoint})
+			want := d.Wanted()
+			devs = append(devs, dev{d.Name, d.Added, d.Endpoint, want.Timers, want.Events})
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"publicKey": key, "devices": devs})
 	}))
@@ -51,6 +55,39 @@ func registerWebPush(mux *http.ServeMux, authMgr *auth.Manager, conn *sql.DB, pu
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	}))
+	// Rename one of your own devices, or choose what it gets. Fields left out stay as they are.
+	mux.HandleFunc("POST /api/webpush/device", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Endpoint string  `json:"endpoint"`
+			Name     *string `json:"name"`
+			Timers   *bool   `json:"timers"`
+			Events   *bool   `json:"events"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid json")
+			return
+		}
+		ok, err := push.Update(auth.UserID(r), body.Endpoint, webpush.Change{Name: body.Name, Timers: body.Timers, Events: body.Events})
+		switch {
+		case errors.Is(err, webpush.ErrName):
+			writeError(w, http.StatusBadRequest, err.Error())
+		case err != nil:
+			writeError(w, http.StatusInternalServerError, err.Error())
+		case !ok:
+			writeError(w, http.StatusNotFound, "this device is not registered")
+		default:
+			writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+		}
+	}))
+	// Administrators: how many devices each account has. No names, no endpoints.
+	mux.HandleFunc("GET /api/webpush/counts", authMgr.Admin(func(w http.ResponseWriter, r *http.Request) {
+		counts, err := push.Counts()
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, counts)
 	}))
 	mux.HandleFunc("POST /api/webpush/unsubscribe", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
@@ -107,8 +144,8 @@ func registerWebPush(mux *http.ServeMux, authMgr *auth.Manager, conn *sql.DB, pu
 
 // withWebPush sends the same text as a Web Push next to Bark (send), when the switch
 // for that kind (on) is on: Bark to the household key, Web Push only to the devices of
-// the account the timer or event belongs to. It counts as sent when either reached a device.
-func withWebPush(push *webpush.Store, conf func() serverconf.Notify, on func(serverconf.Notify) bool, tag, url string,
+// the account the timer or event belongs to that want this kind. It counts as sent when either reached a device.
+func withWebPush(push *webpush.Store, conf func() serverconf.Notify, on func(serverconf.Notify) bool, kind webpush.Kind, tag, url string,
 	send func(title, body string) (bool, error)) func(userID int64, title, body string) (bool, error) {
 	return func(userID int64, title, body string) (bool, error) {
 		sent, err := send(title, body)
@@ -117,7 +154,7 @@ func withWebPush(push *webpush.Store, conf func() serverconf.Notify, on func(ser
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		n, perr := push.SendUser(ctx, userID, webpush.Message{Title: title, Body: body, Tag: tag, URL: url})
+		n, perr := push.SendUser(ctx, userID, kind, webpush.Message{Title: title, Body: body, Tag: tag, URL: url})
 		if perr != nil {
 			log.Printf("web push: %v", perr)
 		}

@@ -429,9 +429,9 @@ func main() {
 	notifyConf := func() serverconf.Notify { return serverConf.Get().Notify }
 	// a Clock timer that ends tags "timer" (a new one replaces the old notification); tapping opens the Clock
 	go watchTimers(context.Background(), database, authMgr.UserActive, withWebPush(push, notifyConf,
-		func(n serverconf.Notify) bool { return n.Timers }, "timer", "/?show=clock", mon.Alarm))
+		func(n serverconf.Notify) bool { return n.Timers }, webpush.KindTimer, "timer", "/?show=clock", mon.Alarm))
 	go watchReminders(context.Background(), database, authMgr.UserActive, withWebPush(push, notifyConf,
-		func(n serverconf.Notify) bool { return n.Events }, "", "/?show=calendar", mon.Remind))
+		func(n serverconf.Notify) bool { return n.Events }, webpush.KindEvent, "", "/?show=calendar", mon.Remind))
 
 	mux.HandleFunc("GET /api/apps/health", authMgr.Protect(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, mon.Statuses())

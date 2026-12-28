@@ -140,7 +140,7 @@ function Loading({ ui }) {
 }
 
 // iOS-style switch on the right of a row.
-function Switch({ ui, checked, disabled, onChange, label }) {
+export function Switch({ ui, checked, disabled, onChange, label }) {
   return (
     <button
       type="button"
@@ -611,9 +611,11 @@ export function UsersPage({ t, accent, isLight, authStatus }) {
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ username: '', password: '', role: 'user' });
   const [open, setOpen] = useState(null);
+  const [pushDevices, setPushDevices] = useState({}); // account id → devices with Web Push on
   const { busy, msg, setMsg, run } = useAction(t);
 
   const load = useCallback(async () => {
+    api('GET', '/api/webpush/counts').then((r) => r.ok && setPushDevices(r.data));
     const { ok, data } = await api('GET', '/api/users');
     if (ok) setUsers(data);
     else setMsg({ ok: false, text: authError(t, data) });
@@ -653,6 +655,7 @@ export function UsersPage({ t, accent, isLight, authStatus }) {
           t={t}
           ui={ui}
           isLight={isLight}
+          pushDevices={pushDevices[u.id] || 0}
           self={authStatus?.user?.id === u.id}
           open={open === u.id}
           onToggle={() => setOpen(open === u.id ? null : u.id)}
@@ -818,7 +821,7 @@ function StatusRow({ ui, icon, iconColor, title, subtitle, value, action, danger
   );
 }
 
-function UserRow({ u, t, ui, isLight, self, open, onToggle, onChanged }) {
+function UserRow({ u, t, ui, isLight, pushDevices, self, open, onToggle, onChanged }) {
   const [pw, setPw] = useState('');
   const [pwOpen, setPwOpen] = useState(false);
   const { busy, msg, run } = useAction(t);
@@ -832,6 +835,7 @@ function UserRow({ u, t, ui, isLight, self, open, onToggle, onChanged }) {
     u.totpEnabled && '2FA',
     u.pinEnabled && 'PIN',
     u.sso && 'SSO',
+    pushDevices > 0 && t.webPushDevices.replace('{n}', pushDevices),
   ].filter(Boolean);
   const segBg = isLight ? 'bg-slate-900/[0.06]' : 'bg-white/[0.06]';
   // Plain inset group inside the card (a second glass layer looked heavy).

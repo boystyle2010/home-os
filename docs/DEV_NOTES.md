@@ -236,7 +236,8 @@ as OmniDrive **1.1.13** from its `main`). Home OS side is in `CHANGELOG.md` → 
   (arrows / Enter, `HomeDock.jsx` `items` / `onKey`); **Web Push** — `internal/webpush` (RFC 8291 aes128gcm +
   VAPID RFC 8292 ES256, stdlib only; KV `webpush_vapid` / `webpush_subs`, ≤ 20 devices, 404/410 → removed,
   push hosts allowlist `AllowHost`), `cmd/server/webpush.go` (`/api/webpush*`, `withWebPush` wraps the Bark
-  senders of `watchTimers` / `watchReminders`; same Timers / Events switches), `frontend/public/sw-push.js`
+  senders of `watchTimers` / `watchReminders`; same Timers / Events switches; since 2026-12-28 also per device: `Subscription.Kinds`, nil = both,
+  `POST /api/webpush/device`, admin `GET /api/webpush/counts`), `frontend/public/sw-push.js`
   (imported by the Workbox SW; click → `?show=clock|calendar`, handled in `App.jsx`), card `WebPushCard` in
   `ServerSettings.jsx`. Tested: Go tests (decrypt as the browser, VAPID signature, 410), SW handler with a
   stubbed showNotification, the card in Chromium. NOT tested: a real push service / iPhone (headless

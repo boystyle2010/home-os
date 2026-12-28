@@ -214,7 +214,7 @@ func TestSendUser(t *testing.T) {
 	if err := s.Add(1, a.sub(srv.URL+"/a")); err != nil || len(devices(t, s, 1)) != 2 {
 		t.Fatalf("same endpoint must replace: %v %d", err, len(devices(t, s, 1)))
 	}
-	n, err := s.SendUser(context.Background(), 1, Message{Title: "Hết giờ", Body: "5 phút", Tag: "timer"})
+	n, err := s.SendUser(context.Background(), 1, KindTimer, Message{Title: "Hết giờ", Body: "5 phút", Tag: "timer"})
 	if err != nil || n != 1 {
 		t.Fatalf("sent %d, err %v", n, err)
 	}
@@ -284,5 +284,39 @@ func TestCheck(t *testing.T) {
 		if (name == "fcm allowed") != (err == nil) {
 			t.Errorf("%s: err=%v", name, err)
 		}
+	}
+}
+
+// A list written before kinds existed: the device gets both kinds, and stays that way.
+func TestKindsOfOldDevice(t *testing.T) {
+	conn, err := db.Init(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := New(conn, plainBox{}, func() int64 { return 1 })
+	b := newBrowser(t).sub("https://web.push.apple.com/old")
+	raw := `[{"endpoint":"` + b.Endpoint + `","p256dh":"` + b.P256dh + `","auth":"` + b.Auth + `","name":"iPhone","added":5,"user":0}]`
+	if err := s.save(kvSubs, raw); err != nil {
+		t.Fatal(err)
+	}
+	d := devices(t, s, 1)
+	if len(d) != 1 || !d[0].wants(KindTimer) || !d[0].wants(KindEvent) {
+		t.Fatalf("%+v", d)
+	}
+	name, off := "Phone", false
+	if ok, err := s.Update(2, b.Endpoint, Change{Name: &name}); ok || err != nil {
+		t.Fatalf("another account changed it: %v %v", ok, err)
+	}
+	if ok, err := s.Update(1, b.Endpoint, Change{Name: &name}); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	if d = devices(t, s, 1); d[0].Kinds != nil || d[0].Name != "Phone" || d[0].Added != 5 {
+		t.Fatalf("a new name must not touch the rest: %+v", d)
+	}
+	if _, err := s.Update(1, b.Endpoint, Change{Timers: &off}); err != nil {
+		t.Fatal(err)
+	}
+	if d = devices(t, s, 1); d[0].wants(KindTimer) || !d[0].wants(KindEvent) {
+		t.Fatalf("%+v", d[0].Wanted())
 	}
 }
